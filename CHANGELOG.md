@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+## 0.12.4 - 2026-11-29
+
 - Simplify bundled SOPs to a single example (`change-review`), removing the five unverified bundled examples (`investigation`, `bug-fix`, `feature`, `refactoring`, `opening-a-pr`). `change-review` stays vendor-neutral (reading linked issues via available tools or MCP integrations), checks both review defects and AI isms, changes no files and posts nothing; a saved `sop-change-review` skill replaces it.
 - Replace the fragile single-line JSON `progress` object with a compact plain-text `progress` block (omitting empty/default fields), eliminating JSON from worker reports altogether.
 - Show the structured plan on `auto` plan checkpoints in `relay` so the user can steer while work continues.
 - Pass all available skills to sub-agents without handicapping them (`orchestrate` and `worker` allow any helpful project, personal or plugin skill alongside named skills) and use ordered `agent_type`-first `task` arguments for sub-agent dispatch.
-- Remove Windows/OS and hardcoded vendor specifics from skills, slim and dedupe skill prose (`scout` split with `references/storage.md`, domain skills and preambles tightened, optional `constitution` article file reads), fix skill-count and config drift, and narrow `COMPLETION CHECK` to user-stated criteria. Static checks only; not run against a live model.
+- Remove Windows/OS and hardcoded vendor specifics from skills, slim and dedupe skill prose (`scout` split with `references/storage.md`, domain skills and preambles tightened, optional `constitution` article file reads), fix skill-count and config drift, and narrow `COMPLETION CHECK` to user-stated criteria. Source and native Windows storage checks pass; not run against a live model.
+
+## 0.12.3 - 2026-11-29
+
+- Add a bundled Change review SOP for a pull request or merge request: it reads any linked Jira issue for context, looks for AI isms such as extra validation gates and code for problems that are not there, and reports located findings and any linked issue it could not open. It changes no file and posts nothing. A saved `sop-change-review` skill replaces it, as with every bundled SOP. Static checks only; not run against a live model.
 
 ## 0.12.2 - 2026-11-27
 

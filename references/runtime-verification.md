@@ -1,5 +1,13 @@
 # Runtime verification
 
+## Concierge 0.12.4: plain-text progress, plan checkpoints and streamlined skills - 2026-11-29
+
+Source checks on `9b62c1e` (PR #26) passed on Ubuntu and Windows CI with Node 20 and 22, and locally on Windows 11 Pro (Node 24.22.1): `npm test` ran 165 tests (133 passed, 0 failed, 32 POSIX skips, including all 13 native Windows NTFS/ACL/SID storage tests) and `npm run validate` passed with 20 skills, 2 agents and 132 files. A headed desktop verification attempt on Harbinger stopped before starting a session when a system error dialog blocked adding the local marketplace. No live model session exercised these changes.
+
+## Concierge 0.12.3: change-review SOP - 2026-11-27
+
+The change-review SOP passed source checks in PR #24, including Linux and Windows CI on Node 20 and 22. No live model or Jira trial was run. Those checks precede the release version change and do not establish live Copilot behavior.
+
 ## Concierge 0.12.2: presentation fix after a headed session - 2026-11-27
 
 Reported by the maintainer, not reproduced here: in a headed session on Harbinger, JSON was shown to the user. The version, the prompt and the JSON itself were not captured. Two paths could cause it: the entry agent pasting part of a report, whose `progress` field is a JSON object, or the host displaying the worker's output directly. Which one occurred is not known.
