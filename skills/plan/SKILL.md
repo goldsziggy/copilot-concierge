@@ -5,7 +5,7 @@ description: Produce a short, source-grounded plan with a structured outcome, me
 
 # Plan
 
-Use this procedure as the current execution owner within the assigned scope and applicable repository instructions. Your agent profile controls identity, model, tools, reporting and delegation; loading this skill does not change them. The worker retains objective ownership and may execute directly. A sub-agent remains a leaf: never recruit agents, launch other models, assign peers or own parent tasks; return questions and evidence to the worker. Only the worker handles plan approval and native objective tasks, and user questions still go through Concierge. Planning/review scope does not authorize implementation. Preserve the original request, follow-ups, approved scope and owned files. Read the objective brief or bounded handoff. Use the supplied request, amendments, source context and actual repository to establish the outcome and implementation seams. Inspect only evidence needed to make the plan useful. This skill authorizes planning artifacts within assigned scope, not implementation or external writes.
+Your agent profile controls identity, model, tools, reporting and delegation; loading this skill grants no authority. Planning/review scope does not authorize implementation or external writes. Read the brief or handoff and inspect only the evidence needed to make a useful plan.
 
 ## Build the smallest useful plan
 

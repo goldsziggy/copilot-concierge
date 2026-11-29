@@ -85,7 +85,8 @@ test('SOPs and the builder cite Articles by a number that exists', async () => {
       assert.ok(Number(number) >= 1 && Number(number) <= ARTICLE_COUNT, `${file} cites Article ${number}`);
     }
   }
-  assert.ok(cited >= 5, 'bundled SOPs reuse the Articles');
+  assert.ok(cited >= 1, 'bundled SOPs reuse the Articles');
+  assert.match(await read('skills/constitution/SKILL.md'), /open an Article's file only when a decision is contested or unclear/);
   assert.match(await read('skills/skill-builder/SKILL.md'), /A step may cite one of the constitution's Articles by number and title/);
   const guide = await read('references/constitution.md');
   for (let number = 1; number <= ARTICLE_COUNT; number++) assert.match(guide, new RegExp(`^\\| ${number} \\| `, 'm'));

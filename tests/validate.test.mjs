@@ -69,11 +69,11 @@ test('validator rejects a missing renamed entry, a second visible agent, a narro
   assert.match(third, /Expected 20 skills and 2 agents; found 20 and 3/);
   await rm(path.join(directory, 'com.github.copilot/agents/reviewer.agent.md'));
   // A bundled SOP is run step by step, so a malformed or unlisted one fails the package.
-  const bugFix = path.join(directory, 'skills/sops/procedures/bug-fix.md');
-  await writeFile(bugFix, (await readFile(bugFix, 'utf8')).replace('## Done when', '## Finished'));
-  assert.match(validate(directory).stderr, /bug-fix\.md: add a "## Done when" section/);
-  await writeFile(bugFix, (await readFile(bugFix, 'utf8')).replace('## Finished', '## Done when').replace('Article 5', 'Article 12'));
-  assert.match(validate(directory).stderr, /bug-fix\.md: cites unknown Article 12/);
+  const changeReview = path.join(directory, 'skills/sops/procedures/change-review.md');
+  await writeFile(changeReview, (await readFile(changeReview, 'utf8')).replace('## Done when', '## Finished'));
+  assert.match(validate(directory).stderr, /change-review\.md: add a "## Done when" section/);
+  await writeFile(changeReview, (await readFile(changeReview, 'utf8')).replace('## Finished', '## Done when').replace('Article 1', 'Article 12'));
+  assert.match(validate(directory).stderr, /change-review\.md: cites unknown Article 12/);
   await rm(path.join(directory, 'skills/constitution/articles/11-enough-then-stop.md'));
   assert.match(validate(directory).stderr, /Expected 11 Articles; found 10/);
   await writeFile(path.join(directory, 'skills/sops/procedures/deploy.md'), '# Deploy\n');

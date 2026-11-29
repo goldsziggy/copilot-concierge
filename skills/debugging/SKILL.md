@@ -5,7 +5,7 @@ description: Reproduce and isolate a fault using competing hypotheses, targeted 
 
 # Debugging
 
-Use this procedure as the current execution owner. Your agent profile determines identity, tools, model, delegation and reporting. The worker may work directly within approved scope; a sub-agent remains a leaf and returns findings or questions to the worker. This skill grants no new tool, write, deployment, spending or data-access authority. Follow applicable repository instructions and the user's current restrictions. A diagnosis-only request remains read-only except explicitly allowed learning.
+Your agent profile determines identity, tools, model and delegation; loading this skill grants no authority, and a sub-agent remains a leaf reporting to the worker. A diagnosis-only request remains read-only except explicitly allowed learning.
 
 ## Establish the failure
 

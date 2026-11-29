@@ -68,6 +68,6 @@ test('a saved workflow lands where Copilot discovers skills and is reused by des
   const example = skill.match(/```markdown\n([\s\S]*?)\n```/)[1];
   assert.match(example, /^---\nname: team-code-review\ndescription: ".+"\n---\n/);
   assert.match(orchestrator, /Load a saved workflow or a `copilot-concierge-routing` skill whose description covers this work before choosing how to do it/);
-  assert.match(handoffSkill, /^skills to load: <skills that apply, such as development, test, review or a domain or team skill; optional>$/m);
+  assert.match(handoffSkill, /^skills to load: <load these with the skill tool first .*plus any other available project, personal or plugin skill that helps/m);
   assert.match(concierge, /goes the same way and is saved as a skill/);
 });

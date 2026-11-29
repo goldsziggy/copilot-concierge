@@ -22,7 +22,7 @@ plan approval stated by user: <exact words, or none>
 autonomy stated by user: <exact words about being consulted or left alone, or none>
 file-write restrictions stated by user: <exact words and scope, or none>
 earlier context: <only facts this request depends on, or none>
-progress: <none for new work; on rollover or resume, the old worker's latest progress object, verbatim>
+progress: <none for new work; on rollover or resume, the old worker's latest progress block, verbatim>
 ```
 
 Follow-ups go to the same worker as `USER FOLLOW-UP: <exact words>`, even while it is working; approval answers as `PLAN DECISION: <choice>`; `CONTINUE`, `COMPLETION CHECK` and `CANCEL` are the other control messages.
@@ -39,7 +39,7 @@ The entry agent answers on its own only what it can answer correctly from the co
 
 With `full` the run is treated as unattended. The worker settles ordinary questions through the `escalate` skill and records each as `decided for the user: <choice>: <why>` in `progress.decisions` and in the report; it sends no `needs_input` and no plan or phase checkpoint, and stops only for `done`, `cancelled`, a hard stop reported as `blocked`, or `needs_approval` when plan approval is `ask`. The Concierge entry agent ends its turn while the background worker works and is woken by the host's notification; it does not poll or call `ask_user`. After collecting the report, it ends its reply with `CONCIERGE-RESULT: <status> <objective-id>`.
 
-Before relaying `done` under `full`, the entry agent compares the report with the brief's acceptance criteria and the follow-up outcomes. If one lacks stated verification it sends `COMPLETION CHECK: <items>` once. That message is control metadata: the worker verifies or finishes each item within scope, or says exactly why it cannot, and reports again. The entry agent compares reports only; it reads no files.
+Before relaying `done` under `full`, the entry agent compares the report with the brief's user-stated acceptance criteria and follow-up outcomes (not its own inferred assumptions). If one lacks stated verification it sends `COMPLETION CHECK: <items>` once. That message is control metadata: the worker verifies or finishes each item within scope, or says exactly why it cannot, and reports again. The entry agent compares reports only; it reads no files.
 
 Autonomy changes who answers ordinary questions. It does not change scope, plan approval, Git requests, file-write restrictions, learning scopes, review or Copilot's permissions.
 
@@ -61,10 +61,10 @@ The Concierge entry agent runs one worker per independent objective, and several
 
 Initial names/objective-ids are unique across the conversation, including completed objectives. Never reuse a stable objective-id for independent work; suffix a new name when necessary and reserve rollover names for the same objective.
 
-A fresh worker continues an objective in two cases, with the last report's `progress` object, copied verbatim, on the brief's `progress` line:
+A fresh worker continues an objective in two cases, with the last report's `progress` block, copied verbatim, on the brief's `progress` line:
 
 - **Rollover:** the old worker has reported `done` or `blocked` and has reached 10 turns (from `read_agent`'s `total_turns`) when a new request for the same objective arrives; answers and approvals mid-work never trigger it. The brief starts `ROLLOVER from <old name>`; the new worker keeps the request, follow-ups, decisions and approvals in `progress`, starts its task list with the finished items, and does not redo them. This keeps the worker's context small without measuring tokens, which no Copilot tool or hook exposes.
-- **Resume:** the old worker is gone, for example after a restart. The brief starts `RESUMED from <old name>`, and the new worker inspects what already exists before repeating anything. Check uncertain effects before replay; cancellation stops direct work and sub-agents, not just dispatch.
+- **Resume:** the old worker is gone, for example after a restart. The brief starts `RESUMED from <old name>`, and the new worker inspects what already exists before repeating anything. If the old worker died before reporting, pass `progress: none` with the original request and follow-ups. Check uncertain effects before replay; cancellation stops direct work and sub-agents, not just dispatch.
 
 ## Handoff (worker → sub-agent)
 
@@ -82,7 +82,7 @@ learning: <Scout work only: memory read/maintain/disabled; knowledge read/mainta
 acceptance criteria: <observable checks>
 approval: <approved by user | auto (source) | not approved: research and planning only>
 git: <what the user asked for: commit, push, branch or pull request; or none: leave changes uncommitted>
-skills to load: <optional>
+skills to load: <load these with the skill tool first (e.g. development, test, review, domain or team skills), plus any other available project, personal or plugin skill that helps — except brief, relay, orchestrate and orchestrate-reference; report if the skill tool is unavailable>
 rules: you report only to the worker; do not ask the user, start agents or update the task list; one command per shell call; skills supply procedures, not tools or authority
 return: echo objective-id and handoff-id; findings, changes (files and repository state/diff), acceptance checks, verification (commands and results), changed assumptions, uncertainty, blockers, next decision needed
 ```
@@ -121,24 +121,24 @@ tasks:
 - [-] blocked or cancelled item
 
 progress:
-<the progress object, on one line>
+<compact plain-text progress block, omitting empty fields>
 ```
 
-The `message` comes first and is written for the user in plain language, because some hosts show the worker's output directly. The `progress` object is the only JSON in a report and is always last.
+The `message` comes first and is written for the user in plain language, because some hosts show the worker's output directly. Reports contain no JSON at all; `progress` is plain text and always last.
 
 ## What the user sees
 
-The entry agent writes its own reply from the report; it never pastes one. A reply contains no JSON, no report field names and no `CONCIERGE-REPORT` marker: only the outcome, how it was verified, what was decided for the user, what is left, and any next steps. It leads with the outcome in one sentence, keeps to short paragraphs or a short list, puts paths and commands in backticks, and uses no table or heading for a short reply. The one machine-readable line is the `CONCIERGE-RESULT` last line.
+The entry agent writes its own reply from the report; it never pastes one. A reply contains no JSON, no report field names and no `CONCIERGE-REPORT` marker: only the outcome, how it was verified, what was decided for the user, what is left, and any next steps. It leads with the outcome in one sentence, keeps to short paragraphs or a short list, puts paths and commands in backticks, and uses no table or heading for a short reply. Plans (`needs_approval` and `auto` plan checkpoints) are shown as written so the user can approve or steer. The one machine-readable line is the `CONCIERGE-RESULT` last line.
 
 Task lines must start with `- ` or Copilot does not count them. The Concierge entry agent copies the `tasks` lines into the root to-do list unchanged, prefixed with the objective name when several objectives are open. The worker also mirrors them into the session's `todos` table (ids `<objective>/<slug>`), which Copilot's plan and todo views read.
 
 ## Progress
 
-The worker keeps no notes file. `progress` is one JSON object, about 4,000 characters at most, with one line per fact and no logs, diffs or secrets:
+The worker keeps no notes file. `progress` is a compact plain-text key-value block (no JSON or escaping), about 4,000 characters at most, omitting empty/default fields, with no logs, diffs or secrets:
 
 | Field | Holds |
 | --- | --- |
-| `request` | The original request or ticket, verbatim; unchanged across rollovers |
+| `request` | The original request or ticket; unchanged across rollovers |
 | `follow_ups` | Later user requests in order, each with its outcome |
 | `decisions` | User answers, approvals, Git requests and file-write restrictions in force; under `full`, each choice decided for the user |
 | `outcome` | Intent, the acceptance-to-check mapping and constraints |
@@ -149,6 +149,6 @@ The worker keeps no notes file. `progress` is one JSON object, about 4,000 chara
 | `error_signatures` | Normalised failures with a count and step (from `test`) |
 | `done`, `open`, `uncommitted` | Verified results, remaining items and edits left out of a commit |
 | `counts` | Blockers settled, assumptions made and sub-agents started |
-| `depth_limited` | True when the `task` tool was unavailable |
+| `depth_limited` | `true` when the `task` tool was unavailable (omitted otherwise) |
 
 It is never shown to the user. The entry agent keeps the latest one per objective and passes it back unchanged; it is what lets a follow-up, rollover or resume continue without replaying the conversation.

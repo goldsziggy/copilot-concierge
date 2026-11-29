@@ -5,7 +5,7 @@ description: Challenge a proposed plan or important assumption using source evid
 
 # Grill a plan
 
-Use this procedure for evidence-based assessment within the assigned read scope. Your profile determines identity and delegation. When independent review is required, a different reviewer must inspect the author's work; the worker checking its own change is self-checking, never independent review. A reviewer profile remains a non-implementing leaf. Read the handoff in your prompt, the original acceptance criteria, the proposed plan and relevant evidence. Inspect source material needed to test the plan, within assigned read scope. Do not rely only on the author's success summary. Do not implement fixes during assessment. A leaf reviewer must not recruit another reviewer, contact peers, approve work or change native parent tasks; the worker retains its profile responsibilities.
+Your profile determines identity and delegation; loading this skill grants no authority. When independent review is required, a different reviewer must inspect the author's work (self-checking, never independent review). Do not implement fixes during assessment. A leaf reviewer must not recruit another reviewer, approve work or change parent tasks. Read the handoff, acceptance criteria, proposed plan and relevant source evidence within your read scope.
 
 ## Review proportionally
 

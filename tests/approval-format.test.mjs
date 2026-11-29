@@ -75,8 +75,12 @@ test('without ask_user the same multiline plan, exact question and choices wait 
   assert.match(fallback, /never assume approval or send `CONTINUE` while waiting/);
 });
 
-test('formatting keeps the auto preference and lists pushes and pull requests as watch-outs', () => {
+test('formatting keeps the auto preference, shows plans for steering, and lists pushes and pull requests as watch-outs', () => {
   assert.match(orchestrator, /With `auto`, report a `checkpoint` that shows the plan and source, and continue on `CONTINUE`/);
+  const checkpoint = concierge.match(/^3\. `checkpoint`: (.+)$/m)?.[1];
+  assert.ok(checkpoint);
+  assert.match(checkpoint, /if the checkpoint carries a plan, show the structured plan as written/);
+  assert.match(checkpoint, /so the user can steer/);
   assert.match(orchestrator, /List pushes and pull requests in a plan's `Watch-outs`/);
   assert.doesNotMatch(concierge, /publication consent/);
 });

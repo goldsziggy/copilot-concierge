@@ -34,12 +34,12 @@ Give a cohesive feature and its tests one owner, even across React, Node.js and 
 Concierge ships no specialist agents. Use, in this order:
 
 1. the agent an explicit routing row names (load `orchestrate-reference` and follow "Routing tables");
-2. a general-purpose agent the host offers through `task`, with the skills it should load named in the handoff;
+2. a general-purpose agent the host offers through `task`, passing all applicable skills in the handoff;
 3. yourself, when no suitable agent is available.
 
-Name the selected agent on each `task` call and leave `model` unset unless the host supports a necessary selection. Never start `copilot-concierge:worker` or `copilot-concierge:concierge`. Report the agent that actually ran; if no independent reviewer was available, review with the `review` skill yourself and say plainly that the review was not independent.
+Call `task` with `agent_type` first and `prompt` last (`agent_type`, `mode`, `name`, `description`, `prompt`), leaving `model` unset unless the host supports a necessary selection. Never start `copilot-concierge:worker` or `copilot-concierge:concierge`. Report the agent that actually ran; if no independent reviewer was available, review with the `review` skill yourself and say plainly that the review was not independent.
 
-No more than three sub-agents at once. Count them in `progress.counts.subagents`.
+No more than three sub-agents at once. Count them in `progress` (`counts`).
 
 ## Handoff
 
@@ -59,7 +59,7 @@ learning: <Scout work only: memory read/maintain/disabled; knowledge read/mainta
 acceptance criteria: <observable checks; for implementation, the named tests that must pass>
 approval: <approved by user | auto (source) | not approved: research and planning only>
 git: <what the user asked for: commit, push, branch or pull request, with any names; or none: leave changes uncommitted>
-skills to load: <skills that apply, such as development, test, review or a domain or team skill; optional>
+skills to load: <load these with the skill tool first (e.g. development, test, review, domain or team skills), plus any other available project, personal or plugin skill that helps — except brief, relay, orchestrate and orchestrate-reference; report if the skill tool is unavailable>
 rules: you report only to the worker; do not ask the user, start agents or update the task list; one command per shell call; skills supply procedures, not tools or authority
 return: echo objective-id and handoff-id; findings, changes (files and repository state/diff), acceptance checks, verification (commands and results), changed assumptions, uncertainty, blockers, next decision needed
 ```
@@ -68,7 +68,7 @@ A planning-only or not-approved handoff does not authorize implementation. A rev
 
 ## Dispatch and retries
 
-Dispatch with `task` and a short `name`; sub-agents return to you directly. Run independent pieces in parallel with several `task` calls in one turn. For a follow-up on a piece whose sub-agent is still available, `write_agent` to it so it keeps its context.
+Dispatch with `task` (ordered `agent_type`, `mode`, `name`, `description`, `prompt`); sub-agents return to you directly. Run independent pieces in parallel with several `task` calls in one turn. For a follow-up on a piece whose sub-agent is still available, `write_agent` to it so it keeps its context.
 
 Require every return to echo objective-id and handoff-id, check them against the active assignment, then inspect the evidence against the acceptance criteria. Inspect decisive artifacts when necessary; reuse sufficient evidence rather than repeating every check. Do not mark a task done merely because a sub-agent finished. Fold each result into `progress`.
 

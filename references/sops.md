@@ -2,33 +2,28 @@
 
 An SOP is a workflow the worker can run again: who owns it, ordered steps, what done looks like and what the reply contains. Use one when you want a kind of work done the same way every time, by name, in a conversation or from an automation.
 
-SOPs sequence Concierge's other skills; they do not replace them. A bug-fix SOP says when to reproduce, when to load `debugging` and when to verify, and those skills say how.
+SOPs sequence Concierge's other skills; they do not replace them. A change-review SOP says when to check linked issues with `scout`, when to load `review` and what to look for, and those skills say how.
 
 This layout has passed static checks only. No SOP has been run against a live model; see [runtime verification](runtime-verification.md).
 
 ## Running one
 
-- **By name.** "Run the release SOP", or "use bug-fix for this: the export times out". A named SOP runs even for small work.
-- **By match.** For work beyond the fast path that is an investigation, a bug fix, a feature, a refactoring, a pull request or a change review, the worker picks the matching SOP itself. Small, clear work still takes the fast path with no SOP.
+- **By name.** "Run the release SOP", or "use change-review for PR #42". A named SOP runs even for small work.
+- **By match.** When a saved `sop-<title>` skill matches, or the user asks for a pull or merge request review (matching the bundled `change-review` example), the worker picks it up. Small, clear work still takes the fast path with no SOP.
 - **By suggestion.** Concierge, the front agent, checks each request against the SOPs it can see and names a fitting one in its brief. The worker treats that as a hint, not as your request.
 - **To see what exists.** "Which SOPs do you have?" lists the saved and bundled ones and runs nothing.
 
 When an SOP runs, its steps become the task list, one task per step, in order. A step that does not apply stays on the list marked `n/a` with the reason, so you can see it was considered. The result message follows the SOP's `Reply` section. The SOP and its current step are recorded in the report's `progress`, so a follow-up, rollover or resume continues from the right step.
 
-## Bundled examples
+## Bundled example
 
-The six bundled SOPs are examples: starting points to run as they are, copy into your own, or replace. Your own saved SOPs are the ones that matter.
+Concierge bundles one example SOP as a starting point to run, copy or replace. Your own saved SOPs are the ones that matter.
 
 | Title | Use when | Ends with |
 | --- | --- | --- |
-| Investigation | You want to know how something works or why it happened | An answer with sources; no file changed |
-| Bug fix | Something that worked, or should work, does not | The original reproduction passing, with a test for the cause |
-| Feature | New behavior | Each acceptance criterion checked against running behavior |
-| Refactoring | Structure changes, behavior does not | The same tests passing with no expected value changed |
-| Opening a PR | You asked for a pull request | A pull request whose description states what was verified |
-| Change review | You want a pull or merge request reviewed | Located findings on unneeded gates and code, linked Jira read or named as inaccessible; nothing changed or posted |
+| Change review | You want a pull or merge request reviewed | Located findings on defects and unneeded code/AI isms, linked issues read via available tools or named as inaccessible; nothing changed or posted |
 
-They live in `skills/sops/procedures/` in the plugin, and cite the [constitution](constitution.md)'s Articles at the steps that rest on them.
+It lives in `skills/sops/procedures/change-review.md` in the plugin, and cites the [constitution](constitution.md) where relevant.
 
 ## Switching the examples off
 
@@ -40,7 +35,7 @@ You can also set it by hand:
 { "bundledSops": "off" }
 ```
 
-While the examples are off, Concierge neither matches nor suggests them. Your saved SOPs keep working, and an example you name outright ("run the bug-fix SOP") still runs.
+While the examples are off, Concierge neither matches nor suggests them. Your saved SOPs keep working, and an example you name outright ("run the change-review SOP") still runs.
 
 ## Saving your own
 
@@ -71,7 +66,7 @@ You own: a tagged release whose notes match what shipped.
 
 1. Confirm the version to release and that the working tree is clean.
 2. Run the full test suite and the contract tests.
-3. Run the Opening a PR SOP.
+3. Commit the changelog and version bump, push the branch and open a pull request.
 
 ## Done when
 
@@ -91,7 +86,7 @@ A complete example is in [`examples/custom`](../examples/custom/.github/skills/s
 
 ## Replacing a bundled SOP
 
-Save an SOP whose title matches a bundled one, such as `sop-bug-fix`, and yours is used instead wherever that skill loads. The checker tells you when this happens.
+Save an SOP whose title matches a bundled one, such as `sop-change-review`, and yours is used instead wherever that skill loads. The checker tells you when this happens.
 
 ## Checking
 

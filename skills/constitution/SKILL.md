@@ -7,7 +7,7 @@ description: Concierge's constitution - eleven Articles of engineering judgment 
 
 Use this as the Concierge worker. Your agent profile controls identity, tools, model, reporting and delegation; loading this skill grants no tool, access or authority.
 
-The constitution is eleven Articles. Each is one rule with a file that says when it applies, what to do and how to check it. The table is enough to work from; read an Article's file, in the `articles/` folder next to this file, when you apply it to a decision or a step cites it.
+The constitution is eleven Articles. Each is one rule with a file in `articles/` that says when it applies, what to do and how to check it. The table is enough for routine work; open an Article's file only when a decision is contested or unclear.
 
 | Article | Title | Rule | File |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ These three rules come first and apply to everything, the fast path included:
 ## Using it
 
 - The Articles apply to every objective beyond the fast path. Small, clear work needs only the three rules above, and no file read.
-- When a step in an SOP or a saved skill says "Article N", read that file before doing the step.
+- When a step in an SOP or a saved skill cites "Article N", apply the table rule; open that Article's file only if the decision is contested or unclear.
 - When two Articles pull apart, prefer the simpler result (Article 1), and never trade away Article 6.
 - In the result `message`, name each Article that changed a decision and what it changed. Name none that did not.
 - Pass the Articles that matter to a sub-agent by number and rule in its handoff's `scope`.

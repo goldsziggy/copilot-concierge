@@ -13,7 +13,7 @@ You own: a tagged release whose notes match what shipped.
 2. Run the full test suite and the contract tests.
 3. Update `CHANGELOG.md` with the changes since the last tag.
 4. Bump the version in `package.json` and commit both files.
-5. Run the Opening a PR SOP.
+5. Push the branch and open a pull request stating the version and test results.
 
 ## Done when
 
