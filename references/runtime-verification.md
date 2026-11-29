@@ -1,5 +1,9 @@
 # Runtime verification
 
+## Concierge 0.12.3: change-review SOP - 2026-11-27
+
+The change-review SOP passed source checks in PR #24, including Linux and Windows CI on Node 20 and 22. No live model or Jira trial was run. Those checks precede the release version change and do not establish live Copilot behavior.
+
 ## Concierge 0.12.2: presentation fix after a headed session - 2026-11-27
 
 Reported by the maintainer, not reproduced here: in a headed session on Harbinger, JSON was shown to the user. The version, the prompt and the JSON itself were not captured. Two paths could cause it: the entry agent pasting part of a report, whose `progress` field is a JSON object, or the host displaying the worker's output directly. Which one occurred is not known.
