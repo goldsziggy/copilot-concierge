@@ -1,95 +1,133 @@
 #!/usr/bin/env node
-import { readFile, readdir, lstat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, lstat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { PACKAGE_FILES } from './lib/package.mjs';
-import { ARTICLE_COUNT, BUNDLED_SOPS, sopProblems } from './check-custom.mjs';
+import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopProblems } from './check-custom.mjs';
 
-const root = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
-const errors = [];
-const fail = message => errors.push(message);
-async function filesUnder(file) {
+export function expectedCatalog(manifest) {
+  if (manifest.name !== 'copilot-concierge') throw new Error('Expected plugin identity copilot-concierge.');
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(manifest.version ?? '')) {
+    throw new Error('plugin.json must declare a semantic version.');
+  }
+  if (typeof manifest.description !== 'string' || !manifest.description.trim() || manifest.description.length > 1024) {
+    throw new Error('plugin.json must declare a nonempty description of at most 1024 characters.');
+  }
+  return {
+    name: 'copilot-concierge',
+    owner: { name: 'goldsziggy' },
+    metadata: { description: 'Concierge: native agents and skills for GitHub Copilot.' },
+    plugins: [{
+      name: manifest.name,
+      source: './',
+      version: manifest.version,
+      description: manifest.description,
+      repository: manifest.repository,
+      strict: true,
+    }],
+  };
+}
+
+export function validateCatalog(catalog, manifest) {
+  if (!isDeepStrictEqual(catalog, expectedCatalog(manifest))) {
+    throw new Error('.github/plugin/marketplace.json differs from plugin.json. Run node scripts/validate.mjs --write-catalog.');
+  }
+}
+
+async function filesUnder(file, fail) {
   const info = await lstat(file);
   if (info.isSymbolicLink()) { fail(`Symbolic link is not distributable: ${file}`); return []; }
-  if (info.isDirectory()) return (await Promise.all((await readdir(file)).map(name => filesUnder(path.join(file, name))))).flat();
+  if (info.isDirectory()) return (await Promise.all((await readdir(file)).map(name => filesUnder(path.join(file, name), fail)))).flat();
   return [file];
 }
-function field(content, name) {
-  const header = content.match(/^---\n([\s\S]*?)\n---(?:\n|$)/)?.[1];
-  if (!header) throw new Error('Missing frontmatter');
-  const matches = [...header.matchAll(new RegExp(`^${name}: (.+)$`, 'gm'))];
-  if (matches.length !== 1) throw new Error(`Expected one ${name} field`);
-  return matches[0][1].replace(/^(["'])(.*)\1$/, '$2');
-}
-try {
+
+const tableSkills = body => [...body.matchAll(/^\| [^|\n]+ \| ((?:`[a-z-]+`(?:, )?)+) \|$/gm)]
+  .flatMap(row => [...row[1].matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
+
+export async function validateRoot(root) {
+  const errors = [];
+  const fail = message => errors.push(message);
+
   const manifest = JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8'));
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   if (manifest.$schema !== 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json') fail('Unexpected plugin schema');
   if (manifest.name !== 'copilot-concierge' || pkg.name !== manifest.name || pkg.version !== manifest.version) fail('Package identity/version mismatch');
   const manifestFields = ['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'];
   for (const key of Object.keys(manifest)) if (!manifestFields.includes(key)) fail(`Unsupported manifest key: ${key}`);
+
+  try {
+    const catalog = JSON.parse(await readFile(path.join(root, '.github/plugin/marketplace.json'), 'utf8'));
+    validateCatalog(catalog, manifest);
+  } catch (error) { fail(error.message); }
+
   const files = [];
   for (const relative of PACKAGE_FILES) {
-    try { files.push(...await filesUnder(path.join(root, relative))); }
+    try { files.push(...await filesUnder(path.join(root, relative), fail)); }
     catch (error) { fail(`${relative}: ${error.message}`); }
   }
-  let skills = 0;
+
+  const shippedSkills = [];
+  const agentBodies = {};
   let agents = 0;
   let entryAgents = 0;
+
   for (const file of files) {
     if (!file.endsWith('.md')) continue;
     const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
     const relative = path.relative(root, file);
     if (/\[TODO:|INSERT_(?:NAME|DESCRIPTION)|REPLACE_ME/.test(text)) fail(`${relative}: unfinished scaffold`);
     const shipped = !relative.startsWith('examples' + path.sep);
+
     if (path.basename(file) === 'SKILL.md') {
-      if (shipped) skills++;
-      try {
-        const name = field(text, 'name');
-        const description = field(text, 'description');
-        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 64) fail(`${relative}: invalid skill name`);
-        if (name !== path.basename(path.dirname(file))) fail(`${relative}: directory/name mismatch`);
-        if (description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
-      } catch (error) { fail(`${relative}: ${error.message}`); }
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description } = parsed.fields;
+      if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 64) fail(`${relative}: invalid skill name`);
+      if (name !== path.basename(path.dirname(file))) fail(`${relative}: directory/name mismatch`);
+      if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
+      if (shipped) {
+        shippedSkills.push(name);
+        if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
+      }
     }
+
     if (file.endsWith('.agent.md')) {
       if (shipped) agents++;
-      try {
-        const name = field(text, 'name');
-        field(text, 'description');
-        if (shipped && name === 'concierge') {
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description, model, tools } = parsed.fields;
+      const userInvocable = parsed.fields['user-invocable'];
+      if (!name) fail(`${relative}: Missing name`);
+      if (!description) fail(`${relative}: Missing description`);
+      if (!model) fail(`${relative}: model required`);
+      if (shipped) {
+        agentBodies[name] = text;
+        if (model !== 'auto') fail(`${relative}: shipped agents prefer Copilot Fusion (model: auto)`);
+        if (name === 'concierge') {
           entryAgents++;
           if (path.basename(file) !== 'concierge.agent.md') fail(`${relative}: Concierge entry filename must be concierge.agent.md`);
-          if (field(text, 'user-invocable') !== 'true') fail(`${relative}: Concierge entry must be user-invocable`);
-        } else if (shipped && field(text, 'user-invocable') !== 'false') {
-          fail(`${relative}: only Concierge may be user-invocable`);
+          if (userInvocable !== 'true') fail(`${relative}: Concierge entry must be user-invocable`);
+          if (!tools || /\b(view|rg|grep|glob|bash|powershell|apply_patch|edit|create|web_fetch)\b/.test(tools)) {
+            fail(`${relative}: Concierge entry must list only control tools`);
+          }
+          for (const control of ['skill', 'task', 'read_agent', 'write_agent', 'ask_user', 'update_todo']) {
+            if (!new RegExp(`\\b${control}\\b`).test(tools ?? '')) fail(`${relative}: Concierge entry needs ${control}`);
+          }
+        } else if (name === 'worker') {
+          if (userInvocable !== 'false') fail(`${relative}: only Concierge may be user-invocable`);
+          if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: worker must not restrict tools; its sub-agents inherit through it`);
+        } else {
+          fail(`${relative}: Concierge ships two agents, concierge and worker`);
         }
-        // Copilot silently drops an agent whose frontmatter is not valid YAML;
-        // an unquoted ': ' or ' #' inside a plain value is the common cause.
-        for (const line of text.match(/^---\n([\s\S]*?)\n---/)[1].split('\n')) {
-          const value = line.match(/^[a-z-]+: (.*)$/)?.[1];
-          if (value && !/^["'[]/.test(value) && /: | #/.test(value)) fail(`${relative}: quote the value of "${line.split(':')[0]}"`);
-        }
-        const model = field(text, 'model');
-        // Both shipped agents prefer Copilot Fusion (model: auto). A user picks a
-        // different worker model through configuration, not by editing the profile.
-        if (!model) fail(`${relative}: model required`);
-        if (shipped && model !== 'auto') fail(`${relative}: shipped agents prefer Copilot Fusion (model: auto)`);
-        // Copilot gives a nested agent only tools its parent agent also has
-        // (verified in CLI 1.0.93), so the worker must not narrow its list.
-        const hasTools = /^tools:/m.test(text.split('\n---')[0]);
-        const tools = hasTools ? field(text, 'tools') : null;
-        const controls = /\b(task|list_agents|read_agent|write_agent|update_todo|exit_plan_mode|ask_user)\b/;
-        if (name === 'worker' && hasTools) fail(`${relative}: worker must not restrict tools; its sub-agents inherit through it`);
-        if (name === 'concierge') {
-          if (!hasTools || /\b(view|rg|grep|glob|bash|powershell|apply_patch|edit|create|web_fetch)\b/.test(tools)) fail(`${relative}: Concierge entry must list only control tools`);
-          // The entry agent's procedures are the brief and relay skills.
-          for (const control of ['skill', 'task', 'read_agent', 'write_agent', 'ask_user', 'update_todo']) if (!new RegExp(`\\b${control}\\b`).test(tools)) fail(`${relative}: Concierge entry needs ${control}`);
-        } else if (shipped && name !== 'worker') fail(`${relative}: Concierge ships two agents, concierge and worker`);
-        else if (!shipped && hasTools && controls.test(tools)) fail(`${relative}: example agent has agent-control tools`);
-        if (tools?.includes('*')) fail(`${relative}: tool wildcard not allowed; omit tools instead`);
-      } catch (error) { fail(`${relative}: ${error.message}`); }
+      } else if (tools && /\b(task|list_agents|read_agent|write_agent|update_todo|exit_plan_mode|ask_user)\b/.test(tools)) {
+        fail(`${relative}: example agent has agent-control tools`);
+      }
+      if (tools?.includes('*')) fail(`${relative}: tool wildcard not allowed; omit tools instead`);
     }
+
     for (const match of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
       const target = match[1].replace(/^<|>$/g, '').split('#')[0];
       if (!target || /^[a-z]+:|^\//i.test(target)) continue;
@@ -97,37 +135,72 @@ try {
       catch { fail(`${relative}: missing local link ${target}`); }
     }
   }
-  if (skills !== 20 || agents !== 2) fail(`Expected 20 skills and 2 agents; found ${skills} and ${agents}`);
-  // Bundled SOPs are run step by step, so each must have the SOP shape
-  // and be listed in the router's table.
-  const bundled = path.join(root, 'skills/sops/procedures');
-  const present = (await readdir(bundled)).filter(name => name.endsWith('.md')).map(name => name.slice(0, -3)).sort();
-  if (present.join() !== [...BUNDLED_SOPS].sort().join()) fail(`Bundled SOPs differ from BUNDLED_SOPS: ${present.join(', ')}`);
-  const router = await readFile(path.join(root, 'skills/sops/SKILL.md'), 'utf8');
-  for (const title of present) {
-    for (const problem of sopProblems(await readFile(path.join(bundled, `${title}.md`), 'utf8'))) fail(`skills/sops/procedures/${title}.md: ${problem}`);
-    if (!router.includes(`\`procedures/${title}.md\``)) fail(`skills/sops/SKILL.md: table does not list procedures/${title}.md`);
-  }
-  // Articles are cited by number from SOPs and saved skills: a fixed count, numbered
-  // from 01, each with the Article shape and a row in the constitution's table.
-  const articlesDir = path.join(root, 'skills/constitution/articles');
-  const articles = (await readdir(articlesDir)).filter(name => name.endsWith('.md')).sort();
-  const constitution = await readFile(path.join(root, 'skills/constitution/SKILL.md'), 'utf8');
-  if (articles.length !== ARTICLE_COUNT) fail(`Expected ${ARTICLE_COUNT} Articles; found ${articles.length}`);
-  articles.forEach((name, index) => {
-    const number = index + 1;
-    if (!name.startsWith(`${String(number).padStart(2, '0')}-`)) fail(`skills/constitution/articles/${name}: expected Article ${number} here`);
-    if (!constitution.includes(`| ${number} | `) || !constitution.includes(`\`articles/${name}\``)) fail(`skills/constitution/SKILL.md: table does not list articles/${name}`);
-  });
-  for (const name of articles) {
-    const text = (await readFile(path.join(articlesDir, name), 'utf8')).replace(/\r\n/g, '\n');
-    if (!new RegExp(`^# Article ${Number(name.slice(0, 2))}: .+\\n\\n.+\\n\\n## Applies when\\n[\\s\\S]+\\n## Do\\n\\n- [\\s\\S]+\\n## Check\\n\\n.+`).test(text)) fail(`skills/constitution/articles/${name}: needs a numbered title, a one-line rule, "## Applies when", "## Do" and "## Check"`);
-  }
-  for (const title of present) {
-    const text = await readFile(path.join(bundled, `${title}.md`), 'utf8');
-    for (const [, number] of text.matchAll(/Article (\d+)/g)) if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) fail(`skills/sops/procedures/${title}.md: cites unknown Article ${number}`);
-  }
+
+  if (agents !== 2) fail(`Expected 2 agents; found ${agents}`);
   if (entryAgents !== 1) fail(`Expected one Concierge entry agent; found ${entryAgents}`);
-  if (errors.length) throw new Error(errors.join('\n'));
-  console.log(`Package checks passed: ${skills} skills, ${agents} agents, ${files.length} files. These are static checks, not runtime acceptance.`);
-} catch (error) { console.error(error.message); process.exitCode = 1; }
+
+  // Every shipped skill must be reachable from exactly one agent's skill table.
+  if (agentBodies.concierge && agentBodies.worker) {
+    const front = [...new Set(tableSkills(agentBodies.concierge))];
+    const back = [...new Set(tableSkills(agentBodies.worker))];
+    for (const name of front) if (back.includes(name)) fail(`Skill "${name}" listed in both concierge and worker tables`);
+    const listed = [...front, ...back].sort();
+    const sorted = [...shippedSkills].sort();
+    if (listed.join() !== sorted.join()) fail(`Agent skill tables (${listed.join(', ')}) differ from shipped skills (${sorted.join(', ')})`);
+  }
+
+  // Bundled SOPs under skills/sops/procedures/.
+  const bundledDir = path.join(root, 'skills/sops/procedures');
+  const presentSops = (await readdir(bundledDir)).filter(name => name.endsWith('.md')).map(name => name.slice(0, -3)).sort();
+  if (presentSops.join() !== [...BUNDLED_SOPS].sort().join()) fail(`Bundled SOPs differ from BUNDLED_SOPS: ${presentSops.join(', ')}`);
+  const sopsSkill = await readFile(path.join(root, 'skills/sops/SKILL.md'), 'utf8');
+  for (const title of presentSops) {
+    const text = await readFile(path.join(bundledDir, `${title}.md`), 'utf8');
+    for (const problem of sopProblems(text)) fail(`skills/sops/procedures/${title}.md: ${problem}`);
+    if (!sopsSkill.includes(`\`procedures/${title}.md\``)) fail(`skills/sops/SKILL.md: table does not list procedures/${title}.md`);
+    for (const [, number] of text.matchAll(/Article (\d+)/g)) {
+      if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) fail(`skills/sops/procedures/${title}.md: cites unknown Article ${number}`);
+    }
+  }
+
+  // Constitution Articles live in one skills/constitution/articles.md file.
+  const articlesText = (await readFile(path.join(root, 'skills/constitution/articles.md'), 'utf8')).replace(/\r\n/g, '\n');
+  const constitution = (await readFile(path.join(root, 'skills/constitution/SKILL.md'), 'utf8')).replace(/\r\n/g, '\n');
+  const sections = [...articlesText.matchAll(/^## Article (\d+): (.+)\n\n(.+)\n\n### Applies when\n\n.+\n\n### Do\n\n(?:- .+\n)+\n### Check\n\n.+/gm)];
+  if (sections.length !== ARTICLE_COUNT) {
+    fail(`Expected ${ARTICLE_COUNT} Articles in skills/constitution/articles.md; found ${sections.length}`);
+  } else {
+    sections.forEach(([, num, title, rule], index) => {
+      const expected = index + 1;
+      if (Number(num) !== expected) fail(`skills/constitution/articles.md: expected Article ${expected}, found Article ${num}`);
+      if (!constitution.includes(`| ${expected} | ${title} | ${rule} |`)) {
+        fail(`skills/constitution/SKILL.md: table row for Article ${expected} does not match articles.md`);
+      }
+    });
+  }
+
+  return { errors, skills: shippedSkills.length, agents, files: files.length };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const args = process.argv.slice(2);
+  const writeCatalog = args.includes('--write-catalog');
+  const targetArg = args.find(arg => !arg.startsWith('--'));
+  const root = path.resolve(targetArg ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
+  try {
+    if (writeCatalog) {
+      const manifest = JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8'));
+      const catalogPath = path.join(root, '.github/plugin/marketplace.json');
+      await mkdir(path.dirname(catalogPath), { recursive: true });
+      await writeFile(catalogPath, `${JSON.stringify(expectedCatalog(manifest), null, 2)}\n`);
+      console.log(`Wrote .github/plugin/marketplace.json for Concierge ${manifest.version}.`);
+    } else {
+      const result = await validateRoot(root);
+      if (result.errors.length) throw new Error(result.errors.join('\n'));
+      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files. These are static checks, not runtime acceptance.`);
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

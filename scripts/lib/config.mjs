@@ -6,24 +6,11 @@ import os from 'node:os';
 export const DEFAULTS = Object.freeze({
   planApproval: 'auto',
   autonomy: 'guided',
-  bundledSops: 'on',
-  // Both agents prefer Copilot Fusion, which is selected as `auto` (stored ID)
-  // or its `fusion` alias. Any role may also name one explicit model ID.
   models: Object.freeze({ concierge: 'auto', worker: 'auto' }),
   extraDirectories: Object.freeze([]),
 });
 
-// One environment variable switches the autonomy mode, so a pipeline can change
-// it without editing a file. Add a mode here and in the agent profiles together.
 export const AUTONOMY_MODES = Object.freeze(['guided', 'full']);
-export const AUTONOMY_ENV = 'COPILOT_CONCIERGE_AUTONOMY';
-
-// Older configuration files keep working: frontdesk and orchestrator are
-// deprecated names for the two roles, and the specialist and escalation roles
-// were retired with their agents, so their values are checked and then ignored.
-const ROLE_ALIASES = Object.freeze({ frontdesk: 'concierge', orchestrator: 'worker' });
-const RETIRED_ROLES = Object.freeze(['specialist', 'escalation']);
-const canonicalRole = role => ROLE_ALIASES[role] ?? role;
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const modelPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,99}$/;
@@ -31,7 +18,9 @@ const modelPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,99}$/;
 export function validateConfig(config, source = 'configuration') {
   if (!object(config)) throw new Error(`${source}: expected a JSON object`);
   for (const key of Object.keys(config)) {
-    if (!['planApproval', 'autonomy', 'bundledSops', 'models', 'extraDirectories'].includes(key)) throw new Error(`${source}: unknown setting ${key}`);
+    if (!['planApproval', 'autonomy', 'models', 'extraDirectories'].includes(key)) {
+      throw new Error(`${source}: unknown setting ${key}`);
+    }
   }
   if ('planApproval' in config && !['ask', 'auto'].includes(config.planApproval)) {
     throw new Error(`${source}: planApproval must be ask or auto; omit it to inherit`);
@@ -39,19 +28,10 @@ export function validateConfig(config, source = 'configuration') {
   if ('autonomy' in config && !AUTONOMY_MODES.includes(config.autonomy)) {
     throw new Error(`${source}: autonomy must be ${AUTONOMY_MODES.join(' or ')}; omit it to inherit`);
   }
-  // The SOPs Concierge bundles are examples; a user or team can switch them off.
-  if ('bundledSops' in config && !['on', 'off'].includes(config.bundledSops)) {
-    throw new Error(`${source}: bundledSops must be on or off; omit it to inherit`);
-  }
   if ('models' in config) {
     if (!object(config.models)) throw new Error(`${source}: models must be an object`);
-    for (const [alias, role] of Object.entries(ROLE_ALIASES)) {
-      if (Object.hasOwn(config.models, alias) && Object.hasOwn(config.models, role)) {
-        throw new Error(`${source}: use models.${role} or its deprecated models.${alias} alias, not both`);
-      }
-    }
     for (const [role, model] of Object.entries(config.models)) {
-      if (!Object.hasOwn(DEFAULTS.models, role) && !Object.hasOwn(ROLE_ALIASES, role) && !RETIRED_ROLES.includes(role)) throw new Error(`${source}: unknown model role ${role}`);
+      if (!Object.hasOwn(DEFAULTS.models, role)) throw new Error(`${source}: unknown model role ${role}`);
       if (typeof model !== 'string' || !modelPattern.test(model)) throw new Error(`${source}: ${role} must name one model ID`);
     }
   }
@@ -63,11 +43,11 @@ export function validateConfig(config, source = 'configuration') {
   return config;
 }
 
-// Nearest scope wins for planApproval, autonomy and each model role. Extra directories
-// accumulate across scopes so a user's own agents and a project's agents both load.
+// Nearest scope wins for planApproval, autonomy and each model role.
+// Extra directories accumulate across scopes.
 export function resolveConfig(layers = []) {
-  const value = { planApproval: DEFAULTS.planApproval, autonomy: DEFAULTS.autonomy, bundledSops: DEFAULTS.bundledSops, models: { ...DEFAULTS.models }, extraDirectories: [] };
-  const source = { planApproval: 'default', autonomy: 'default', bundledSops: 'default', models: Object.fromEntries(Object.keys(DEFAULTS.models).map(role => [role, 'default'])), extraDirectories: [] };
+  const value = { planApproval: DEFAULTS.planApproval, autonomy: DEFAULTS.autonomy, models: { ...DEFAULTS.models }, extraDirectories: [] };
+  const source = { planApproval: 'default', autonomy: 'default', models: { concierge: 'default', worker: 'default' }, extraDirectories: [] };
   for (const layer of layers) {
     validateConfig(layer.value, layer.source);
     if (Object.hasOwn(layer.value, 'planApproval')) {
@@ -78,16 +58,9 @@ export function resolveConfig(layers = []) {
       value.autonomy = layer.value.autonomy;
       source.autonomy = layer.source;
     }
-    if (Object.hasOwn(layer.value, 'bundledSops')) {
-      value.bundledSops = layer.value.bundledSops;
-      source.bundledSops = layer.source;
-    }
     for (const [role, model] of Object.entries(layer.value.models ?? {})) {
-      // Normalize the old role keys per layer so nearest-scope precedence
-      // remains the same for existing configuration files.
-      if (RETIRED_ROLES.includes(role)) continue;
-      value.models[canonicalRole(role)] = model;
-      source.models[canonicalRole(role)] = layer.source;
+      value.models[role] = model;
+      source.models[role] = layer.source;
     }
     for (const dir of layer.value.extraDirectories ?? []) {
       const resolved = layer.base ? path.resolve(layer.base, dir.replace(/^~(?=$|\/)/, os.homedir())) : dir;
@@ -126,10 +99,6 @@ export async function loadConfig(options = {}) {
     const layer = await readLayer(path.resolve(file), scope, required);
     if (layer) layers.push(layer);
   }
-  // Files, then the environment, then explicit flags: an invalid value fails
-  // here rather than falling back to a mode nobody chose.
-  const fromEnvironment = (options.env ?? process.env)[AUTONOMY_ENV]?.trim();
-  if (fromEnvironment) layers.push({ source: `environment: ${AUTONOMY_ENV}`, value: { autonomy: fromEnvironment } });
   if (options.planApproval !== undefined) layers.push({ source: 'task: --plan-approval', value: { planApproval: options.planApproval } });
   if (options.autonomy !== undefined) layers.push({ source: 'task: --autonomy', value: { autonomy: options.autonomy } });
   return resolveConfig(layers);

@@ -11,11 +11,12 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, windows-latest]
         node: ['20', '22']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,14 +26,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Check Python standard library
-        run: python3 -c 'import hashlib, pathlib, zipfile'
       - run: npm test
       - run: npm run validate
-      - run: node distribution/catalog.mjs --check
       - run: npm run package
       - name: Preserve reviewable build
-        if: matrix.node == '22'
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '22'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: copilot-concierge-ci
@@ -41,26 +39,3 @@ jobs:
             dist/copilot-concierge-*.zip.sha256
           if-no-files-found: error
           retention-days: 14
-
-  windows-source-checks:
-    runs-on: windows-latest
-    # Native learning tests start Windows PowerShell 5.1 for each storage step.
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20', '22']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ matrix.node }}
-          package-manager-cache: false
-      - run: npm test
-      - run: npm run validate
-      - run: npm run catalog:check
-      # npm test includes native Windows learning-storage tests against real
-      # NTFS, ACL and file-handle APIs. POSIX launcher fixtures skip Windows;
-      # Copilot activation/model sessions remain separate manual acceptance.

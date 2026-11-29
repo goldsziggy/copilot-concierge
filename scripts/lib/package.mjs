@@ -1,13 +1,20 @@
 import { readdir, mkdir, readFile, writeFile, lstat, copyFile, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import path from 'node:path';
 
+// Files Copilot actually reads when loading a session-local plugin copy.
+export const RUNTIME_FILES = [
+  'plugin.json', 'com.github.copilot', 'skills',
+];
+
+// Distributable files included in release archives (no dev tests, CI or internal notes).
 export const PACKAGE_FILES = [
-  '.github', '.gitignore', '.gitattributes', '.editorconfig', '.nvmrc', 'AGENTS.md', 'distribution',
-  'plugin.json', 'package.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE',
-  'skills', 'references', 'docs', 'com.github.copilot', 'examples', 'assets',
-  'scripts/configure.mjs', 'scripts/launch.mjs', 'scripts/validate.mjs', 'scripts/package.mjs', 'scripts/release-check.mjs', 'scripts/check-custom.mjs',
-  'scripts/archive.py', 'scripts/test.mjs', 'scripts/lib', 'tests',
+  'plugin.json', 'package.json', '.github/plugin/marketplace.json',
+  'README.md', 'LICENSE', 'NOTICE',
+  'com.github.copilot', 'skills', 'assets', 'references', 'examples',
+  'scripts/configure.mjs', 'scripts/launch.mjs', 'scripts/check-custom.mjs',
+  'scripts/lib/config.mjs', 'scripts/lib/package.mjs',
 ];
 
 async function canonicalPath(file) {
@@ -35,6 +42,10 @@ export async function copyEntry(source, destination) {
   } else throw new Error(`Unsupported package entry: ${source}`);
 }
 
+export async function copyRuntime(source, destination) {
+  for (const relative of RUNTIME_FILES) await copyEntry(path.join(source, relative), path.join(destination, relative));
+}
+
 export async function copyPackage(source, destination) {
   for (const relative of PACKAGE_FILES) await copyEntry(path.join(source, relative), path.join(destination, relative));
 }
@@ -59,8 +70,6 @@ export function configureProfile(content, filename, config) {
     planApprovalSource: config.source.planApproval,
     autonomy: config.value.autonomy,
     autonomySource: config.source.autonomy,
-    bundledSops: config.value.bundledSops,
-    bundledSopsSource: config.source.bundledSops,
     roleModel: config.value.models[role],
     roleModelSource: config.source.models[role],
   };
@@ -75,4 +84,101 @@ export async function configureProfiles(destination, config) {
     await writeFile(file, configureProfile(await readFile(file, 'utf8'), filename, config));
   }
   await writeFile(path.join(destination, 'effective-config.json'), JSON.stringify(config, null, 2) + '\n');
+}
+
+// IEEE 802.3 CRC-32 for portable pure-Node ZIP archives (works on Node 20+).
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit++) value = (value & 1) ? (0xedb88320 ^ (value >>> 1)) : (value >>> 1);
+  return value >>> 0;
+});
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+async function collectFiles(root, current = root) {
+  const entries = [];
+  for (const name of (await readdir(current)).sort()) {
+    const full = path.join(current, name);
+    const info = await lstat(full);
+    if (info.isSymbolicLink()) throw new Error(`Refusing symbolic link: ${full}`);
+    if (info.isDirectory()) entries.push(...await collectFiles(root, full));
+    else if (info.isFile()) entries.push(full);
+  }
+  return entries;
+}
+
+// Deterministic portable ZIP writer (no Python or external packages).
+export async function createZip(sourceDir, targetZip, prefix = 'copilot-concierge') {
+  const source = await realpath(sourceDir);
+  const target = await canonicalPath(path.resolve(targetZip));
+  if (target === source || target.startsWith(source + path.sep)) throw new Error('Archive must be outside staging tree');
+  const files = await collectFiles(source);
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const dosTime = 0x0000;
+  const dosDate = ((2026 - 1980) << 9) | (10 << 5) | 8; // 2026-10-08
+  const unixFileAttrs = (0o100644 << 16) >>> 0;
+
+  for (const file of files) {
+    const rel = path.relative(source, file).split(path.sep).join('/');
+    const name = Buffer.from(`${prefix}/${rel}`, 'utf8');
+    const data = await readFile(file);
+    const compressed = deflateRawSync(data);
+    const checksum = crc32(data);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6); // UTF-8 filename
+    local.writeUInt16LE(8, 8);      // DEFLATE
+    local.writeUInt16LE(dosTime, 10);
+    local.writeUInt16LE(dosDate, 12);
+    local.writeUInt32LE(checksum, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(0, 28);
+    parts.push(local, name, compressed);
+
+    const dir = Buffer.alloc(46);
+    dir.writeUInt32LE(0x02014b50, 0);
+    dir.writeUInt16LE((3 << 8) | 20, 4); // UNIX + 2.0
+    dir.writeUInt16LE(20, 6);
+    dir.writeUInt16LE(0x0800, 8);
+    dir.writeUInt16LE(8, 10);
+    dir.writeUInt16LE(dosTime, 12);
+    dir.writeUInt16LE(dosDate, 14);
+    dir.writeUInt32LE(checksum, 16);
+    dir.writeUInt32LE(compressed.length, 20);
+    dir.writeUInt32LE(data.length, 24);
+    dir.writeUInt16LE(name.length, 28);
+    dir.writeUInt16LE(0, 30);
+    dir.writeUInt16LE(0, 32);
+    dir.writeUInt16LE(0, 34);
+    dir.writeUInt16LE(0, 36);
+    dir.writeUInt32LE(unixFileAttrs, 38);
+    dir.writeUInt32LE(offset, 42);
+    central.push(dir, name);
+
+    offset += local.length + name.length + compressed.length;
+  }
+
+  const centralBuffer = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBuffer.length, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+
+  // Refuse to overwrite an existing archive accidentally.
+  await writeFile(target, Buffer.concat([...parts, centralBuffer, end]), { flag: 'wx' });
 }

@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { DEFAULTS } from '../scripts/lib/config.mjs';
+import { ARTICLE_COUNT, BUNDLED_SOPS, CONCIERGE_SKILLS, frontmatter, sopProblems } from '../scripts/check-custom.mjs';
+
+// Structural source-contract checks (no live model calls, no verbatim prose regexes).
+const read = async rel => (await readFile(new URL(`../${rel}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+const tableSkills = body => [...body.matchAll(/^\| [^|\n]+ \| ((?:`[a-z-]+`(?:, )?)+) \|$/gm)]
+  .flatMap(row => [...row[1].matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
+
+const blockFields = (text, marker) => {
+  const match = text.match(new RegExp(`${marker}\\n([\\s\\S]*?)\\n\`\`\``));
+  assert.ok(match, `Missing template block: ${marker}`);
+  return match[1].split('\n').map(line => line.match(/^([a-z][a-z -]*):/)?.[1]).filter(Boolean);
+};
+
+test('exactly two agents ship within byte budgets, tool boundaries and model defaults', async () => {
+  const agentsDir = fileURLToPath(new URL('../com.github.copilot/agents/', import.meta.url));
+  const files = (await readdir(agentsDir)).filter(f => f.endsWith('.agent.md')).sort();
+  assert.deepEqual(files, ['concierge.agent.md', 'worker.agent.md']);
+
+  const concierge = await read('com.github.copilot/agents/concierge.agent.md');
+  const worker = await read('com.github.copilot/agents/worker.agent.md');
+  const cMeta = frontmatter(concierge);
+  const wMeta = frontmatter(worker);
+  assert.deepEqual(cMeta.problems, []);
+  assert.deepEqual(wMeta.problems, []);
+
+  assert.equal(cMeta.fields.model, DEFAULTS.models.concierge);
+  assert.equal(wMeta.fields.model, DEFAULTS.models.worker);
+  assert.equal(cMeta.fields['user-invocable'], 'true');
+  assert.equal(wMeta.fields['user-invocable'], 'false');
+  assert.equal(wMeta.fields.tools, undefined, 'worker must not restrict tools');
+  assert.deepEqual(
+    cMeta.fields.tools.replace(/[[\]\s]/g, '').split(',').sort(),
+    ['ask_user', 'list_agents', 'read_agent', 'skill', 'task', 'update_todo', 'write_agent'],
+  );
+
+  assert.ok(Buffer.byteLength(concierge) < 5000, 'concierge profile stays under 5 KB');
+  assert.ok(Buffer.byteLength(worker) < 16000, 'worker profile stays under 16 KB');
+});
+
+test('every shipped skill is self-contained, OS/vendor-neutral and reachable from one agent table', async () => {
+  const shipped = (await readdir(new URL('../skills/', import.meta.url))).sort();
+  assert.deepEqual([...CONCIERGE_SKILLS], shipped);
+
+  const front = tableSkills(await read('com.github.copilot/agents/concierge.agent.md'));
+  const back = tableSkills(await read('com.github.copilot/agents/worker.agent.md'));
+  assert.deepEqual(front, ['concierge-front']);
+  assert.deepEqual([...front, ...back].sort(), shipped);
+
+  for (const name of shipped) {
+    const text = await read(`skills/${name}/SKILL.md`);
+    const meta = frontmatter(text);
+    assert.ok(meta, name);
+    assert.deepEqual(meta.problems, [], name);
+    assert.equal(meta.fields.name, name);
+    assert.doesNotMatch(text, /\]\((?:\.\.\/|\/)/, `${name} stays self-contained`);
+    assert.doesNotMatch(text, /\b(?:Windows|PowerShell|NTFS|Jira)\b/i, `${name} stays OS/vendor-neutral`);
+  }
+
+  const readme = await read('README.md');
+  assert.ok(readme.includes(`${shipped.length} skills`), 'README skill count stays aligned');
+  const builder = await read('skills/skill-builder/SKILL.md');
+  for (const name of shipped) assert.ok(builder.includes(`\`${name}\``), `skill-builder reserves ${name}`);
+});
+
+test('brief, handoff, report and progress templates retain core structure and contain no JSON', async () => {
+  const front = await read('skills/concierge-front/SKILL.md');
+  const orchestrate = await read('skills/orchestrate/SKILL.md');
+  const worker = await read('com.github.copilot/agents/worker.agent.md');
+
+  for (const field of ['objective', 'objective-id', 'request', 'settings', 'progress']) {
+    assert.ok(blockFields(front, 'CONCIERGE-BRIEF').includes(field), `brief has ${field}`);
+  }
+  for (const field of ['objective-id', 'handoff-id', 'mode', 'scope', 'skills', 'rules', 'return']) {
+    assert.ok(blockFields(orchestrate, 'CONCIERGE-HANDOFF').includes(field), `handoff has ${field}`);
+  }
+  const reportFields = blockFields(worker, 'CONCIERGE-REPORT');
+  for (const field of ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'decided for the user', 'suggestions', 'tasks', 'progress']) {
+    assert.ok(reportFields.includes(field), `report has ${field}`);
+  }
+  assert.ok(reportFields.indexOf('message') < reportFields.indexOf('progress'), 'message precedes progress');
+
+  const progressBlock = worker.match(/```text\n(request:[\s\S]*?)\n```/)?.[1];
+  assert.ok(progressBlock, 'progress template exists');
+  assert.doesNotMatch(progressBlock, /[{}]/, 'progress template has no JSON braces');
+  assert.doesNotMatch(worker, /COPILOT_CONCIERGE_AUTONOMY/, 'worker does not shell-probe env vars');
+  assert.doesNotMatch(worker, /\bINSERT INTO todos\b/, 'worker does not mirror raw SQL todos');
+});
+
+test('constitution articles and bundled SOPs stay consistent', async () => {
+  const articles = await read('skills/constitution/articles.md');
+  const constitution = await read('skills/constitution/SKILL.md');
+  const headings = [...articles.matchAll(/^## Article (\d+): (.+)$/gm)];
+  assert.equal(headings.length, ARTICLE_COUNT);
+  headings.forEach(([, num, title], index) => {
+    assert.equal(Number(num), index + 1);
+    assert.ok(constitution.includes(`| ${index + 1} | ${title} |`));
+  });
+
+  const sopsDir = new URL('../skills/sops/procedures/', import.meta.url);
+  const files = (await readdir(sopsDir)).filter(f => f.endsWith('.md')).sort();
+  assert.deepEqual(files, BUNDLED_SOPS.map(name => `${name}.md`).sort());
+  for (const file of files) {
+    const text = await read(`skills/sops/procedures/${file}`);
+    assert.deepEqual(sopProblems(text), [], file);
+    for (const [, num] of text.matchAll(/Article (\d+)/g)) {
+      assert.ok(Number(num) >= 1 && Number(num) <= ARTICLE_COUNT);
+    }
+  }
+});

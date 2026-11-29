@@ -56,7 +56,7 @@ Add an explicit `copilot-concierge-routing` row for your team agent (for example
 
 > Help me understand how this project is organized and which checks matter before I make a change.
 
-The worker gathers source evidence with its `discovery` and `scout` skills and may maintain `docs/concierge/knowledge.md` for future requests. It records confirmed facts with sources and dates, preserving other documentation. Say “Do not write any files” for discovery without memory or knowledge writes. This is an instruction contract, not a live acceptance result.
+The worker gathers source evidence with its `development` and `scout` skills and may maintain `docs/concierge/knowledge.md` for future requests. It records confirmed facts with sources and dates, preserving other documentation. Say “Do not write any files” for discovery without memory or knowledge writes. This is an instruction contract, not a live acceptance result.
 
 ## Personal preferences
 
@@ -126,7 +126,7 @@ These apply to the current request or session and take precedence over `.copilot
 
 > Fix the flaky date test and run the suite. Just handle it, don't ask me.
 
-Concierge settles ordinary questions itself and lists what it decided. It still stops for a missing credential, a consequential action outside the request, or plan approval set to `ask`. Say "check with me first" to return to `guided`, the normal installation default. See [autonomy](../references/autonomy.md) and its separate live-verification limits.
+Concierge settles ordinary questions itself and lists what it decided. It still stops for a missing credential, a consequential action outside the request, or plan approval set to `ask`. Say "check with me first" to return to `guided`, the normal installation default. See [configuration](../references/configuration.md) and its separate live-verification limits.
 
 A cloud agent built on the Copilot SDK sends the same kind of prompt, with the mode and plan approval stated in words:
 

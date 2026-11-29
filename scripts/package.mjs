@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
-import { copyPackage } from './lib/package.mjs';
+import { copyPackage, createZip } from './lib/package.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let stage;
@@ -17,8 +17,7 @@ try {
   const destination = path.join(root, 'dist');
   await mkdir(destination, { recursive: true });
   const archive = path.join(destination, `copilot-concierge-${version}.zip`);
-  // Refuse to overwrite a previous release accidentally; delete it explicitly to rebuild.
-  execFileSync('python3', [path.join(root, 'scripts/archive.py'), stage, archive], { stdio: 'inherit' });
+  await createZip(stage, archive);
   const sha256 = createHash('sha256').update(await readFile(archive)).digest('hex');
   await writeFile(`${archive}.sha256`, `${sha256}  ${path.basename(archive)}\n`);
   console.log(JSON.stringify({ archive, sha256 }, null, 2));

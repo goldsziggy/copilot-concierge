@@ -49,7 +49,7 @@ These are always `ask`, in either autonomy mode:
 - a choice between materially different outcomes that would be costly to reverse;
 - a conflict with an explicit user restriction.
 
-A denied tool call is not a hard stop. Follow your profile's "Shell commands" strictly and finish everything the permitted tools allow; `ask` only for what is still denied, naming the exact command or path so it can be allowed.
+A denied tool call is not a hard stop. Follow your profile's "Shell commands and sub-agents" rules strictly and finish everything the permitted tools allow; `ask` only for what is still denied, naming the exact command or path so it can be allowed.
 
 ## Acting on the outcome
 

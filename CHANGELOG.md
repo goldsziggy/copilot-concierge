@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.13.0 - 2026-11-29
+
+- Breaking: consolidate the 20 shipped skills into 11 focused skills (`concierge-front` replacing `brief` + `relay`; `development` absorbing `discovery` + `test`; `review` absorbing `grill-plan`; `orchestrate` absorbing `orchestrate-reference`), remove legacy pre-0.9 domain skills (`react-frontend`, `node-backend`, `graphql`) and the stale 0.6.1→0.7.0 `task-evaluation` harness, and collapse the 11 Constitution Article files into `skills/constitution/articles.md`.
+- Breaking: remove the `bundledSops` toggle, the per-objective `COPILOT_CONCIERGE_AUTONOMY` shell probe, unverified raw SQL `todos` mirroring, and pre-0.12 config/routing compatibility aliases (`frontdesk`, `orchestrator`, `specialist`, `escalation`, `LEGACY_AGENTS`, `enterprise-ux`).
+- Simplify Scout learning persistence: maintain `docs/concierge/knowledge.md` as ordinary human- and agent-editable Markdown (removing the managed JSON-comment state machine and `0.5.0` legacy migration code) and replace the PowerShell/C# Windows adapter with a single cross-platform pure-Node helper (`skills/scout/scripts/memory.mjs`) for `~/.config/copilot-concierge/memory.json`.
+- Replace `scripts/archive.py` (dropping the Python 3 prerequisite) with a deterministic pure-Node ZIP writer (`createZip` in `scripts/lib/package.mjs`), separate `RUNTIME_FILES` from `PACKAGE_FILES`, collapse duplicate marketplace catalogs to `.github/plugin/marketplace.json` validated by `npm run validate`, and unify Linux and Windows CI checks (including packaging on both).
+- Consolidate `references/` (18 → 8 guides) and `examples/custom/` into a single verified starter, and prune verbatim prose-regex tests in favor of focused business-logic and structural contract suites. Static checks and pure-Node packaging pass on Windows; not run against a live model.
+
 ## 0.12.4 - 2026-11-29
 
 - Simplify bundled SOPs to a single example (`change-review`), removing the five unverified bundled examples (`investigation`, `bug-fix`, `feature`, `refactoring`, `opening-a-pr`). `change-review` stays vendor-neutral (reading linked issues via available tools or MCP integrations), checks both review defects and AI isms, changes no files and posts nothing; a saved `sop-change-review` skill replaces it.

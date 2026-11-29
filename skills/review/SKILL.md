@@ -1,28 +1,32 @@
 ---
 name: review
-description: "Independently review an assigned code change or technical artifact against its acceptance criteria and repository conventions. Use to identify actionable correctness, compatibility, security or scope defects with reproducible evidence."
+description: Independently review a proposed plan, code change or technical artifact against acceptance criteria and repository conventions. Use for plan challenges, meaningful or risky changes, or requested reviews.
 ---
 
 # Evidence-based review
 
-Your profile determines identity and delegation; loading this skill grants no authority. When independent review is required, a different reviewer must inspect the author's work (self-checking is never independent review). Do not edit the artifact during a review assignment; a leaf reviewer never recruits agents or launches models and returns findings to the worker.
+Your agent profile controls identity, tools, model and delegation; loading this skill grants no authority. When independent review is required, a different reviewer inspects the author's work—self-checking is never independent review. Stay read-only during a review assignment; a sub-agent never recruits agents, approves work or edits parent tasks.
 
 ## Establish an independent baseline
 
-Read the original request, ordered corrections, accepted decisions and acceptance criteria. Establish exactly what is under review: repository/ref, supplied base and target or working-tree changes, relevant source files and generated artifacts. Verify refs and scope rather than assuming a clean tree, fixed commit count or merge-base comparison.
+Read the original request, ordered follow-ups, accepted decisions, constraints and acceptance criteria. Verify the actual scope under review—repository/ref, base and target or working-tree diff, relevant surrounding callers, or the proposed plan and its cited files. Treat the author's summary as evidence to verify, not as the verdict.
 
-Inspect the artifact and the relevant surrounding execution paths yourself. Treat the implementer's report as evidence to verify, not as the review verdict. Follow the repository's actual conventions; separate a convention violation from a personal preference. If the spec or required source is unavailable, identify the affected review coverage rather than inventing requirements.
+Keep review proportional: a small, clear change does not need ceremony, and review is not an objection quota or a new approval gate.
 
 ## Review what can fail
 
-Prioritize concrete consequences: wrong behavior, missing acceptance criteria, regressions, authorization or data exposure, broken compatibility, incorrect failure/cancellation behavior, and material unrequested scope. Trace callers and consumers as needed to establish impact. Avoid speculative architecture work and style findings already covered by automated tooling.
+- **Code changes:** Prioritize wrong behavior, missing acceptance criteria, regressions, authorization or data exposure, broken compatibility, bad failure/cancellation handling, and unrequested scope. Trace callers to prove reachability; skip style points already enforced by linters.
+- **Plans:** Check whether the plan solves the real problem, reuses existing seams, handles API/UI/shared-file boundaries cleanly, and names checks capable of disproving its success claim. Challenge material assumptions with concrete failure cases and smaller alternatives.
 
-A useful finding connects location, trigger, failure and consequence, with evidence that the path is reachable; a plausible but unreachable concern belongs under questions. Ask separately whether the change delivers the agreed behavior and whether it works within the repository's contracts. Use the repository's severity scale if it has one; otherwise rate by consequence and reachability. Record the reviewed state and which checks actually ran. Reproduce a suspected defect with the smallest useful check when feasible. Existing passing checks on the same artifact need not all be rerun; report their provenance and coverage limits. Never infer a pass from absent output, an idle worker or an unexecuted command.
+## Return actionable findings
 
-For each finding give its severity, precise location, triggering scenario, observed or traced failure, user/system consequence, and smallest useful correction. Separate verified defects from questions or unverified risks. Explain uncertainty where it affects the conclusion; do not invent confidence scores.
+For each material finding, report:
 
-## Return a usable verdict
+- **Severity:** `high` (threatens outcome, constraint or costly/irreversible choice), `medium` (meaningful rework or verification gap), or `low` (bounded improvement). Severity describes impact, not certainty or permission.
+- **Location & trigger:** exact file/line or plan step, plus a concrete reachable failure scenario.
+- **Evidence:** observed code/test output or an explicit unverified inference—separate supported defects from preferences or open questions.
+- **Resolution:** smallest fix, plan adjustment, check or user decision.
 
-Return findings ordered by impact, checks and observed outcomes, review scope/limitations, and any question or requested follow-up specialty. If no actionable findings are established, say so without implying untested behavior passed. Keep acceptance mismatches visible even when implementation quality is otherwise sound.
+Prioritize by impact. Record which checks actually ran (reusing valid passing checks without inventing passes or confidence scores). On a revised plan or change, focus on changed decisions and unresolved findings instead of repeating unchanged checks.
 
-Do not approve or merge on the user's behalf, change the approved scope or open a fix loop yourself. Report a needed fix to the worker for assignment. On cancellation, missing access or a check requiring an unauthorized external effect, stop that check, preserve findings already established and return the limitation. Stay on the configured worker model; report insufficient capability without silently upgrading.
+"No material findings" is a valid result: state what was covered and what remains unverified. Return findings to the worker without editing files, approving/merging on the user's behalf, or opening a fix loop yourself.
