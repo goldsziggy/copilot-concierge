@@ -3,7 +3,7 @@
   "autonomy": "guided",
   "bundledSops": "on",
   "models": {
-    "concierge": "gpt-6-luna",
-    "worker": "auto"
+    "concierge": "auto",
+    "worker": "gpt-6.1-sol"
   }
 }

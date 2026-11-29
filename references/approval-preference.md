@@ -5,7 +5,7 @@ Plan approval is the pause between Concierge's short plan and the work. It is a 
 | Value | Behavior |
 | --- | --- |
 | `ask` | Show the plan and ask "Approve this plan?" with Approve / Change something / Cancel. Only Approve authorizes the displayed plan. |
-| `auto` | Show the plan, say where `auto` came from, and continue within the requested scope. |
+| `auto` | Show the structured plan and where `auto` came from so you can steer at any time, and continue within the requested scope. |
 
 The nearest setting wins:
 

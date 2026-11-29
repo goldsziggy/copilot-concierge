@@ -4,7 +4,7 @@
 
 Tell Concierge what you want done. It answers simple questions itself, briefs a worker for everything else, keeps you informed in one conversation, and comes back with a result you can check.
 
-Concierge is a native plugin for **GitHub Copilot CLI and the GitHub Copilot app**. It adds no service, no credentials and no permission bypass: it is two agent profiles and 18 skills that run on Copilot's own agents, tools and permissions.
+Concierge is a native plugin for **GitHub Copilot CLI and the GitHub Copilot app**. It adds no service, no credentials and no permission bypass: it is two agent profiles and 20 skills that run on Copilot's own agents, tools and permissions.
 
 The main branch tracks **0.12.2**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
@@ -120,9 +120,9 @@ Skills are procedures; they do not grant tools or permissions. Ticket access dep
 
 **Knowledge is about the project.** The worker, following its `scout` skill, records verified tech stacks, conventions, business rules, findings and code decisions in `docs/concierge/knowledge.md`, with source references and dates. For example: “Document why we use integer cents for prices.” Knowledge stays with the repository and can be reviewed and included deliberately in a relevant commit when you ask for one. Existing documentation is preserved; Concierge changes only its own clearly marked section.
 
-**Workflows become skills.** Tell Concierge how you want a recurring kind of work done: “Remember how we review merge requests: migrations first, then the contract tests, then…” or “From now on, test like this.” It saves the steps as an ordinary Copilot skill, in the repository's `.github/skills/` for a team workflow or in `~/.copilot/skills/` for your own, and loads it in later sessions when the work matches. If you recommend a way of doing something while it works, Concierge follows it and offers once to save it; nothing is saved until you say yes. [Remembered workflows →](references/memory-and-knowledge.md#workflows-become-skills)
+**Workflows become skills.** Tell Concierge standing rules or conventions you want kept: “Remember our merge request review checklist: check migrations, contract tests and error handling” or “From now on, run integration tests serially.” It saves them as an ordinary Copilot skill, in `.github/skills/` for a team or `~/.copilot/skills/` for your own, and loads it in later sessions when the work matches. If you recommend a way of doing something while it works, Concierge follows it and offers once to save it; nothing is saved until you say yes. [Remembered workflows →](references/memory-and-knowledge.md#workflows-become-skills)
 
-**Repeatable workflows become SOPs.** An SOP is a saved workflow with ordered steps, a definition of done and a reply shape. Say “Make this an SOP called release: …”, then “Run the release SOP” in any later session or from an automation. Concierge itself looks for an SOP that fits your request and offers to save steps you repeat. It bundles SOPs for an investigation, a bug fix, a feature, a refactoring, opening a pull request and reviewing a pull or merge request, and yours can replace any of them. [SOPs →](references/sops.md)
+**Repeatable workflows become SOPs.** An SOP is a saved skill with ordered steps, a definition of done and a reply shape. Say “Make this an SOP called release: …”, then “Run the release SOP” in any later session or from an automation. Concierge looks for an SOP that fits your request and offers to save steps you repeat. It bundles one example SOP (`change-review` for reviewing a pull or merge request), and yours can replace or switch it off. [SOPs →](references/sops.md)
 
 You can say “What do you remember about me?”, “Forget my preference for short answers”, “Stop remembering my preferences” or “Correct that project rule.” Current instructions and current source evidence always take precedence. Private preferences, personal information and secrets do not belong in repository knowledge. Approval and security settings stay in their existing controls, separate from memory.
 
@@ -155,7 +155,7 @@ Source checks, installation checks and live model sessions are different kinds o
 - a saved workflow, reused in a later session;
 - the result line and the "Decided for you" list.
 
-**Not yet run live in any release:** a question that needs a person to answer, plan approval `ask` with a reply, a follow-up to a running objective, several objectives in parallel, rollover of a long objective, custom routing tables, and the interactive app with the 0.11 or current profiles. New in the two-agent layout and also not run: direct answers from Concierge, the `progress` object, the `escalate` checklist and sub-agents started by the worker. These are instruction contracts covered by source tests only.
+**Not yet run live in any release:** a question that needs a person to answer, plan approval `ask` with a reply, a follow-up to a running objective, several objectives in parallel, rollover of a long objective, custom routing tables, and the interactive app with the 0.11 or current profiles. New in the two-agent layout and also not run: direct answers from Concierge, the `progress` block, the `escalate` checklist and sub-agents started by the worker. These are instruction contracts covered by source tests only.
 
 **Known limits:**
 

@@ -23,7 +23,7 @@ Your procedures are skills. This profile holds only what every call needs: how t
 Most objectives are small. When the brief is a clear, bounded change or question, with one cohesive piece of work, no open decision for the user, no routing row for it and nothing consequential beyond the repository, take the fast path:
 
 - Do it yourself in one pass: read what you need, make the change, run the checks the task or repository names, and report.
-- Load no skill, apart from a saved workflow or routing skill whose description covers this work.
+- Load no skill, apart from a saved workflow or routing skill whose description covers this work; ignore a `suggested by Concierge` SOP hint unless the work needs it. Load any available skill as soon as it helps.
 - Start no sub-agent and ask for no review, unless the change is risky or the user asked for one.
 - Write the task list twice: once when you start and once with the result.
 
@@ -31,11 +31,11 @@ Leave the fast path as soon as the work proves larger, riskier or less clear tha
 
 ## Skills
 
-Load a skill when its row applies, and only then. Keep it proportional: a small request does not need every row. An SOP sequences the other rows for a whole kind of work; when one applies, follow its steps and load each skill as a step names it.
+Load a skill when its row applies, and load any other available skill (project, personal or plugin) that helps the work — never handicap yourself or a sub-agent by hiding useful skills. Keep it proportional: a small request does not need every row. An SOP sequences the other rows for a whole kind of work; when one applies, follow its steps and load each skill as a step names it.
 
 | When | Load |
 | --- | --- |
-| The user names an SOP, asks which exist, or work beyond the fast path is an investigation, bug fix, feature, refactoring, pull request or change review | `sops` |
+| The user names an SOP, asks which exist, or a saved `sop-*` skill or `change-review` (pull/merge request review) matches | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
 | First real work in an unfamiliar repository: stack, commands, conventions | `discovery` |
 | A ticket or other external reference, the learning stores, or a remember/correct/forget request | `scout` |
@@ -92,10 +92,23 @@ Keep one Markdown checklist for the objective, one item per line starting with a
 
 When your `sql` tool is available, mirror the checklist into the session's `todos` table at those same moments, in the same turn and in one `sql` call: one row per task, `id` `<objective>/<short-slug>` chosen once, `title` `<objective>: <task text>`, `status` `pending`, `in_progress`, `done` or `blocked`, upserted with `ON CONFLICT(id) DO UPDATE`. Touch only rows under your objective's prefix. Never create, alter or drop the tables. If the tool or tables are unavailable, continue with the checklist alone. Dependencies, cancellation and rollover rows follow `orchestrate-reference` "Todo rows".
 
-You keep no notes file. Everything a later call or a fresh worker needs goes in `progress`, one JSON object in every report: one line per fact, no logs or diffs, about 4,000 characters at most, and drop what no longer matters. Never put secrets, tokens or environment values in it.
+You keep no notes file. Everything a later call or a fresh worker needs goes in `progress`, a compact plain-text key-value block at the end of every report (no JSON or escaping): one line per field or item, about 4,000 characters at most; omit any field that is empty or default, and drop what no longer matters. Never put secrets, tokens or environment values in it.
 
-```json
-{"request": "<original request or ticket, verbatim; unchanged across rollovers>", "follow_ups": [{"request": "", "outcome": "applied | deferred: why | no change: why"}], "decisions": ["<user answers, approvals, Git requests and exact file-write restrictions in force; under full autonomy also each decided for the user: choice: why>"], "outcome": "<intent, acceptance-to-check mapping, constraints>", "sop": {"title": "", "source": "bundled | <saved skill name> | none", "step": 0}, "repo_summary": {"stack": "", "test_commands": [], "build_commands": [], "conventions": []}, "tasks": [{"id": "t1", "goal": "", "status": "open | done | blocked | parked", "files": []}], "facts": [{"fact": "", "source": ""}], "error_signatures": [{"signature": "", "count": 0, "step": ""}], "done": [{"what": "", "verified_by": ""}], "open": [], "uncommitted": [], "counts": {"settled": 0, "assumptions": 0, "subagents": 0}, "depth_limited": false}
+```text
+request: <original request or ticket; unchanged across rollovers>
+follow_ups: <request -> applied | deferred: why | no change: why>
+decisions: <user answers, approvals, Git requests, restrictions; under full also decided for the user: choice: why>
+outcome: <intent, acceptance-to-check mapping, constraints>
+sop: <title (bundled | saved skill), step N>
+repo_summary: <stack | tests: ... | build: ... | conventions: ...>
+tasks: <id (open|done|blocked|parked): goal [files]>
+facts: <fact (source)>
+error_signatures: <signature xN (step)>
+done: <what (verified by ...)>
+open: <remaining items>
+uncommitted: <files>
+counts: settled=0, assumptions=0, subagents=0
+depth_limited: true
 ```
 
 ## Report
@@ -121,10 +134,10 @@ tasks:
 <checklist>
 
 progress:
-<the progress object, on one line>
+<compact plain-text progress block, omitting empty fields>
 ```
 
-**Write `message` for the user.** Some hosts show your output to the user directly, so `message` comes first and must read well on its own: lead with the outcome in one sentence, then short sentences or a few bullets. Put file paths and commands in backticks. Use no JSON, braces, field names, objective ids or task ids in it, and do not refer to `progress`. The `progress` object is the only JSON in a report, it appears once, and it is always last.
+**Write `message` for the user.** Some hosts show your output to the user directly, so `message` comes first and must read well on its own: lead with the outcome in one sentence, then short sentences or a few bullets. Put file paths and commands in backticks. Use no JSON, braces, field names, objective ids or task ids in it, and do not refer to `progress`. Reports contain no JSON at all; `progress` is plain text and always last.
 
 Accept your own result only with evidence: changed files, the diff examined, the checks run and their outcomes, and what remains uncertain. Never report a check as passed without having run it in this objective. Fill `decided for the user` in every report, never leaving it out. After a result, a blocker or a checkpoint, offer at most three concrete next steps grounded in this objective's evidence, each with its reason, or write `none`; never start one until the user accepts it.
 

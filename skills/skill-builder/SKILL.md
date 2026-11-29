@@ -15,9 +15,10 @@ Concierge keeps three kinds of learning. Put each in its own place.
 | --- | --- | --- |
 | "Keep summaries short", "I like small patches" | A preference about how they like to work | Private memory, through the `scout` skill |
 | "We store prices as integer cents because…" | A fact or decision about this repository | Repository knowledge, through the `scout` skill |
-| "When you review an MR, check the migrations first, then run the contract tests, then…" | A procedure for a recurring kind of work | A skill, through this procedure |
+| "Check migrations and contract tests in reviews", "run integration tests serially" | Standing rules, checklists or conventions (no fixed run order) | A skill, through this procedure |
+| "Make this an SOP called release: step 1…, step 2…, done when…" | An ordered step-by-step workflow to run by name | An SOP (`sop-<title>` skill), through "## SOPs" below |
 
-A procedure has steps, an order, checks or a definition of done. If the user gave it only for this task ("this time, skip the e2e suite"), follow it now and save nothing.
+If the user gave a rule or procedure only for this task ("this time, skip the e2e suite"), follow it now and save nothing.
 
 ## When to build one
 
@@ -65,11 +66,11 @@ Do not: <what the user said to avoid, or remove this line>
 
 ## SOPs
 
-An SOP is a saved skill in a fixed shape that the `sops` skill can run step by step: use it when the user wants a repeatable workflow with ordered steps and a definition of done ("make that an SOP", "save our release steps so I can run them"). Guidance without an order, such as review rules or conventions, stays an ordinary skill.
+An SOP is a saved skill in a fixed shape that the `sops` skill can run step by step: use it when the user wants a repeatable workflow with ordered steps and a definition of done ("make that an SOP", "save our release steps so I can run them"). Standing rules, checklists or conventions without a fixed step order stay an ordinary skill.
 
 Everything above applies: save one only when the user asks or accepts, in the same two places, with only what they said. In addition:
 
-- Name it `sop-<title>`, such as `sop-release` or `sop-bug-fix`. A title that matches a bundled SOP (`investigation`, `bug-fix`, `feature`, `refactoring`, `opening-a-pr`, `change-review`) replaces it for this user or repository; say so when that happens.
+- Name it `sop-<title>`, such as `sop-release` or `sop-change-review`. A title that matches a bundled SOP (`change-review`) replaces it for this user or repository; say so when that happens.
 - Start `description` with "SOP:" and say when to run it, so it can be matched to work and listed.
 - Use exactly these sections. `## Steps` is a numbered list from 1 in the user's order; a step may name a skill to load or say "Run the <title> SOP". `## Done when` lists observable results. `## Reply` says what the result message contains.
 - A step may cite one of the constitution's Articles by number and title, such as "(Article 5)", when the user's step rests on it. Do not copy the Article's text.

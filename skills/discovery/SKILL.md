@@ -20,13 +20,10 @@ Spend a few minutes reading, then write the summary into `progress.repo_summary`
 
 ## What to write
 
-```json
-{
-  "stack": "TypeScript, React 18, Node 20, pnpm",
-  "test_commands": ["pnpm test -- --findRelatedTests <files>", "pnpm test", "pnpm e2e"],
-  "build_commands": ["pnpm build", "pnpm lint", "pnpm typecheck"],
-  "conventions": ["Prettier on save", "tests next to source as *.test.ts", "conventional commit messages"]
-}
+Write one compact plain-text `repo_summary` line in `progress`:
+
+```text
+repo_summary: TypeScript, React 18, Node 20, pnpm | tests: pnpm test -- --findRelatedTests <files>, pnpm test | build: pnpm build, pnpm lint, pnpm typecheck | conventions: Prettier, *.test.ts next to source, conventional commits
 ```
 
 Keep it under about 1,000 characters. If a command cannot be found, leave it out and add a fact saying so; do not invent one. Reuse a summary that `progress` already holds instead of rebuilding it.

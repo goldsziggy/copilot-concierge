@@ -5,35 +5,26 @@ description: "Implement, plan or review Node.js service and runtime behavior, in
 
 # Node.js backend
 
-Use this procedure as the current execution owner within the assigned scope and applicable repository instructions. Your agent profile controls identity, model, tools, reporting and delegation; loading this skill does not change them. The worker retains objective ownership and may execute directly. A sub-agent remains a leaf: never recruit agents, launch other models, assign peers or own parent tasks; return questions and evidence to the worker. Only the worker handles plan approval and native objective tasks, and user questions still go through Concierge. Planning/review scope does not authorize implementation. Preserve the original request, follow-ups, approved scope and owned files.
+Your agent profile controls identity, tools, model and delegation; loading this skill grants no authority. Work within the repository's runtime version, module format, package manager and service conventions.
 
 ## Ground the work
 
-Inspect package manifests, lockfiles, runtime versions, module format, scripts and an analogous service/test. Trace the actual entry point through validation, authorization, business logic and persistence or external I/O. Identify existing error, logging, timeout and cancellation conventions. Use the repository's package manager, framework and testing tools.
-
-State the observable behavior and the seam you own. For planning/review assignments, return the analysis without implementing. Report product/API ambiguity with evidence and the decision it affects; do not invent a parallel design or interview.
+Trace the real entry point through validation, authorization, business logic and persistence or external I/O. Follow existing error, logging, timeout and cancellation patterns.
 
 ## Implement at the existing seam
 
-- Preserve trust boundaries: validate untrusted inputs where they enter, enforce authorization in the responsible service, use parameterized data access and avoid shell interpolation. Keep secrets and sensitive payloads out of diagnostics.
-- Make asynchronous failures observable. Await owned work, preserve useful error causes and map public errors through existing conventions. Do not report success before the relevant effect finishes.
-- Propagate deadlines/cancellation where supported and release owned streams, subscriptions, timers and processes. Cancellation is not rollback; inspect uncertain effects before retrying non-idempotent work.
-- Preserve transaction, concurrency and idempotency guarantees of the changed path. Bound retries to known transient failures and safe operations; do not add a generic retry layer by default.
-- Keep changes within the assigned files and interface. Identify frontend, GraphQL or other dependencies; the worker may own coupled changes directly, while a leaf requests follow-up work through the worker. Avoid new dependencies, broad upgrades or abstractions without a concrete requirement.
+- **Trust boundaries:** validate untrusted inputs at entry, enforce authorization in the responsible service (validation is not authorization), use parameterized data access and pass command arguments without shell interpolation. Keep secrets out of logs and errors.
+- **Async and lifecycle:** await owned work, preserve error causes, propagate deadlines/cancellation where supported and release owned streams, timers and processes. Cancellation is not rollback—inspect uncertain effects before retrying non-idempotent work.
+- **Concurrency and retries:** preserve transaction and idempotency guarantees; bound retries to known transient failures and safe operations without adding a generic retry layer.
+- **Native plugin adapters:** bind only the demonstrated host gap; never build a model loop, scheduler, task database or semantic approval service.
 
-For a native plugin adapter, bind only the demonstrated host gap. Preserve native session identity, permissions and control results. Do not build a model loop, scheduler, task database, generic tool proxy or semantic approval service.
+## Verify what changed
 
-Choose checks for the boundary that changed rather than applying every check to every task:
+Pick only the checks that match the boundary you changed:
 
-- **Input and authorization:** invalid, missing and boundary inputs; allowed and denied access at the responsible layer. Validation is not authorization.
-- **State changes:** before and after state, rollback on failure, and duplicate or concurrent requests when the change affects them.
-- **External requests:** response validation, timeout and error mapping, retry safety. Stub at the external boundary; never run live mutations to validate a local fix.
-- **Cancellation, streams and processes:** abort reaches the owned work, cleanup completes, late callbacks do not report success. Observe termination; a cancel request is not proof.
-- **Logs and errors:** useful context without credentials or protected payloads.
-- **Files, URLs and commands:** contain untrusted paths and destinations; pass command arguments without shell interpolation.
+- **Input/auth:** invalid, missing and boundary inputs; allowed and denied access at the responsible layer.
+- **State/I/O:** before/after state, failure cleanup/rollback, duplicate or concurrent requests, timeout/error mapping with stubs at the external boundary (never live mutations).
+- **Cancellation/processes:** abort reaches owned work, cleanup completes, late callbacks do not report success.
+- **Paths/commands:** untrusted paths and URLs contained; no shell interpolation.
 
-## Verify and return
-
-Use existing type/lint/test commands and focused behavior checks. For a bug, show the failing behavior or a meaningful regression check; for an I/O change, verify the relevant failure/cleanup path. Avoid tests that merely mirror implementation text. Report any check that needs unavailable services or authorization without fabricating a pass.
-
-Return the result or artifact, changed files, externally observable behavior, exact checks and outcomes, remaining uncertainty, and any questions or requested specialties. Use the active profile's report contract, or the handoff status for a sub-agent. On material scope change, missing approval/access, cancellation or uncertain external effects, stop the dependent action and report the smallest next decision. Do not broaden permission, silently change models or replay an uncertain mutation.
+Run existing type, lint and focused regression tests; report checks needing unavailable services instead of fabricating a pass.

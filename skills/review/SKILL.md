@@ -5,7 +5,7 @@ description: "Independently review an assigned code change or technical artifact
 
 # Evidence-based review
 
-Use this procedure for evidence-based assessment within the assigned read scope. Your profile determines identity and delegation. When independent review is required, a different reviewer must inspect the author's work; the worker checking its own change is self-checking, never independent review. A reviewer profile remains a non-implementing leaf. Read the handoff in your prompt and the repository's instructions. A leaf reviewer never recruits agents, assigns peers, transfers ownership or launches another model through a tool, shell or SDK. It returns findings and questions to the worker. The worker using this procedure retains objective ownership but must obtain a separate reviewer where independence is required. Do not edit the artifact during a review assignment.
+Your profile determines identity and delegation; loading this skill grants no authority. When independent review is required, a different reviewer must inspect the author's work (self-checking is never independent review). Do not edit the artifact during a review assignment; a leaf reviewer never recruits agents or launches models and returns findings to the worker.
 
 ## Establish an independent baseline
 

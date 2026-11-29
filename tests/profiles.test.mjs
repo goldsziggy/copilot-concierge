@@ -98,11 +98,13 @@ test('both profiles stay thin and are driven by skills that exist', async () => 
   for (const name of FRONT_SKILLS) assert.ok(!back.includes(name), `${name} belongs to the entry agent only`);
   assert.match(concierge.body, /Load no other skill; the worker loads what the work needs/);
   assert.match(concierge.body, /do not dispatch from memory/);
-  assert.match(worker.body, /Load a skill when its row applies, and only then/);
+  assert.match(worker.body, /load any other available skill \(project, personal or plugin\) that helps/);
   assert.match(worker.body, /A skill supplies a procedure, not a different identity or permission/);
+  // README stays aligned with the shipped skill count.
+  assert.match(await read('README.md'), new RegExp(`two agent profiles and ${shipped.length} skills`));
 });
 
-test('skills are self-contained procedures that say whose they are', async () => {
+test('skills are self-contained procedures that stay OS- and vendor-neutral', async () => {
   for (const name of FRONT_SKILLS) {
     const text = await skill(name);
     assert.match(text, /^description: Concierge entry agent only\./m, name);
@@ -112,6 +114,8 @@ test('skills are self-contained procedures that say whose they are', async () =>
     const text = await skill(name);
     assert.doesNotMatch(text, /\]\((?:\.\.\/|\/)/, `${name} stays self-contained`);
     assert.doesNotMatch(text, /^(?:Work as a leaf|Act as a leaf|You are a leaf)/m, name);
+    assert.doesNotMatch(text, /\bWindows\b/, `${name} omits OS specifics`);
+    assert.doesNotMatch(text, /\b(?:PowerShell|NTFS|Jira)\b/i, `${name} omits OS/vendor specifics`);
     if (!FRONT_SKILLS.includes(name) && !name.startsWith('orchestrate')) assert.match(text, /(?:agent profile|Your profile)/, name);
   }
   for (const name of ['orchestrate', 'orchestrate-reference']) assert.match(await skill(name), /Concierge worker/, name);
@@ -143,12 +147,15 @@ test('the entry agent answers simple questions itself and hands everything else 
 // prompt and were rejected; none that began with agent_type failed.
 test('the dispatch call is shown as ordered arguments with agent_type first', async () => {
   const brief = await skill('brief');
+  const orchestrate = await skill('orchestrate');
   const call = brief.match(/call `task` with these five arguments, written in this order:\n\n```\n([\s\S]*?)\n```/)[1];
   assert.deepEqual(call.split('\n').map(line => line.split(':')[0]), ['agent_type', 'mode', 'name', 'description', 'prompt']);
   assert.match(call, /^agent_type: "copilot-concierge:worker"$/m);
   assert.match(call, /^mode: "background"$/m);
   assert.match(brief, /Write `agent_type` first and `prompt` last/);
   assert.match(brief, /The host rejects a call that has only `description` and `prompt`/);
+  // Sub-agent dispatches follow the same argument ordering lesson.
+  assert.match(orchestrate, /Call `task` with `agent_type` first and `prompt` last/);
 });
 
 test('the brief, handoff and report templates agree with the handoff reference', async () => {
@@ -162,10 +169,10 @@ test('the brief, handoff and report templates agree with the handoff reference',
   assert.deepEqual(fields(handoff, 'CONCIERGE-BRIEF'), briefFields);
   const handoffFields = fields(orchestrate, 'CONCIERGE-HANDOFF');
   assert.deepEqual([...handoffFields].sort(), [...fields(handoff, 'CONCIERGE-HANDOFF')].sort());
-  for (const field of ['objective-id', 'handoff-id', 'delegation reason', 'learning', 'git', 'rules', 'return']) {
+  for (const field of ['objective-id', 'handoff-id', 'delegation reason', 'learning', 'git', 'skills to load', 'rules', 'return']) {
     assert.ok(handoffFields.includes(field), field);
     const line = text => text.match(/CONCIERGE-HANDOFF\n([\s\S]*?)\n```/)[1].match(new RegExp(`^${field}: .+$`, 'm'))[0];
-    if (['objective-id', 'handoff-id', 'rules', 'return', 'learning'].includes(field)) assert.equal(line(orchestrate), line(handoff), field);
+    if (['objective-id', 'handoff-id', 'skills to load', 'rules', 'return', 'learning'].includes(field)) assert.equal(line(orchestrate), line(handoff), field);
   }
   const reportFields = fields(worker.body, 'CONCIERGE-REPORT');
   assert.deepEqual(reportFields, ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'decided for the user', 'suggestions', 'tasks', 'progress']);
@@ -179,20 +186,21 @@ test('the brief, handoff and report templates agree with the handoff reference',
   assert.match(worker.body, /Before your first `task` call in an objective, load `orchestrate`/);
 });
 
-test('progress is one JSON object that carries the objective across calls, rollover and resume', async () => {
+test('progress is a compact plain-text block (no JSON) that carries the objective across calls, rollover and resume', async () => {
   const { concierge, worker } = await profiles();
   const handoff = await read('references/handoff.md');
   const brief = await skill('brief');
   const relay = await skill('relay');
-  const template = JSON.parse(worker.body.match(/```json\n(\{"request"[\s\S]*?)\n```/)[1]);
+  const block = worker.body.match(/```text\n(request:[\s\S]*?)\n```/)[1];
+  const blockKeys = block.split('\n').map(line => line.split(':')[0]);
   const keys = ['request', 'follow_ups', 'decisions', 'outcome', 'sop', 'repo_summary', 'tasks', 'facts', 'error_signatures', 'done', 'open', 'uncommitted', 'counts', 'depth_limited'];
-  assert.deepEqual(Object.keys(template), keys);
+  assert.deepEqual(blockKeys, keys);
+  assert.doesNotMatch(block, /[{}]/, 'progress template contains no JSON braces');
   for (const key of keys) assert.ok(handoff.includes(`\`${key}\``), `handoff reference documents ${key}`);
-  assert.deepEqual(Object.keys(template.repo_summary), ['stack', 'test_commands', 'build_commands', 'conventions']);
-  assert.deepEqual(Object.keys(template.counts), ['settled', 'assumptions', 'subagents']);
   for (const pattern of [
     /You keep no notes file/,
-    /one JSON object in every report/,
+    /compact plain-text key-value block at the end of every report \(no JSON or escaping\)/,
+    /omit any field that is empty or default/,
     /about 4,000 characters at most/,
     /Never put secrets, tokens or environment values in it/,
     /`progress` is your memory of earlier work \(`ROLLOVER`, `RESUMED`\)/,
@@ -204,48 +212,50 @@ test('progress is one JSON object that carries the objective across calls, rollo
     /has reported `done` or `blocked`, has reached 10 turns/,
     /Never roll over for answers, approvals or `CONTINUE`/,
     /`ROLLOVER from <old name>: continue from the progress and do not repeat finished work\.`/,
-    /`progress`: the old worker's latest progress object, copied verbatim/,
+    /`progress`: the old worker's latest progress block, copied verbatim/,
     /keep the original objective-id/,
     /`RESUMED from <old name>: check what already exists before repeating any change\.`/,
+    /passing `progress: none` with the original request and follow-ups if the old worker had not reported yet/,
     /Never start a second worker for an objective because the first one is blocked/,
   ]) assert.match(brief, pattern);
-  assert.match(relay, /Keep the `progress` object for follow-ups, rollover and resume; never show it to the user/);
-  // The discovery skill's summary has the shape progress stores.
-  const summary = JSON.parse((await skill('discovery')).match(/```json\n([\s\S]*?)\n```/)[1]);
-  assert.deepEqual(Object.keys(summary), Object.keys(template.repo_summary));
+  assert.match(relay, /Keep the `progress` block for follow-ups, rollover and resume; never show it to the user/);
+  // The discovery skill writes the same compact plain-text repo_summary line.
+  const discovery = await skill('discovery');
+  assert.match(discovery, /^repo_summary: .+ \| tests: .+ \| build: .+ \| conventions: .+$/m);
+  assert.doesNotMatch(discovery, /```json/);
   // The retired handover block is not half-present.
   for (const text of [concierge.body, worker.body, brief, relay, handoff]) assert.doesNotMatch(text, /^handover:|handover block/m);
 });
 
-// A user saw JSON in a headed session. Either the entry agent pasted report
-// state or the host showed the worker's output, so both are constrained.
+// A user saw JSON in a headed session. Reports now contain no JSON at all,
+// and replies are written in plain language rather than pasted.
 test('the user never sees JSON or report fields: replies are written, not pasted', async () => {
   const { concierge, worker } = await profiles();
   const relay = await skill('relay');
   const handoff = await read('references/handoff.md');
   // The rule holds before any skill loads.
-  assert.match(concierge.body, /Never show the user JSON, a report's field names or its `progress` object, and never paste a report/);
+  assert.match(concierge.body, /Never show the user JSON, a report's field names or its `progress` block, and never paste a report/);
   const seen = relay.match(/## What the user sees\n([\s\S]*?)\n## By status/)[1];
   for (const pattern of [
     /A report is your source, never your reply/,
-    /Never show JSON, braces, the `progress` object or any part of it, a report field name/,
+    /Never show JSON, braces, the `progress` block or any part of it, a report field name/,
     /the `CONCIERGE-REPORT` marker/,
     /Do not quote or paste a report, in full or in part/,
     /Lead with the outcome in one sentence/,
     /No heading or table for a short reply/,
     /Put file paths, commands and names from the code in backticks/,
-    /A plan awaiting approval is the one thing shown as written/,
+    /A plan \(`needs_approval` or a plan `checkpoint`\) is shown as written/,
     /The only machine-readable text in a reply is the `CONCIERGE-RESULT` last line/,
     /If a report's `message` itself contains JSON or field names, rewrite it in plain language/,
   ]) assert.match(seen, pattern);
-  // The worker's output may be shown directly: readable message first, JSON once and last.
+  // The worker's output may be shown directly: readable message first, plain-text progress last, zero JSON.
   const report = worker.body.match(/CONCIERGE-REPORT\n([\s\S]*?)\n```/)[1];
   assert.ok(report.indexOf('\nmessage:') < report.indexOf('\ntasks:'), 'message comes before machine state');
-  assert.match(report, /progress:\n<the progress object, on one line>$/, 'progress is the last thing in a report');
+  assert.match(report, /progress:\n<compact plain-text progress block, omitting empty fields>$/, 'progress is the last thing in a report');
   for (const pattern of [
     /Some hosts show your output to the user directly, so `message` comes first and must read well on its own/,
     /Use no JSON, braces, field names, objective ids or task ids in it/,
-    /The `progress` object is the only JSON in a report, it appears once, and it is always last/,
+    /Reports contain no JSON at all; `progress` is plain text and always last/,
   ]) assert.match(worker.body, pattern);
   assert.match(handoff, /## What the user sees\n\nThe entry agent writes its own reply from the report; it never pastes one/);
 });
@@ -390,7 +400,7 @@ test('the loop guard compares progress and never keeps an objective going by its
     /Send at most one `COMPLETION CHECK` per objective/,
     /After a `blocked` report under `full`, send nothing more/,
     /Two consecutive `checkpoint` reports that asked for a bare `CONTINUE`, with a bare `CONTINUE` from you between them/,
-    /compare the `progress` objects/,
+    /compare the `progress` blocks/,
     /Identical `tasks` lines alone do not establish a stall/,
     /do not send `CONTINUE` again; relay the latest report as `blocked`/,
     /User answers or approvals, completion-check responses and terminal reports are never stalled merely because their task lists match/,

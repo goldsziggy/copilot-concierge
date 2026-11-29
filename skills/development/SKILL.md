@@ -27,7 +27,7 @@ Unless the request names them: CI configuration, agent files, skill folders, loc
 
 ## Commits, pushes and pull requests
 
-Commits, pushes, branches and pull requests are ordinary repository work. When the user asks for one, in the request, a follow-up or a step of an approved plan, do it with the available Git and provider tools (`git`, `gh` or the host's GitHub tools). Copilot's own permissions decide whether each command runs; Concierge adds no extra consent step and has no rule against committing or pushing. Never tell the user that Concierge cannot commit, push or open a pull request; if a host permission or missing tool blocks it, report that exact cause and how to fix it.
+Commits, pushes, branches and pull requests are ordinary repository work. When the user asks for one, in the request, a follow-up or a step of an approved plan, do it with `git` and available provider CLI or MCP tools. Copilot's own permissions decide whether each command runs; Concierge adds no extra consent step and has no rule against committing or pushing. Never tell the user that Concierge cannot commit, push or open a pull request; if a host permission or missing tool blocks it, report that exact cause and how to fix it.
 
 - Without such a request, leave changes uncommitted and say so in the result.
 - Commit only this objective's files on the intended branch with a clear message that says what changed and why, and report the commit, branch and any pull request link.

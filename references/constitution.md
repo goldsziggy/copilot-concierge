@@ -32,9 +32,9 @@ Each Article has a short file in `skills/constitution/articles/` that says when 
 
 ## How it is used
 
-- The worker loads the `constitution` skill before designing, changing or reviewing code beyond the fast path. Small, clear work needs only the three rules above.
+- The worker loads the `constitution` skill before designing, changing or reviewing code beyond the fast path. Small, clear work needs only the three rules above. The table rule is enough for routine work; individual Article files open only when a decision is contested or unclear.
 - A result names each Article that changed a decision and what it changed.
-- The bundled [SOPs](sops.md) cite Articles at the steps that rest on them, such as "rule them out with evidence (Article 5)".
+- Bundled and saved [SOPs](sops.md) cite Articles at the steps that rest on them, such as "(Article 1)".
 
 ## Reusing Articles
 
