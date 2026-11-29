@@ -1,7 +1,6 @@
 {
   "planApproval": "ask",
   "autonomy": "guided",
-  "bundledSops": "on",
   "models": {
     "concierge": "auto",
     "worker": "gpt-6.1-sol"

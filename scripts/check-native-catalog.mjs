@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { validateCatalog } from './catalog.mjs';
+import { validateCatalog } from './validate.mjs';
 
 // Optional metadata-only check against an already installed Copilot CLI.
 // No model session, plugin installation, extension activation, or network access.
@@ -50,9 +50,6 @@ try {
     cliVersion,
     plugin: { name: entry.name, manifestVersion: manifest.version },
     result: 'pass',
-    checks: ['catalog matches manifest including version', 'canonical catalog accepted by CLI', 'catalog browse returns expected plugin name, marketplace and description'],
-    isolation: 'Temporary COPILOT_HOME and COPILOT_CACHE_HOME; offline; removed after check.',
-    notTested: ['plugin installation or activation', 'model inference', 'agent hierarchy', 'app or VS Code behavior', 'remote Git fetch or publication'],
   }, null, 2));
 } catch (error) {
   console.error(error.message.replaceAll(fixture, '<temporary-fixture>'));

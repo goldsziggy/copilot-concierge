@@ -49,11 +49,8 @@ jobs:
           package-manager-cache: false
       - name: Verify tag, identity and clean source
         run: node scripts/release-check.mjs --tag "$RELEASE_TAG"
-      - name: Check Python standard library
-        run: python3 -c 'import hashlib, pathlib, zipfile'
       - run: npm test
       - run: npm run validate
-      - run: node distribution/catalog.mjs --check
       - run: npm run package
       - name: Verify packaged checksum
         run: node scripts/release-check.mjs --tag "$RELEASE_TAG" --artifacts

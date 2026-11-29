@@ -1,28 +1,30 @@
 #!/usr/bin/env node
-// Checks customer agents, skills and copilot-concierge-routing tables before Copilot loads
-// them. Copilot drops an agent whose frontmatter is not valid YAML without an
-// error, so problems are easier to find here than in a session.
+// Checks customer agents, skills, SOPs and copilot-concierge-routing tables
+// before Copilot loads them. Copilot silently drops agents with invalid YAML.
+import { readdirSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 
-// Routing role keys describe work, not necessarily a separately shipped agent.
-// Keep the established keys so a team's exact custom routes remain meaningful.
-export const CONCIERGE_ROLES = ['scout', 'product-manager', 'worker', 'enterprise-ux', 'react-frontend', 'node-backend', 'graphql', 'reviewer', 'escalation'];
-export const CONCIERGE_SKILLS = ['brief', 'relay', 'sops', 'constitution', 'discovery', 'development', 'test', 'escalate', 'orchestrate', 'orchestrate-reference', 'plan', 'grill-plan', 'scout', 'react-frontend', 'node-backend', 'graphql', 'review', 'debugging', 'task-evaluation', 'skill-builder'];
-// The one shipped agent a routing row may name. It means the worker does that
-// work itself with the row's skills.
-export const CONCIERGE_WORKERS = ['worker'];
-// Retired built-in agents and the skill that now carries their procedure.
-export const LEGACY_AGENTS = { 'enterprise-ux': 'plan', 'react-frontend': 'react-frontend', 'node-backend': 'node-backend', graphql: 'graphql', scout: 'scout', 'product-manager': 'plan', reviewer: 'review', escalation: null, orchestrator: null };
+export const CONCIERGE_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
+export const CONCIERGE_WORKERS = Object.freeze(['worker']);
+export const BUNDLED_SOPS = Object.freeze(['change-review']);
+export const ARTICLE_COUNT = 11;
+
+export function shippedSkills(skillsDir = new URL('../skills/', import.meta.url)) {
+  return Object.freeze(
+    readdirSync(skillsDir, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+      .sort(),
+  );
+}
+
+export const CONCIERGE_SKILLS = shippedSkills();
 const CONCIERGE_AGENTS = ['concierge', ...CONCIERGE_WORKERS];
 const BUILTIN_PREFIX = 'copilot-concierge:';
 
-// Where Copilot reads agents and skills for each kind of root: a project
-// (.github/, .claude/ and .agents/), the Copilot home (~/.copilot), or a
-// plugin (plugin.json). Inherited parent folders, ~/.agents, organization
-// agents and extra configured skill folders are not scanned.
 async function locations(root) {
   const plugin = await exists(path.join(root, 'plugin.json'));
   const pluginName = plugin ? JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8')).name : undefined;
@@ -58,23 +60,19 @@ export function frontmatter(text) {
     const field = line.match(/^([A-Za-z][\w-]*):\s?(.*)$/);
     if (!field) continue;
     const [, key, value] = field;
+    if (Object.hasOwn(fields, key)) problems.push(`duplicate frontmatter field "${key}"`);
     fields[key] = value.replace(/^(["'])(.*)\1$/, '$2');
-    if (value && !/^["'[]/.test(value) && /: | #/.test(value)) problems.push(`quote the value of "${key}"; Copilot drops files whose frontmatter is not valid YAML`);
+    if (value && !/^["'[]/.test(value) && /: | #/.test(value)) {
+      problems.push(`quote the value of "${key}"; Copilot drops files whose frontmatter is not valid YAML`);
+    }
   }
-  return { fields, problems };
+  return { fields, problems, raw: match[1] };
 }
 
-// Repository and personal agent IDs come from the file path: the name without
-// .agent.md or .md, with subdirectories joined by "--".
 export function agentId(agentsDir, file) {
   return path.relative(agentsDir, file).replace(/\.agent\.md$|\.md$/, '').split(path.sep).join('--');
 }
 
-// An SOP is a workflow the `sops` skill runs step by step, so its
-// shape is checked rather than left to prose: numbered steps from 1, a
-// definition of done and a reply shape. Used for saved `sop-<title>`
-// skills and for the SOPs Concierge bundles.
-export const BUNDLED_SOPS = ['change-review'];
 export function sopProblems(text) {
   const problems = [];
   const body = text.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '');
@@ -92,13 +90,9 @@ export function sopProblems(text) {
   const reply = section('Reply');
   if (reply === undefined) problems.push('add a "## Reply" section');
   else if (!reply) problems.push('"## Reply" must say what the result message contains');
-  // An SOP is a procedure, never a permission.
   if (/^allowed-tools:/m.test(text)) problems.push('remove allowed-tools; an SOP cannot grant tools');
   return problems;
 }
-
-// The constitution's Articles are cited by number, so the numbers are fixed.
-export const ARTICLE_COUNT = 11;
 
 export function routingRows(text) {
   const rows = [];
@@ -132,11 +126,15 @@ export async function checkRoots(roots) {
         if (!parsed.fields.description) errors.push(`${where}: add a description; the worker chooses agents by it`);
         if (!parsed.fields.model) warnings.push(`${where}: no preferred model; the host may choose one`);
         else if (parsed.fields.model.startsWith('[')) warnings.push(`${where}: a model list falls back silently when the first model is unavailable`);
-        if (/\b(task|write_agent|ask_user|update_todo)\b/.test(parsed.fields.tools ?? '')) warnings.push(`${where}: sub-agents should report to the worker, not dispatch agents, ask the user or own the task list`);
+        if (/\b(task|write_agent|ask_user|update_todo)\b/.test(parsed.fields.tools ?? '')) {
+          warnings.push(`${where}: sub-agents should report to the worker, not dispatch agents, ask the user or own the task list`);
+        }
         const localId = agentId(agentsDir, file);
         const id = rootLocations.pluginName && dir !== '.github/agents' ? `${rootLocations.pluginName}:${localId}` : localId;
-        if (rootLocations.pluginName !== 'copilot-concierge' && CONCIERGE_AGENTS.includes(id)) errors.push(`${where}: agent ID "${id}" is a Concierge agent name; Copilot keeps only one agent per ID and loads plugin agents after personal and project agents, so choose a distinct team name`);
-        if (agents.has(id)) warnings.push(`${where}: duplicate agent ID "${id}" (also ${agents.get(id)}); Copilot loads only one, following its documented loading order`);
+        if (rootLocations.pluginName !== 'copilot-concierge' && CONCIERGE_AGENTS.includes(id)) {
+          errors.push(`${where}: agent ID "${id}" is a Concierge agent name; choose a distinct team name`);
+        }
+        if (agents.has(id)) warnings.push(`${where}: duplicate agent ID "${id}" (also ${agents.get(id)}); Copilot loads only one`);
         else agents.set(id, where);
       }
     }
@@ -154,8 +152,10 @@ export async function checkRoots(roots) {
         for (const problem of parsed.problems) errors.push(`${where}: ${problem}`);
         if (parsed.fields.name !== entry.name) errors.push(`${where}: name must match its folder (${entry.name})`);
         if (!parsed.fields.description) errors.push(`${where}: add a description`);
-        if (rootLocations.pluginName !== 'copilot-concierge' && CONCIERGE_SKILLS.includes(entry.name)) errors.push(`${where}: "${entry.name}" is a Concierge skill name; Copilot keeps only one skill per name, so this could replace Concierge's own skill. Rename it`);
-        if (skills.has(entry.name)) warnings.push(`${where}: duplicate skill "${entry.name}" (also ${skills.get(entry.name)}); Copilot loads only one, following its documented loading order`);
+        if (rootLocations.pluginName !== 'copilot-concierge' && CONCIERGE_SKILLS.includes(entry.name)) {
+          errors.push(`${where}: "${entry.name}" is a Concierge skill name; rename it so it does not shadow Concierge`);
+        }
+        if (skills.has(entry.name)) warnings.push(`${where}: duplicate skill "${entry.name}" (also ${skills.get(entry.name)}); Copilot loads only one`);
         else skills.set(entry.name, where);
         if (/^copilot-concierge-routing(-|$)/.test(entry.name)) routing.push({ where, rows: routingRows(text) });
         if (entry.name.startsWith('sop-')) {
@@ -163,24 +163,22 @@ export async function checkRoots(roots) {
           for (const problem of sopProblems(text)) errors.push(`${where}: SOP: ${problem}`);
           if (!/^SOP:/.test(parsed.fields.description ?? '')) warnings.push(`${where}: start the description with "SOP:" so it is listed and matched as one`);
           const title = entry.name.slice('sop-'.length);
-          if (rootLocations.pluginName !== 'copilot-concierge' && BUNDLED_SOPS.includes(title)) warnings.push(`${where}: replaces Concierge's bundled "${title}" SOP wherever this skill loads`);
+          if (rootLocations.pluginName !== 'copilot-concierge' && BUNDLED_SOPS.includes(title)) {
+            warnings.push(`${where}: replaces Concierge's bundled "${title}" SOP wherever this skill loads`);
+          }
         }
       }
     }
   }
-  const knownAgent = id => agents.has(id) || id.startsWith(BUILTIN_PREFIX) && CONCIERGE_WORKERS.includes(id.slice(BUILTIN_PREFIX.length));
+  const knownAgent = id => agents.has(id) || (id.startsWith(BUILTIN_PREFIX) && CONCIERGE_WORKERS.includes(id.slice(BUILTIN_PREFIX.length)));
   for (const { where, rows } of routing) {
     if (!rows.length) warnings.push(`${where}: no routing rows found; use a table with Role | Agent | Skills | Use when`);
     for (const row of rows) {
       if (!row.role || !row.agent) { errors.push(`${where}: each row needs a role and an agent`); continue; }
-      const oldRole = row.agent.startsWith(BUILTIN_PREFIX) ? row.agent.slice(BUILTIN_PREFIX.length) : undefined;
-      if (Object.hasOwn(LEGACY_AGENTS, oldRole ?? '')) {
-        warnings.push(`${where}: legacy agent "${row.agent}" is no longer shipped; keep role "${row.role}", use "copilot-concierge:worker"${LEGACY_AGENTS[oldRole] ? ` and add skill "${LEGACY_AGENTS[oldRole]}"` : ''} while retaining the row's other skills. The checker does not rewrite routes or grant permission`);
-      } else if (!knownAgent(row.agent)) warnings.push(`${where}: agent "${row.agent}" was not found in these folders; it must come from a plugin or another location Copilot loads`);
+      if (!knownAgent(row.agent)) warnings.push(`${where}: agent "${row.agent}" was not found in these folders; it must come from a plugin or another location Copilot loads`);
       if (!CONCIERGE_ROLES.includes(row.role) && !row.when) warnings.push(`${where}: new role "${row.role}" needs a "Use when" description`);
       for (const skill of row.skills) {
-        if (skill === 'enterprise-ux' && !skills.has(skill)) warnings.push(`${where}: former built-in skill "enterprise-ux" is no longer shipped; use "plan" for design planning and "react-frontend" for React implementation, retaining your own design-system skills`);
-        else if (!skills.has(skill) && !CONCIERGE_SKILLS.includes(skill)) warnings.push(`${where}: skill "${skill}" was not found in these folders`);
+        if (!skills.has(skill) && !CONCIERGE_SKILLS.includes(skill)) warnings.push(`${where}: skill "${skill}" was not found in these folders`);
       }
     }
   }
