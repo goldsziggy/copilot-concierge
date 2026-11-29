@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.3 - 2026-11-29
+
 - Add a bundled Change review SOP for a pull request or merge request: it reads any linked Jira issue for context, looks for AI isms such as extra validation gates and code for problems that are not there, and reports located findings and any linked issue it could not open. It changes no file and posts nothing. A saved `sop-change-review` skill replaces it, as with every bundled SOP. Static checks only; not run against a live model.
 
 ## 0.12.2 - 2026-11-27
