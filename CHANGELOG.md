@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add two bundled Informatica XML migration SOPs (`informatica-assess` and `informatica-migrate`) and an offline, JSON-driven Graph-First Visual Explorer HTML template (`skills/sops/assets/informatica-report-template.html`). Part 1 inventories XML/samples/supporting files, maps control flow, session overrides and business logic, surfaces AI-identified risks, unknowns and missing data, and computes a rubric-based confidence score (defaulting to Snowflake). Part 2 chains Part 1, proceeds without hard-stopping on low confidence or missing externals (logging explicit assumptions and `TODO(OPAQUE)` stubs), builds and runs a sample parity harness, updates the HTML explorer with target traceability and parity results, and runs review/cutover checks. Saved `sop-informatica-assess` or `sop-informatica-migrate` skills replace the bundled examples. Static checks only; not run against a live model.
+
 ## 0.13.0 - 2026-11-29
 
 - Breaking: consolidate the 20 shipped skills into 11 focused skills (`concierge-front` replacing `brief` + `relay`; `development` absorbing `discovery` + `test`; `review` absorbing `grill-plan`; `orchestrate` absorbing `orchestrate-reference`), remove legacy pre-0.9 domain skills (`react-frontend`, `node-backend`, `graphql`) and the stale 0.6.1→0.7.0 `task-evaluation` harness, and collapse the 11 Constitution Article files into `skills/constitution/articles.md`.

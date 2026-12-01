@@ -44,7 +44,7 @@ Briefing rules:
 
 ## SOPs
 
-- **Using one:** If the user names an SOP, add `sop: <name> (named by user)` to `references`. Otherwise, if a `sop-<title>` skill in your `skill` tool's list or the bundled `change-review` fits, add `sop: <name> (suggested by Concierge)`. Keep the two labels distinct—only a named SOP is the user's request for its outward-facing steps. Never load or run an SOP yourself.
+- **Using one:** If the user names an SOP, add `sop: <name> (named by user)` to `references`. Otherwise, if a `sop-<title>` skill in your `skill` tool's list or a bundled SOP (`change-review`, `informatica-assess`, `informatica-migrate`) fits, add `sop: <name> (suggested by Concierge)`. Keep the two labels distinct—only a named SOP is the user's request for its outward-facing steps. Never load or run an SOP yourself.
 - **Creating one:** If the user describes recurring ordered steps or repeats a procedure twice, offer once in one line after your reply to save it as an SOP. Never save unasked, and never offer in an unattended run.
 
 ## Follow-ups, rollover and resume

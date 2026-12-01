@@ -31,9 +31,9 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **nested-tool-inheritance**: Earlier Copilot CLI trials showed nested agents receive only tools their parent also has, so `worker.agent.md` omits `tools` to avoid starving sub-agents.
   - Source: `references/runtime-verification.md` — host facts (checked 2026-11-29)
   - Source: `scripts/validate.mjs` — worker tool check (checked 2026-11-29)
-- **constitution-and-sops**: The eleven numbered Articles live in `skills/constitution/articles.md` alongside `skills/constitution/SKILL.md`. Bundled SOPs live in `skills/sops/procedures/` (`change-review.md`) and share `sopProblems` shape validation with saved `sop-*` skills.
+- **constitution-and-sops**: The eleven numbered Articles live in `skills/constitution/articles.md` alongside `skills/constitution/SKILL.md`. Bundled SOPs live in `skills/sops/procedures/` (`change-review.md`, `informatica-assess.md`, `informatica-migrate.md`) with shared report assets under `skills/sops/assets/` (`informatica-report-template.html`), and share `sopProblems` shape validation with saved `sop-*` skills.
   - Source: `skills/constitution/articles.md` — Articles 1–11 (checked 2026-11-29)
-  - Source: `scripts/check-custom.mjs` — `sopProblems` and `BUNDLED_SOPS` (checked 2026-11-29)
+  - Source: `scripts/check-custom.mjs` — `sopProblems` and `BUNDLED_SOPS` (checked 2026-11-30)
 
 ## Decisions
 

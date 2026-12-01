@@ -38,7 +38,7 @@ Concierge ships **two agents** and **11 skills**:
 
 | Skill | Used for |
 | --- | --- |
-| `sops` | Running named repeatable workflows (`sop-*` skills or bundled `change-review`) |
+| `sops` | Running named repeatable workflows (`sop-*` skills or bundled `change-review`, `informatica-assess`, `informatica-migrate`) |
 | `constitution` | Eleven numbered Articles of engineering judgment (`skills/constitution/articles.md`) |
 | `scout` | Tickets, external references, private preferences (`memory.json`) and `docs/concierge/knowledge.md` |
 | `plan` | Short, source-grounded plans and `ask`/`auto` approval format |
