@@ -63,7 +63,7 @@ export function resolveConfig(layers = []) {
       source.models[role] = layer.source;
     }
     for (const dir of layer.value.extraDirectories ?? []) {
-      const resolved = layer.base ? path.resolve(layer.base, dir.replace(/^~(?=$|\/)/, os.homedir())) : dir;
+      const resolved = layer.base ? path.resolve(layer.base, dir.replace(/^~(?=$|[\\/])/, os.homedir())) : dir;
       if (!value.extraDirectories.includes(resolved)) {
         value.extraDirectories.push(resolved);
         source.extraDirectories.push(layer.source);

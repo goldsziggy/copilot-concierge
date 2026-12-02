@@ -72,9 +72,14 @@ test('extraDirectories accumulate, deduplicate and choose --plugin-dir vs --add-
   await writeFile(path.join(pluginDir, 'plugin.json'), '{"name":"team"}\n');
 
   const resolved = resolveConfig([
-    { source: 'user', base: dir, value: { extraDirectories: ['team-plugin'] } },
+    { source: 'user', base: dir, value: { extraDirectories: ['team-plugin', '~/home-slash', '~\\home-backslash'] } },
     { source: 'project', base: dir, value: { extraDirectories: ['team-rules', pluginDir] } },
   ]);
-  assert.deepEqual(resolved.value.extraDirectories, [pluginDir, plainDir]);
-  assert.deepEqual(extraDirectoryArguments(resolved.value.extraDirectories), ['--plugin-dir', pluginDir, '--add-dir', plainDir]);
+  assert.deepEqual(resolved.value.extraDirectories, [
+    pluginDir,
+    path.resolve(dir, path.join(os.homedir(), 'home-slash')),
+    path.resolve(dir, path.join(os.homedir(), 'home-backslash')),
+    plainDir,
+  ]);
+  assert.deepEqual(extraDirectoryArguments([pluginDir, plainDir]), ['--plugin-dir', pluginDir, '--add-dir', plainDir]);
 });

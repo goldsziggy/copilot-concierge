@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { createMemory } from '../skills/scout/scripts/memory.mjs';
+import { createMemory, runCli } from '../skills/scout/scripts/memory.mjs';
 
 const helperPath = fileURLToPath(new URL('../skills/scout/scripts/memory.mjs', import.meta.url));
 const record = (id = 'summary-first', value = 'Give a short summary before details.') => ({
@@ -87,7 +87,7 @@ test('memory rejects Git working trees, symlinks, invalid payloads and oversized
   }
 });
 
-test('memory.mjs CLI supports --help and rejects invalid arguments', () => {
+test('memory.mjs CLI supports single-command JSON arguments, --help and rejects invalid arguments', async t => {
   const help = spawnSync(process.execPath, [helperPath, '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0);
   assert.match(help.stdout, /Usage: memory\.mjs/);
@@ -95,4 +95,15 @@ test('memory.mjs CLI supports --help and rejects invalid arguments', () => {
   const bad = spawnSync(process.execPath, [helperPath, 'unknown'], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /Usage: memory\.mjs/);
+
+  const home = await tempHome(t);
+  const out = [];
+  await runCli(['set', JSON.stringify({ expected_revision: null, record: record() })], { home, write: s => out.push(s) });
+  const afterPositional = await createMemory({ home }).run('read');
+  assert.equal(afterPositional.state.preferences.length, 1);
+
+  await runCli(['remove', '--json', JSON.stringify({ expected_revision: afterPositional.revision, id: 'summary-first' })], { home, write: s => out.push(s) });
+  const afterFlag = await createMemory({ home }).run('read');
+  assert.equal(afterFlag.state.preferences.length, 0);
+  assert.equal(out.length, 2);
 });

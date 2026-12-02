@@ -78,4 +78,12 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   const articlesOrig = await readFile(articlesFile, 'utf8');
   await writeFile(articlesFile, articlesOrig.replace(/## Article 11:[\s\S]*$/, ''));
   assert.match(runValidate(dir).stderr, /Expected 11 Articles in skills\/constitution\/articles\.md; found 10/);
+  await writeFile(articlesFile, articlesOrig);
+
+  // Broken Markdown section anchor
+  const readmeFile = path.join(dir, 'README.md');
+  const readmeOrig = await readFile(readmeFile, 'utf8');
+  await writeFile(readmeFile, readmeOrig.replace('references/install.md', 'references/install.md#nonexistent-section'));
+  assert.match(runValidate(dir).stderr, /missing Markdown anchor #nonexistent-section/);
+  await writeFile(readmeFile, readmeOrig);
 });

@@ -114,19 +114,22 @@ test('constitution articles and bundled SOPs stay consistent', async () => {
   }
 });
 
-test('informatica report template is offline, JSON-driven, syntactically valid and wired to SOPs', async () => {
+test('informatica report template is offline, JSON-driven, delegated and wired to SOPs', async () => {
   const html = await read('skills/sops/assets/informatica-report-template.html');
   assert.doesNotMatch(html, /<(?:script|link)\b[^>]+(?:src|href)=["']https?:/i, 'template must work offline with zero external CDNs');
+  assert.doesNotMatch(html, /\bonclick\s*=/i, 'template uses delegated data-* handlers rather than inline onclick attributes');
+  assert.doesNotMatch(html, /\bAI (?:Callouts|Risks)\b/i, 'template avoids self-referential AI UI labels');
+  assert.ok(Buffer.byteLength(html) < 48000, 'template stays lean without bloated demo data');
 
   const dataMatch = html.match(/<script id="report-data" type="application\/json">\n([\s\S]*?)\n\s*<\/script>/);
   assert.ok(dataMatch, 'template embeds #report-data JSON payload');
   const payload = JSON.parse(dataMatch[1]);
   assert.ok(payload.meta?.workflow && payload.meta?.target);
-  assert.ok(payload.confidence?.assess && payload.confidence?.migrate);
+  assert.ok(payload.confidence?.assess);
+  assert.equal(payload.confidence.migrate, null, 'assess starter keeps migrate confidence null');
   assert.ok(Array.isArray(payload.graphs?.control?.nodes) && payload.graphs.control.nodes.length > 0);
   assert.ok(Array.isArray(payload.graphs?.data?.nodes) && payload.graphs.data.nodes.length > 0);
   assert.ok(Array.isArray(payload.samples) && payload.samples.length > 0);
-  assert.ok(Array.isArray(payload.assumptions) && payload.assumptions.length > 0);
 
   const calloutCategories = new Set((payload.callouts ?? []).map(item => item.category));
   for (const required of ['risk', 'unknown', 'missing_data']) {

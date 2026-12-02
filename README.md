@@ -6,7 +6,7 @@ Tell Concierge what you want done. It answers simple questions itself, briefs a 
 
 Concierge is a native plugin for **GitHub Copilot CLI and the GitHub Copilot app**. It adds no service, no credentials and no permission bypass: it is two agent profiles and 11 skills running on Copilot's own agents, tools and permissions.
 
-The main branch tracks **0.13.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
+The main branch tracks **0.14.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
 ## Why choose Concierge
 
@@ -60,7 +60,7 @@ Skills supply procedures, never tools or permissions. [Handoff contract →](ref
 
 ## Verification status
 
-Static source checks, packaging checks and live model trials are kept separate. The current two-agent layout (`0.12.x`) has passed static checks and unit tests on Linux and Windows (Node 20 and 22) only—it has not yet been run against live models. Earlier live trials on releases `0.10.0`–`0.11.1` (three-tier layout) are summarized in [runtime verification](references/runtime-verification.md).
+Static source checks, packaging checks and live model trials are kept separate. The current two-agent layout (`0.14.0`) has passed static checks and unit tests on Linux and Windows (Node 20 and 22) only—it has not yet been run against live models. Earlier live trials on releases `0.10.0`–`0.11.1` (three-tier layout) are summarized in [runtime verification](references/runtime-verification.md).
 
 ## Working on Concierge
 

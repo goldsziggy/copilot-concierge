@@ -1,41 +1,36 @@
 ---
 name: orchestrate
-description: Start and judge sub-agents as the Concierge worker - when delegation earns its cost, customer routing tables, the handoff template, limits, retries, independent review and helpful follow-ups. Load before your first task call in an objective.
+description: Start and judge sub-agents as the Concierge worker - when delegation earns its cost, customer routing tables, the handoff template, limits, retries and independent review. Load before your first task call in an objective.
 ---
 
 # Orchestrate
 
-This workflow belongs to the Concierge worker. If you are the Concierge entry agent, hand the request to `copilot-concierge:worker` instead. If you are a sub-agent, finish your assignment and return evidence to the worker.
+Concierge worker only; sub-agents never recruit further agents and always return evidence to the worker.
 
-## Do it yourself unless a boundary earns its cost
+## When delegation earns its cost
 
-Tracking a task does not require a sub-agent. Start one only when one of these holds, and state which in the handoff:
+Work directly by default. Start a sub-agent (at most **three** concurrent, counted in `progress.counts`) only when one of these holds, naming it in `reason`:
 
-1. Two or more pieces are independent and touch disjoint files.
-2. A piece is exploratory and compresses well (e.g. tracing callers across a large codebase).
-3. A meaningful or risky change, or the user, calls for independent review. Self-checking is not independent review.
-4. Your context is getting long—hand off at a task boundary with needed facts from `progress`, never mid-edit.
-5. An explicit `copilot-concierge-routing` row names an agent for this work.
+1. **Disjoint ownership:** Two or more independent pieces touch disjoint files (agree shared interfaces first; keep a feature and its tests with one owner).
+2. **Context reduction:** Broad codebase exploration whose findings compress cleanly.
+3. **Independent review:** Requested review, or a meaningful/risky change (self-checking is never independent review).
+4. **Task-boundary handoff:** Context is growing long at a clean task boundary (never mid-edit).
+5. **Explicit route:** A `copilot-concierge-routing` row names an available custom agent.
 
-Keep a cohesive feature and its tests with one owner; agree interfaces before splitting shared contracts. Run at most **three** sub-agents at once and count them in `progress` (`counts`).
+## Agent selection and routing tables
 
-## Which agent and routing tables
+1. **Customer routing skills:** Load `copilot-concierge-routing` (and any `copilot-concierge-routing-<suffix>`; unsuffixed wins on conflict) first.
+   - Built-in role keys (`scout`, `plan`, `worker`, `reviewer`) match that work; custom roles match their `Use when` column.
+   - Honor any row naming an available custom agent rather than bypassing it. Naming `copilot-concierge:worker` keeps execution on you with the row's skills.
+   - Always pass the row's skills in `skills:` (or load them yourself).
+2. **Host general-purpose agent:** Offered via `task`, passing applicable skills.
+3. **Direct fallback:** Execute yourself, reporting any route/model substitution; if no separate reviewer exists, run `review` yourself and state plainly that the review was not independent.
 
-Concierge ships no specialist agents. Resolve in this order:
-
-1. **Routing tables:** If `copilot-concierge-routing` or `copilot-concierge-routing-<suffix>` skills are available, load them first (`copilot-concierge-routing` wins over suffixed tables on conflict).
-   - Built-in role keys (`scout`, `plan`, `worker`, `reviewer`) match that kind of work; any other role uses its `Use when` column.
-   - An explicit row naming an available custom agent is a delegation instruction—do not bypass it by doing the work yourself.
-   - A row naming `copilot-concierge:worker` means you do that work yourself with the row's skills.
-   - Skills listed in a row always go into `skills:` in the handoff (or get loaded by you when executing directly).
-2. **Host agent:** A general-purpose agent the host offers through `task`, with all applicable skills listed in the handoff.
-3. **Yourself:** When no suitable agent is available. Report any route or model substitution; if no independent reviewer is available, review with `review` yourself and state plainly that the review was not independent.
-
-Never start `copilot-concierge:worker` or `copilot-concierge:concierge`. Never bypass host permissions or user restrictions, and never rewrite routing files silently.
+Never start `copilot-concierge:worker` or `copilot-concierge:concierge`, and never edit routing files unasked.
 
 ## Handoff
 
-Call `task` with `agent_type` first and `prompt` last (`agent_type`, `mode`, `name`, `description`, `prompt`), leaving `model` unset unless required. Every sub-agent prompt uses this handoff (only relevant sourced facts—never paste chat transcripts, raw memory or full logs):
+Call `task` with `agent_type` first and `prompt` last (`agent_type`, `mode`, `name`, `description`, `prompt`; leave `model` unset unless pinned). Pass only sourced facts—never chat transcripts, raw private memory or full logs:
 
 ```text
 CONCIERGE-HANDOFF
@@ -55,24 +50,10 @@ rules: report only to the worker; do not ask the user, start agents or update th
 return: echo objective-id and handoff-id; findings, changed files/diff, verification commands and outcomes, uncertainty, blockers, next decision needed
 ```
 
-- A planning-only or not-approved handoff never authorizes implementation; a reviewer stays read-only.
-- Carry exact user file-write restrictions into `scope`. For Scout work, pass the `scout` skill and keep private memory separate from repository knowledge; translate any needed private preference into a neutral instruction rather than passing raw memory.
+- Unapproved or planning-only handoffs never authorize edits; reviewers stay read-only. Translate any relevant private preference into a neutral instruction instead of passing `memory.json` records.
 
-## Dispatch, verification and retries
+## Verification and retries
 
-- Run independent pieces in parallel with multiple `task` calls in one turn. For follow-ups on an existing piece, reuse its sub-agent via `write_agent`.
-- Verify every return echoes `objective-id` and `handoff-id`, inspect decisive evidence against `acceptance`, and fold results into `progress`. Never mark a task done merely because a sub-agent finished.
-- Check actual working-tree effects before retrying or replacing a sub-agent (never replay uncertain side effects). Retry once with a fresh `handoff-id` and sharper scope, then take over directly or settle through `escalate`.
-- On `CANCEL`, stop dispatching, send `STOP` to running sub-agents, and report completed or uncertain effects.
-
-## Helpful follow-ups (`suggestions`)
-
-With `done`, `blocked`, `checkpoint`, or partial `cancelled`, include up to three concrete, evidence-grounded next steps (one line each: action + reason + paths/checks), or `none`:
-
-- an unrun check, skipped independent review, or out-of-scope defect noticed;
-- the next phase of phased work (pause between phases under `guided`; continue through requested phases under `full`);
-- committing, pushing or opening a PR when changes are uncommitted and unrequested;
-- retrying a blocked step once its cause is resolved;
-- saving a user-recommended workflow or SOP via `skill-builder`.
-
-Never pad with generic advice, repeat declined suggestions, or start a suggestion before the user accepts it.
+- Launch parallel independent pieces in a single turn; reuse an existing sub-agent via `write_agent` for follow-ups on its slice.
+- Verify echoed `objective-id`/`handoff-id` and check actual diff/test evidence against `acceptance` before marking a task done.
+- Inspect working-tree state before retrying (never replay uncertain side effects). Retry at most once with a new `handoff-id` and tighter scope, then take over directly or escalate (`escalate`). On `CANCEL`, send `STOP` to active sub-agents and report completed vs. uncertain effects.

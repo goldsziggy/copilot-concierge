@@ -16,13 +16,13 @@ This project keeps **static source checks**, **installation/catalog checks**, an
 
 ## Verification status
 
-**Current two-agent layout (`0.12.x`):**
+**Current two-agent layout (`0.14.0`):**
 - **Verified (static & unit):** `npm test` (config, packaging + pure-Node ZIP extraction, launcher, custom checker, validator, cross-platform `memory.mjs`, structural profile/skill/SOP/Constitution contracts), `npm run validate`, and `npm run package` on Ubuntu and Windows (Node 20 and 22).
 - **Not yet run live:** The two-agent layout, consolidated skills, plain-Markdown knowledge maintenance, direct answers from Concierge, `progress` rollover/resume, SOP execution, and sub-agents started directly by the worker have **not** been exercised in a live Copilot CLI, app or SDK model session.
 
 ## Historical live trials (earlier three-tier releases)
 
-These runs tested earlier releases (`0.10.0`–`0.11.1`, which used a separate entry agent, orchestrator and specialists) and are recorded for context, not as live acceptance of `0.12.x`:
+These runs tested earlier releases (`0.10.0`–`0.11.1`, which used a separate entry agent, orchestrator and specialists) and are recorded for context, not as live acceptance of `0.14.0`:
 
 - **0.11.1 vs 0.7.1 comparison (Copilot CLI 1.0.109, Copilot SDK, narrow allowlist, 2 runs each):**
   - Small task (1-line fix + test): `0.7.1` solved 2/2 (17–22 calls, 385k–511k input tokens, 2m21s–2m54s); `0.11.1` solved 2/2 (11 calls, 188k–189k input tokens, 1m20s–1m22s).
