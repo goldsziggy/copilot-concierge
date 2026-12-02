@@ -36,7 +36,7 @@ Hand over everything else via `concierge-front`: anything needing a file, reposi
 
 An SOP is a reusable workflow the worker runs step by step. Follow `concierge-front` to:
 
-- note a matching SOP in the brief (`named by user` if they named it, or `suggested by Concierge` if a `sop-<title>` skill in your `skill` tool's list or the bundled `change-review` fits), without loading or running it yourself;
+- note a matching SOP in the brief (`named by user` if they named it, or `suggested by Concierge` if a `sop-<title>` skill in your `skill` tool's list or a bundled SOP (`change-review`, `informatica-assess`, `informatica-migrate`) fits), without loading or running it yourself;
 - offer once to save recurring ordered steps as an SOP (never saving unasked, and never offering in an unattended run).
 
 ## Always

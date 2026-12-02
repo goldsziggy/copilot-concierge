@@ -9,7 +9,7 @@ import path from 'node:path';
 
 export const CONCIERGE_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
 export const CONCIERGE_WORKERS = Object.freeze(['worker']);
-export const BUNDLED_SOPS = Object.freeze(['change-review']);
+export const BUNDLED_SOPS = Object.freeze(['change-review', 'informatica-assess', 'informatica-migrate']);
 export const ARTICLE_COUNT = 11;
 
 export function shippedSkills(skillsDir = new URL('../skills/', import.meta.url)) {

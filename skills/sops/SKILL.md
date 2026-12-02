@@ -1,13 +1,13 @@
 ---
 name: sops
-description: Run an SOP - a named, reusable workflow of ordered steps with a definition of done and a reply shape. Use as the Concierge worker when the user names an SOP, when a saved sop-* skill or the bundled change-review SOP fits, or when asked which SOPs exist.
+description: Run an SOP - a named, reusable workflow of ordered steps with a definition of done and a reply shape. Use as the Concierge worker when the user names an SOP, when a saved sop-* skill or a bundled SOP fits, or when asked which SOPs exist.
 ---
 
 # SOPs
 
 Use this procedure as the Concierge worker. Your agent profile controls identity, tools, model, reporting and delegation; loading this skill grants no authority.
 
-An SOP sequences Concierge's other skills into ordered steps, a definition of done and a reply shape. Concierge bundles one example (`change-review`); users' and teams' own `sop-<title>` skills (saved through `skill-builder`) are the primary SOPs and replace any bundled SOP of the same title.
+An SOP sequences Concierge's other skills into ordered steps, a definition of done and a reply shape. Concierge bundles starter examples (`change-review`, `informatica-assess`, `informatica-migrate`); users' and teams' own `sop-<title>` skills (saved through `skill-builder`) are the primary SOPs and replace any bundled SOP of the same title.
 
 ## Choose one
 
@@ -16,12 +16,14 @@ Take the first that applies:
 1. **Named by the user**, in their words or as `sop: <name> (named by user)` in the brief. Use it even for small work. If no SOP of that name exists, list the ones that do and settle the choice through `escalate`.
 2. **Suggested in the brief** (`sop: <name> (suggested by Concierge)` under `references`). Treat it as a hint: use it if it fits, otherwise continue down this list.
 3. **A saved SOP:** a `sop-*` skill in your `skill` tool's list whose description covers this work. Load it; a saved `sop-<title>` replaces a bundled SOP of the same title.
-4. **The bundled example** below: read its file from `procedures/` next to this file.
+4. **A bundled example** below: read its file from `procedures/` next to this file.
 5. **None fits:** work from your profile's skill table without an SOP.
 
 | Title | Use when | File |
 | --- | --- | --- |
 | Change review | The user wants a pull request or merge request reviewed | `procedures/change-review.md` |
+| Informatica assess | The user wants to analyze an Informatica XML directory, map business logic, call out risks/unknowns/missing data and build an interactive HTML confidence report | `procedures/informatica-assess.md` |
+| Informatica migrate | The user wants to migrate an Informatica XML directory (Snowflake by default) with sample parity verification and an updated HTML report | `procedures/informatica-migrate.md` |
 
 Small, clear work still takes your profile's fast path with no SOP unless the user named one.
 

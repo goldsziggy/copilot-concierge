@@ -35,7 +35,7 @@ Load each skill when its row applies, plus any helpful project, personal or plug
 
 | When | Load |
 | --- | --- |
-| User names an SOP, asks which exist, or a saved `sop-*` skill or `change-review` fits | `sops` |
+| User names an SOP, asks which exist, or a saved `sop-*` skill or bundled SOP fits | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
 | Tickets, external references, private memory or `docs/concierge/knowledge.md` | `scout` |
 | Unclear requirements, larger work needing a plan, or `planApproval` is `ask` | `plan` |

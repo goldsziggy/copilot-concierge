@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informatica XML Migration Explorer</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --sidebar: #f0f3f7;
+      --content: #f8fafc;
+      --border: #d8dee6;
+      --fg: #141b24;
+      --muted: #596778;
+      --code-fg: #1b2838;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #15803d;
+      --warning: #b45309;
+      --error: #b91c1c;
+      --info: #0369a1;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --sidebar: #11161d;
+        --content: #0f141b;
+        --border: #2a3340;
+        --fg: #e6edf3;
+        --muted: #8b98a8;
+        --code-fg: #d2e0f0;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --success: #3fb950;
+        --warning: #d29922;
+        --error: #f85149;
+        --info: #58a6ff;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --sidebar: #11161d;
+      --content: #0f141b;
+      --border: #2a3340;
+      --fg: #e6edf3;
+      --muted: #8b98a8;
+      --code-fg: #d2e0f0;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --success: #3fb950;
+      --warning: #d29922;
+      --error: #f85149;
+      --info: #58a6ff;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--fg);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+    }
+    .pill-observed, .pill-mitigated {
+      background: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+      border-color: color-mix(in srgb, var(--success) 35%, transparent);
+    }
+    .pill-assumed, .pill-unknown, .pill-medium, .pill-stubbed {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+      border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+    }
+    .pill-opaque, .pill-risk, .pill-high, .pill-open {
+      background: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error);
+      border-color: color-mix(in srgb, var(--error) 35%, transparent);
+    }
+    .pill-missing_data, .pill-info, .pill-low {
+      background: color-mix(in srgb, var(--info) 14%, transparent);
+      color: var(--info);
+      border-color: color-mix(in srgb, var(--info) 35%, transparent);
+    }
+    .pill-primary {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .pill-btn { transition: transform 0.1s ease, filter 0.15s ease; }
+    .pill-btn:hover { filter: brightness(1.08); }
+
+    /* Top Bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .topbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .wf-title { font-size: 14px; font-weight: 700; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .seg {
+      display: inline-flex;
+      background: var(--content);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .seg button.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+    .score-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--content);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .score-btn:hover { border-color: var(--primary); }
+    .icon-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      font-size: 12px;
+    }
+    .icon-btn:hover { border-color: var(--primary); }
+
+    /* Main 3-Pane Workspace */
+    .workspace {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: 230px minmax(420px, 1fr) 360px;
+      min-height: 460px;
+    }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+      .left-rail, .inspector { border: none !important; border-bottom: 1px solid var(--border) !important; }
+    }
+    .left-rail {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .filter-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+    .filter-chip {
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+    }
+    .filter-chip.active { outline: 2px solid var(--primary); outline-offset: 0; font-weight: 600; }
+
+    .tree-list { display: flex; flex-direction: column; gap: 2px; }
+    .tree-btn {
+      width: 100%;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .tree-btn:hover { background: var(--content); }
+    .tree-btn.active {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .count-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--error) 16%, transparent);
+      color: var(--error);
+    }
+    .inv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 0;
+      font-size: 11.5px;
+      border-bottom: 1px dashed color-mix(in srgb, var(--border) 60%, transparent);
+    }
+    .inv-row:last-child { border-bottom: none; }
+
+    /* Center Canvas */
+    .canvas-pane {
+      background-color: var(--content);
+      background-image: radial-gradient(color-mix(in srgb, var(--border) 85%, transparent) 1px, transparent 1px);
+      background-size: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+    .canvas-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px 6px;
+      font-size: 12px;
+    }
+    .canvas-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .canvas-footer {
+      padding: 6px 14px 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .g-node { cursor: pointer; transition: opacity 0.15s ease; }
+    .g-node.dimmed { opacity: 0.22; }
+    .g-node:hover rect.node-rect { filter: brightness(1.04); }
+    .g-node.selected rect.node-rect { stroke: var(--primary); stroke-width: 2.5; }
+
+    /* Right Inspector */
+    .inspector {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .insp-block {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .insp-block:first-child { border-top: none; padding-top: 0; }
+    .code-box {
+      background: var(--content);
+      color: var(--code-fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 11.5px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+    .callout-mini {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--error);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: var(--content);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .callout-mini.cat-unknown { border-left-color: var(--warning); }
+    .callout-mini.cat-missing_data { border-left-color: var(--info); }
+
+    /* Bottom Drawer Tray */
+    .tray {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .tray-head {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tray-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tray-tab {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .tray-tab.active {
+      background: var(--content);
+      color: var(--primary);
+      border-color: var(--border);
+      font-weight: 600;
+    }
+    .tray-body { padding: 14px; }
+    .tray-body.collapsed { display: none; }
+
+    /* Grids & Tables */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .card {
+      background: var(--content);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .callout-card {
+      background: var(--content);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--error);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .callout-card.cat-unknown { border-left-color: var(--warning); }
+    .callout-card.cat-missing_data { border-left-color: var(--info); }
+    .callout-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+    .jump-btn {
+      font-size: 11.5px;
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .jump-btn:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+    .toolbar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <!--
+    JSON-DRIVEN REPORT PAYLOAD
+    Part 1 (informatica-assess): populate meta (stage: "assess"), confidence.assess, callouts, inventory, graphs, samples, assumptions.
+    Part 2 (informatica-migrate): enrich with meta.stage = "migrate", confidence.migrate, targetCode/targetFile, parity results, and updated callout statuses.
+    Omit node x/y to let the built-in topological layout engine position any graph automatically.
+  -->
+  <script id="report-data" type="application/json">
+  {
+    "meta": {
+      "workflow": "wf_CUST_ORDERS_DAILY",
+      "folder": "FIN_DWH",
+      "sourceDir": "./exports/fin_dwh_orders/",
+      "target": "Snowflake (default)",
+      "targetFlavor": "Snowflake SQL + Tasks + MERGE",
+      "stage": "assess",
+      "policy": "No hard stop · Flag & proceed",
+      "generatedAt": "2026-11-30"
+    },
+    "confidence": {
+      "assess": {
+        "total": 74,
+        "tier": "Medium-High",
+        "dimensions": [
+          { "name": "Completeness", "weight": "30%", "score": 22, "max": 30, "note": "Missing sp_calc_tier_discount DDL and archive_input.sh; prod.prm partially inferred." },
+          { "name": "Semantic Translatability", "weight": "30%", "score": 20, "max": 30, "note": "Stateful cross-row variable ports (v_prev_cust, v_running_bal) + Lookup Use Last Value." },
+          { "name": "Sample Verifiability", "weight": "25%", "score": 20, "max": 25, "note": "Golden samples cover 5 of 6 branches; Router DEFAULT (reject) has 0 sample rows." },
+          { "name": "Operational Clarity", "weight": "15%", "score": 12, "max": 15, "note": "Session SQL override & Update-else-Insert observed; post-session command opaque." }
+        ],
+        "raiseScore": [
+          { "gain": "+8 pts", "action": "Supply DDL for external stored procedure sp_calc_tier_discount" },
+          { "gain": "+5 pts", "action": "Add golden sample rows exercising RTR_ORDER_STATUS DEFAULT (reject) path" },
+          { "gain": "+4 pts", "action": "Provide archive_input.sh or confirm Snowflake stage retention rule" },
+          { "gain": "+3 pts", "action": "Confirm upstream sort tie-breaker for EXP_RUNNING_TOTAL cross-row state" }
+        ]
+      },
+      "migrate": {
+        "total": 91,
+        "tier": "High (2 stubs pending)",
+        "dimensions": [
+          { "name": "Completeness", "weight": "30%", "score": 25, "max": 30, "note": "All XML objects migrated; 2 opaque externals isolated behind explicit TODO(OPAQUE) stubs." },
+          { "name": "Semantic Translatability", "weight": "30%", "score": 27, "max": 30, "note": "Window frame & QUALIFY semantics reconciled against 1,240 sample rows." },
+          { "name": "Sample Verifiability", "weight": "25%", "score": 24, "max": 25, "note": "1,218/1,218 golden rows matched + 4 synthetic reject fixtures passing (Local SQL)." },
+          { "name": "Operational Clarity", "weight": "15%", "score": 15, "max": 15, "note": "Snowflake Tasks, MERGE load semantics, and parameter config wired and documented." }
+        ],
+        "raiseScore": [
+          { "gain": "+5 pts", "action": "Replace stub udf_calc_tier_discount with production sp_calc_tier_discount DDL" },
+          { "gain": "+4 pts", "action": "Execute parity harness directly against live Snowflake warehouse" }
+        ]
+      }
+    },
+    "callouts": [
+      {
+        "id": "RSK-01",
+        "category": "risk",
+        "severity": "high",
+        "title": "Stateful cross-row variable ports depend on implicit input ordering",
+        "detail": "EXP_RUNNING_TOTAL computes v_running_bal across consecutive rows using v_prev_cust. Informatica relies on physical upstream row order; SQL window functions require an explicit deterministic ORDER BY.",
+        "impact": "Same-day orders for one customer could accumulate in a different sequence and produce divergent running totals or tier thresholds.",
+        "assumption": "Translated to SUM(gross_amt) OVER (PARTITION BY cust_id ORDER BY order_dt, order_id) using order_id as tie-breaker.",
+        "resolution": "Confirm upstream sorter/file ordering includes order_id (or specify tie-break column).",
+        "scoreGain": "+3 pts",
+        "graph": "data",
+        "nodeId": "EXP_RUN",
+        "evidence": "m_LOAD_ORDERS.xml -> TRANSFORMATION[EXP_RUNNING_TOTAL]",
+        "status": "mitigated"
+      },
+      {
+        "id": "RSK-02",
+        "category": "risk",
+        "severity": "medium",
+        "title": "Session SQL override alters mapping source filter silently",
+        "detail": "s_m_LOAD_ORDERS overrides SQ_ORDERS with WHERE order_dt >= '$$LAST_RUN_DT' AND status_cd <> 'TEST'. Reading only the mapping XML misses this filter completely.",
+        "impact": "Omitting the session override would load TEST records and reprocess historical rows outside the watermark window.",
+        "assumption": "Preserved session override in Snowflake CTE sq_orders with inclusive >= watermark comparison.",
+        "resolution": "Confirm whether $$LAST_RUN_DT is strictly inclusive (>=) during reruns.",
+        "scoreGain": "+2 pts",
+        "graph": "data",
+        "nodeId": "SQ_ORDERS",
+        "evidence": "wf_CUST_ORDERS_DAILY.xml -> SESSION[s_m_LOAD_ORDERS]/SESSTRANSFORMATIONINST[SQ_ORDERS]",
+        "status": "mitigated"
+      },
+      {
+        "id": "UNK-01",
+        "category": "unknown",
+        "severity": "high",
+        "title": "External stored procedure sp_calc_tier_discount body not in directory",
+        "detail": "SP_CALC_DISCOUNT invokes database stored procedure sp_calc_tier_discount(cust_tier, o_cum_amt), whose SQL body is absent from the XML export and directory.",
+        "impact": "Hidden volume tiers, promotional exceptions, or rounding rules outside the sample set may not match production.",
+        "assumption": "Inferred GOLD=10%, SILVER=5%, STD=0% (capped at 0.25) from expected_fact_orders.csv and isolated behind a TODO(OPAQUE) stub.",
+        "resolution": "Obtain DBA source DDL for sp_calc_tier_discount and replace the stub before cutover.",
+        "scoreGain": "+8 pts",
+        "graph": "data",
+        "nodeId": "SP_DISC",
+        "evidence": "m_LOAD_ORDERS.xml -> TRANSFORMATION[SP_CALC_DISCOUNT]",
+        "status": "stubbed"
+      },
+      {
+        "id": "UNK-02",
+        "category": "unknown",
+        "severity": "medium",
+        "title": "Post-session shell script archive_input.sh and pager script missing",
+        "detail": "s_m_LOAD_ORDERS invokes archive_input.sh on success and cmd_ALERT_ONCALL invokes /opt/ops/page_oncall.sh on failure; neither script is present.",
+        "impact": "Operational file retention, compression, and incident routing cannot be verified from XML alone.",
+        "assumption": "Stubbed stage cleanup and Snowflake ERROR_INTEGRATION with explicit cutover items.",
+        "resolution": "Provide archive_input.sh and ops alert webhook details.",
+        "scoreGain": "+4 pts",
+        "graph": "control",
+        "nodeId": "s_m_LOAD_ORDERS",
+        "evidence": "wf_CUST_ORDERS_DAILY.xml -> SESSION[s_m_LOAD_ORDERS]/POST_SESSION_SUCCESS_COMMAND",
+        "status": "stubbed"
+      },
+      {
+        "id": "MIS-01",
+        "category": "missing_data",
+        "severity": "medium",
+        "title": "Router DEFAULT (reject) path has 0 golden sample rows",
+        "detail": "samples/input_orders.csv contains 0 rows with negative/NULL gross_amt or unmapped status_cd, leaving RTR_ORDER_STATUS.DEFAULT -> TGT_ORDERS_REJECT untested by golden data.",
+        "impact": "Reject schema formatting, null handling, and timestamp columns on reject outputs are unverified against production examples.",
+        "assumption": "Added 4 synthetic reject fixtures in the Migrate parity harness without altering golden samples.",
+        "resolution": "Provide a historical reject file sample from production to verify exact reject column layout.",
+        "scoreGain": "+5 pts",
+        "graph": "data",
+        "nodeId": "TGT_REJ",
+        "evidence": "samples/input_orders.csv (1,240 rows; 0 routed to DEFAULT)",
+        "status": "open"
+      },
+      {
+        "id": "MIS-02",
+        "category": "missing_data",
+        "severity": "low",
+        "title": "Parameter $$DISC_CAP missing from prod.prm",
+        "detail": "Mapping references $$DISC_CAP, but prod.prm only defines $$LAST_RUN_DT.",
+        "impact": "If production sets a different cap via repository default or wrapper script, high-tier discounts could differ.",
+        "assumption": "Defaulted $$DISC_CAP to 0.25 based on the maximum observed discount ratio in expected_fact_orders.csv.",
+        "resolution": "Confirm production value in CFG.ETL_PARAMS before cutover.",
+        "scoreGain": "+2 pts",
+        "graph": "data",
+        "nodeId": "SP_DISC",
+        "evidence": "prod.prm (missing key $$DISC_CAP)",
+        "status": "open"
+      }
+    ],
+    "inventory": [
+      { "file": "wf_CUST_ORDERS_DAILY.xml", "kind": "Workflow XML", "status": "observed", "detail": "1 workflow, 2 sessions, 1 decision, 2 commands" },
+      { "file": "m_LOAD_ORDERS.xml", "kind": "Mapping XML", "status": "observed", "detail": "8 transforms, 1 cached lookup, 42 ports" },
+      { "file": "samples/input_orders.csv", "kind": "Sample Input", "status": "observed", "detail": "1,240 rows · pipe-delimited · UTF-8" },
+      { "file": "samples/expected_fact_orders.csv", "kind": "Expected Output", "status": "observed", "detail": "1,218 rows matched to TGT_FACT_ORDERS" },
+      { "file": "prod.prm", "kind": "Param File", "status": "assumed", "detail": "$$LAST_RUN_DT found; $$DISC_CAP missing" },
+      { "file": "sp_calc_tier_discount", "kind": "Stored Proc", "status": "opaque", "detail": "DDL missing from directory" },
+      { "file": "archive_input.sh", "kind": "Shell Script", "status": "opaque", "detail": "Post-session script missing" }
+    ],
+    "graphs": {
+      "control": {
+        "title": "Control Flow State Machine · wf_CUST_ORDERS_DAILY",
+        "nodes": [
+          {
+            "id": "START", "label": "START", "kind": "Entry", "status": "observed", "override": false,
+            "desc": "Daily scheduled workflow trigger (02:00 UTC). Loads prod.prm parameter file.",
+            "expr": ["Schedule: Daily 02:00 UTC", "Parameter file: prod.prm ($$LAST_RUN_DT)"],
+            "targetFile": "snowflake/tasks/wf_cust_orders_daily.sql",
+            "targetCode": "CREATE OR REPLACE TASK DWH.TSK_WF_CUST_ORDERS_ROOT\n  WAREHOUSE = ETL_WH\n  SCHEDULE = 'USING CRON 0 2 * * * UTC';"
+          },
+          {
+            "id": "cmd_CHECK_FILE", "label": "cmd_CHECK_FILE", "kind": "Command", "status": "observed", "override": false,
+            "desc": "Checks landing zone for non-empty orders_*.csv before staging.",
+            "expr": ["test -s /landing/orders_*.csv", "Fail parent if task fails = True"],
+            "targetFile": "snowflake/tasks/wf_cust_orders_daily.sql",
+            "targetCode": "WHEN SYSTEM$STREAM_HAS_DATA('STG.STR_LANDING_ORDERS')"
+          },
+          {
+            "id": "s_m_STG_ORDERS", "label": "s_m_STG_ORDERS", "kind": "Session", "status": "observed", "override": true,
+            "desc": "Truncates staging table and loads raw pipe-delimited CSV.",
+            "expr": ["Session Override: Truncate Target Table = YES", "Input: samples/input_orders.csv (1,240 rows)"],
+            "targetFile": "snowflake/sql/s_m_stg_orders.sql",
+            "targetCode": "TRUNCATE TABLE STG.ORDERS;\nCOPY INTO STG.ORDERS FROM @LANDING_STAGE/orders/\n  FILE_FORMAT = (TYPE = CSV FIELD_DELIMITER = '|' SKIP_HEADER = 1);"
+          },
+          {
+            "id": "dec_HAS_ROWS", "label": "dec_HAS_ROWS", "kind": "Decision", "status": "observed", "override": false,
+            "desc": "Guards downstream fact load when landing batch is empty.",
+            "expr": ["$s_m_STG_ORDERS.TgtSuccessRows > 0 -> s_m_LOAD_ORDERS", "Else -> eml_EMPTY_LOAD"],
+            "targetFile": "snowflake/tasks/wf_cust_orders_daily.sql",
+            "targetCode": "IF ((SELECT COUNT(*) FROM STG.ORDERS) > 0) THEN\n  CALL DWH.SP_M_LOAD_ORDERS(:LAST_RUN_DT);\nELSE\n  CALL SYSTEM$SEND_EMAIL('OPS_MAIL', 'dwh-ops@corp', '0 rows loaded');\nEND IF;"
+          },
+          {
+            "id": "s_m_LOAD_ORDERS", "label": "s_m_LOAD_ORDERS", "kind": "Session", "status": "assumed", "override": true,
+            "desc": "Runs m_LOAD_ORDERS with Source Qualifier SQL override, Update-else-Insert, and post-session archive_input.sh.",
+            "expr": ["SQ Override: WHERE order_dt >= $$LAST_RUN_DT AND status_cd <> 'TEST'", "Target Load Mode: Update else Insert", "Post-Session Command: archive_input.sh (OPAQUE)"],
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "CALL DWH.SP_M_LOAD_ORDERS(:LAST_RUN_DT);\n-- TODO(OPAQUE): replicate archive_input.sh stage archival"
+          },
+          {
+            "id": "eml_EMPTY_LOAD", "label": "eml_EMPTY_LOAD", "kind": "Email", "status": "observed", "override": false,
+            "desc": "Sends 0-row operational notification and exits cleanly.",
+            "expr": ["Subject: wf_CUST_ORDERS_DAILY - 0 rows received"],
+            "targetFile": "snowflake/tasks/wf_cust_orders_daily.sql",
+            "targetCode": "CALL SYSTEM$SEND_EMAIL('OPS_MAIL', 'dwh-ops@corp', 'Orders: 0 rows');"
+          },
+          {
+            "id": "cmd_ALERT_ONCALL", "label": "cmd_ALERT_ONCALL", "kind": "Error Handler", "status": "opaque", "override": false,
+            "desc": "Failure sink invoked if file check or any session aborts.",
+            "expr": ["External script: /opt/ops/page_oncall.sh (missing from directory)"],
+            "targetFile": "snowflake/tasks/wf_cust_orders_daily.sql",
+            "targetCode": "-- TODO(OPAQUE): bind production notification integration\nALTER TASK DWH.TSK_WF_CUST_ORDERS_ROOT SET ERROR_INTEGRATION = OPS_PAGER_INT;"
+          }
+        ],
+        "edges": [
+          { "from": "START", "to": "cmd_CHECK_FILE", "label": "start" },
+          { "from": "cmd_CHECK_FILE", "to": "s_m_STG_ORDERS", "label": "SUCCEEDED" },
+          { "from": "s_m_STG_ORDERS", "to": "dec_HAS_ROWS", "label": "SUCCEEDED" },
+          { "from": "dec_HAS_ROWS", "to": "s_m_LOAD_ORDERS", "label": "rows > 0" },
+          { "from": "dec_HAS_ROWS", "to": "eml_EMPTY_LOAD", "label": "rows = 0" },
+          { "from": "cmd_CHECK_FILE", "to": "cmd_ALERT_ONCALL", "label": "FAIL", "error": true },
+          { "from": "s_m_STG_ORDERS", "to": "cmd_ALERT_ONCALL", "label": "FAIL", "error": true },
+          { "from": "s_m_LOAD_ORDERS", "to": "cmd_ALERT_ONCALL", "label": "FAIL", "error": true }
+        ]
+      },
+      "data": {
+        "title": "Data Flow & Business Logic · m_LOAD_ORDERS",
+        "nodes": [
+          {
+            "id": "SRC_ORDERS", "label": "SRC_ORDERS_CSV", "kind": "Flat File", "status": "observed", "override": false,
+            "desc": "1,240 sample rows in samples/input_orders.csv (14 columns, pipe-delimited).",
+            "expr": ["Columns: order_id, cust_id, order_dt, gross_amt, status_cd", "Preserves empty string '' distinct from NULL"],
+            "lineage": "input_orders.csv -> SQ_ORDERS",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "SELECT order_id, cust_id, TRY_TO_DATE(order_dt, 'YYYY-MM-DD') AS order_dt,\n       gross_amt::NUMBER(12,2) AS gross_amt, status_cd\nFROM STG.ORDERS"
+          },
+          {
+            "id": "SQ_ORDERS", "label": "SQ_ORDERS", "kind": "Source Qual", "status": "assumed", "override": true,
+            "desc": "Session SQL override applies incremental watermark and excludes 22 TEST rows.",
+            "expr": ["SESSION OVERRIDE: WHERE order_dt >= '$$LAST_RUN_DT' AND status_cd <> 'TEST'", "Assumes inclusive >= watermark comparison"],
+            "lineage": "SRC_ORDERS -> LKP_CUST_TIER, EXP_RUNNING_TOTAL",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "sq_orders AS (\n  SELECT * FROM STG.ORDERS\n  WHERE order_dt >= TO_DATE($LAST_RUN_DT)\n    AND COALESCE(status_cd, '') <> 'TEST'\n)"
+          },
+          {
+            "id": "LKP_TIER", "label": "LKP_CUST_TIER", "kind": "Lookup", "status": "observed", "override": true,
+            "desc": "Connected cached lookup on cust_id with Multiple Match Policy = Use Last Value.",
+            "expr": ["Lookup SQL Override: ORDER BY cust_id, eff_dt ASC", "Multiple Match Policy: Use Last Value (19 duplicate keys in sample)", "Lookup miss defaults cust_tier to 'STD'"],
+            "lineage": "cust_id -> cust_tier, credit_limit",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "lkp_cust_tier AS (\n  SELECT cust_id, cust_tier, credit_limit\n  FROM DIM.CUST_TIER\n  QUALIFY ROW_NUMBER() OVER (PARTITION BY cust_id ORDER BY eff_dt DESC) = 1\n)"
+          },
+          {
+            "id": "EXP_RUN", "label": "EXP_RUNNING_TOTAL", "kind": "Stateful Expr", "status": "assumed", "override": false,
+            "desc": "Stateful variable ports retain running order sum per customer across consecutive rows.",
+            "expr": ["1. v_is_same := IIF(cust_id = v_prev_cust, 1, 0)", "2. v_running_bal := IIF(v_is_same = 1, v_running_bal + gross_amt, gross_amt)", "3. v_prev_cust := cust_id  (cross-row state)", "4. o_cum_amt := v_running_bal"],
+            "lineage": "cust_id, gross_amt -> o_cum_amt",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "SUM(gross_amt) OVER (\n  PARTITION BY cust_id\n  ORDER BY order_dt, order_id\n  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n) AS o_cum_amt"
+          },
+          {
+            "id": "SP_DISC", "label": "SP_CALC_DISCOUNT", "kind": "Stored Proc", "status": "opaque", "override": false,
+            "desc": "External DB stored proc sp_calc_tier_discount body missing; inferred from golden CSV and stubbed.",
+            "expr": ["CALL sp_calc_tier_discount(cust_tier, o_cum_amt, OUT disc_pct)", "Inferred from samples: GOLD=10%, SILVER=5%, STD=0%, cap=$$DISC_CAP (0.25)"],
+            "lineage": "cust_tier, o_cum_amt -> disc_pct, net_amt",
+            "targetFile": "snowflake/sql/udf_calc_tier_discount.sql",
+            "targetCode": "-- TODO(OPAQUE): replace inferred stub with sp_calc_tier_discount DDL\nLEAST(\n  CASE COALESCE(cust_tier, 'STD') WHEN 'GOLD' THEN 0.10 WHEN 'SILVER' THEN 0.05 ELSE 0.00 END,\n  COALESCE($DISC_CAP, 0.25)\n) AS disc_pct"
+          },
+          {
+            "id": "RTR_STAT", "label": "RTR_ORDER_STATUS", "kind": "Router", "status": "observed", "override": false,
+            "desc": "Routes valid and cancelled orders to Fact MERGE; routes DEFAULT rows to Reject target.",
+            "expr": ["GRP_ACTIVE: status_cd IN ('OPEN','SHIPPED') AND gross_amt > 0", "GRP_CANCELLED: status_cd = 'CANCEL'", "DEFAULT -> TGT_ORDERS_REJECT (0 golden rows)"],
+            "lineage": "SP_DISC -> UPD_ORDERS_SCD, TGT_ORDERS_REJECT",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "CASE\n  WHEN status_cd IN ('OPEN','SHIPPED') AND gross_amt > 0 THEN 'ACTIVE'\n  WHEN status_cd = 'CANCEL' THEN 'CANCELLED'\n  ELSE 'REJECT'\nEND AS route_grp"
+          },
+          {
+            "id": "UPD_FACT", "label": "UPD_ORDERS_SCD", "kind": "Update Strat", "status": "observed", "override": true,
+            "desc": "Drives DD_INSERT / DD_UPDATE into DWH.FACT_ORDERS (1,218 golden sample rows).",
+            "expr": ["IIF(ISNULL(lkp_existing_id), DD_INSERT, DD_UPDATE)", "Session Override: Treat Source Rows As = Data Driven; Update else Insert"],
+            "lineage": "RTR_ORDER_STATUS -> DWH.FACT_ORDERS",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "MERGE INTO DWH.FACT_ORDERS tgt\nUSING (SELECT * FROM routed WHERE route_grp IN ('ACTIVE','CANCELLED')) src\n  ON tgt.order_id = src.order_id\nWHEN MATCHED THEN UPDATE SET ...\nWHEN NOT MATCHED THEN INSERT ...;"
+          },
+          {
+            "id": "TGT_REJ", "label": "TGT_ORDERS_REJECT", "kind": "Reject Target", "status": "assumed", "override": false,
+            "desc": "Captures Router DEFAULT rows (negative/NULL gross_amt or unmapped status_cd).",
+            "expr": ["0 rows in golden sample input", "Verified with 4 synthetic edge-case fixtures in Migrate"],
+            "lineage": "RTR_ORDER_STATUS.DEFAULT -> STG.ORDERS_REJECT",
+            "targetFile": "snowflake/sql/m_load_orders.sql",
+            "targetCode": "INSERT INTO STG.ORDERS_REJECT\nSELECT *, CURRENT_TIMESTAMP() AS rejected_at\nFROM routed WHERE route_grp = 'REJECT';"
+          }
+        ],
+        "edges": [
+          { "from": "SRC_ORDERS", "to": "SQ_ORDERS" },
+          { "from": "SQ_ORDERS", "to": "LKP_TIER" },
+          { "from": "SQ_ORDERS", "to": "EXP_RUN" },
+          { "from": "LKP_TIER", "to": "SP_DISC" },
+          { "from": "EXP_RUN", "to": "SP_DISC" },
+          { "from": "SP_DISC", "to": "RTR_STAT" },
+          { "from": "RTR_STAT", "to": "UPD_FACT", "label": "ACTIVE / CANCEL" },
+          { "from": "RTR_STAT", "to": "TGT_REJ", "label": "DEFAULT" }
+        ]
+      }
+    },
+    "samples": [
+      { "branch": "SQ_ORDERS (filter TEST)", "inputRows": 22, "expectedTarget": "Filtered out", "covered": true, "parity": "PASS (22 filtered)", "mode": "Local SQL" },
+      { "branch": "RTR GRP_ACTIVE -> DD_INSERT", "inputRows": 842, "expectedTarget": "DWH.FACT_ORDERS", "covered": true, "parity": "PASS (842/842 exact)", "mode": "Local SQL" },
+      { "branch": "RTR GRP_ACTIVE -> DD_UPDATE", "inputRows": 264, "expectedTarget": "DWH.FACT_ORDERS", "covered": true, "parity": "PASS (264/264 exact)", "mode": "Local SQL" },
+      { "branch": "RTR GRP_CANCELLED", "inputRows": 112, "expectedTarget": "DWH.FACT_ORDERS", "covered": true, "parity": "PASS (112/112 exact)", "mode": "Local SQL" },
+      { "branch": "LKP_CUST_TIER multi-match", "inputRows": 19, "expectedTarget": "Use Last Value", "covered": true, "parity": "PASS (19/19 match)", "mode": "Local SQL" },
+      { "branch": "RTR DEFAULT -> Reject", "inputRows": 0, "expectedTarget": "STG.ORDERS_REJECT", "covered": false, "parity": "SYNTHETIC PASS (4/4)", "mode": "Synthetic" }
+    ],
+    "assumptions": [
+      { "id": "ASM-01", "severity": "opaque", "object": "SP_CALC_DISCOUNT", "assumption": "Inferred tier discount rates (GOLD 10%, SILVER 5%, STD 0%) from golden output; isolated in udf_calc_tier_discount stub.", "cutover": "Replace stub with production sp_calc_tier_discount DDL." },
+      { "id": "ASM-02", "severity": "opaque", "object": "s_m_LOAD_ORDERS (Post-Session)", "assumption": "Stubbed archive_input.sh and /opt/ops/page_oncall.sh; does not impact row transformation parity.", "cutover": "Confirm retention policy and wire Snowflake stage archival + ERROR_INTEGRATION." },
+      { "id": "ASM-03", "severity": "assumed", "object": "EXP_RUNNING_TOTAL", "assumption": "Added order_id as deterministic tie-breaker for cross-row running total window frame.", "cutover": "Verify upstream sort guarantee matches (cust_id, order_dt, order_id)." },
+      { "id": "ASM-04", "severity": "assumed", "object": "prod.prm ($$DISC_CAP)", "assumption": "Defaulted missing $$DISC_CAP parameter to 0.25 based on golden output ceiling.", "cutover": "Confirm production value in CFG.ETL_PARAMS." }
+    ]
+  }
+  </script>
+
+  <!-- Slim IDE Top Bar -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <span class="pill pill-primary">Informatica Explorer</span>
+      <span id="hdr-workflow" class="wf-title mono"></span>
+      <span id="hdr-meta" class="muted small"></span>
+    </div>
+
+    <div class="seg" role="tablist" aria-label="Canvas mode">
+      <button id="btn-graph-control" onclick="setGraph('control')">Control Flow (State Machine)</button>
+      <button id="btn-graph-data" onclick="setGraph('data')">Data Flow &amp; Logic</button>
+    </div>
+
+    <div class="topbar-group">
+      <!-- AI Risks / Unknowns / Missing Data Alert Pills -->
+      <button id="pill-risk" class="pill pill-risk pill-btn" onclick="jumpToCallouts('risk')" title="Show AI-identified migration risks"></button>
+      <button id="pill-unknown" class="pill pill-unknown pill-btn" onclick="jumpToCallouts('unknown')" title="Show AI-identified unknowns and opaque dependencies"></button>
+      <button id="pill-missing" class="pill pill-missing_data pill-btn" onclick="jumpToCallouts('missing_data')" title="Show missing files, parameters, or sample gaps"></button>
+
+      <div id="stage-toggle" class="seg" role="group" aria-label="SOP Stage">
+        <button id="btn-stage-assess" onclick="setStage('assess')">Assess</button>
+        <button id="btn-stage-migrate" onclick="setStage('migrate')">Migrate</button>
+      </div>
+
+      <button class="score-btn" onclick="openTray('rubric')" title="Open confidence rubric">
+        <span class="muted">Confidence</span>
+        <strong id="hdr-score" class="mono"></strong>
+      </button>
+      <button id="btn-theme" class="icon-btn" onclick="toggleTheme()" title="Toggle light/dark theme">Theme</button>
+    </div>
+  </header>
+
+  <!-- Main 3-Pane Explorer -->
+  <div class="workspace">
+    <!-- Left Object & Inventory Tree -->
+    <aside class="left-rail">
+      <div>
+        <div class="section-label">Filter Nodes</div>
+        <div class="filter-wrap">
+          <button class="filter-chip" data-rf="all" onclick="setNodeFilter('all')">All</button>
+          <button class="filter-chip" data-rf="observed" onclick="setNodeFilter('observed')">Observed</button>
+          <button class="filter-chip" data-rf="assumed" onclick="setNodeFilter('assumed')">Assumed</button>
+          <button class="filter-chip" data-rf="opaque" onclick="setNodeFilter('opaque')">Opaque</button>
+          <button class="filter-chip" data-rf="override" onclick="setNodeFilter('override')">&#9889; Overrides</button>
+          <button class="filter-chip" data-rf="callouts" onclick="setNodeFilter('callouts')">&#9873; AI Callouts</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Canvas Objects</div>
+        <div id="object-tree" class="tree-list"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Directory Inventory</div>
+        <div id="inventory-list"></div>
+      </div>
+    </aside>
+
+    <!-- Center Interactive Canvas -->
+    <main class="canvas-pane">
+      <div class="canvas-bar">
+        <div class="topbar-group">
+          <strong id="canvas-title"></strong>
+          <span class="muted small">Click any node to inspect XML logic, AI callouts, and target code</span>
+        </div>
+        <div class="topbar-group">
+          <button class="icon-btn" onclick="adjustZoom(-0.15)">&minus;</button>
+          <button id="zoom-label" class="icon-btn mono" onclick="resetZoom()">100%</button>
+          <button class="icon-btn" onclick="adjustZoom(0.15)">+</button>
+        </div>
+      </div>
+
+      <div class="canvas-scroll">
+        <svg id="canvas-svg" role="img" aria-label="Interactive Informatica workflow and data-flow graph"></svg>
+      </div>
+
+      <div class="canvas-footer">
+        <span>Status bar: Green = Observed &middot; Amber = Assumed &middot; Red = Opaque &middot; &#9889; = Session override &middot; Corner pill = AI callouts</span>
+        <span id="footer-policy" class="mono"></span>
+      </div>
+    </main>
+
+    <!-- Right Contextual Inspector -->
+    <aside id="inspector" class="inspector"></aside>
+  </div>
+
+  <!-- Bottom Drawer Tray -->
+  <section class="tray">
+    <div class="tray-head">
+      <div class="tray-tabs" role="tablist">
+        <button class="tray-tab" data-tr="callouts" onclick="openTray('callouts')">AI Risks, Unknowns &amp; Missing Data</button>
+        <button class="tray-tab" data-tr="rubric" onclick="openTray('rubric')">Confidence Rubric</button>
+        <button class="tray-tab" data-tr="parity" onclick="openTray('parity')">Sample Coverage &amp; Parity</button>
+        <button class="tray-tab" data-tr="assumptions" onclick="openTray('assumptions')">Assumptions &amp; Cutover</button>
+      </div>
+      <div class="topbar-group">
+        <span id="tray-note" class="muted small"></span>
+        <button id="btn-tray-toggle" class="icon-btn" onclick="toggleTray()">Hide</button>
+      </div>
+    </div>
+    <div id="tray-body" class="tray-body"></div>
+  </section>
+
+  <script>
+    const DATA = JSON.parse(document.getElementById('report-data').textContent);
+    let stage = (DATA.meta && DATA.meta.stage && DATA.confidence[DATA.meta.stage]) ? DATA.meta.stage : 'assess';
+    let graphMode = 'data';
+    let nodeFilter = 'all';
+    let selectedNodeId = null;
+    let activeTray = 'callouts';
+    let trayCollapsed = false;
+    let calloutCatFilter = 'all';
+    let calloutSevFilter = 'all';
+    let zoom = 1;
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function statusColor(status) {
+      if (status === 'observed') return 'var(--success)';
+      if (status === 'assumed') return 'var(--warning)';
+      return 'var(--error)';
+    }
+
+    function severityColor(sev) {
+      if (sev === 'high') return 'var(--error)';
+      if (sev === 'medium') return 'var(--warning)';
+      return 'var(--info)';
+    }
+
+    function categoryLabel(cat) {
+      if (cat === 'risk') return 'Risk';
+      if (cat === 'unknown') return 'Unknown';
+      return 'Missing Data';
+    }
+
+    function calloutsForNode(graph, nodeId) {
+      return (DATA.callouts || []).filter(c => c.graph === graph && c.nodeId === nodeId);
+    }
+
+    function highestSeverity(list) {
+      if (list.some(c => c.severity === 'high')) return 'high';
+      if (list.some(c => c.severity === 'medium')) return 'medium';
+      return 'low';
+    }
+
+    // Topological auto-layout when node x/y coordinates are omitted in JSON
+    function computeLayout(graph) {
+      const nodes = graph.nodes || [];
+      const edges = graph.edges || [];
+      const NODE_W = 166;
+      const NODE_H = 58;
+      const COL_GAP = 56;
+      const ROW_GAP = 32;
+      const PAD_X = 28;
+      const PAD_Y = 34;
+
+      const allExplicit = nodes.length > 0 && nodes.every(n => typeof n.x === 'number' && typeof n.y === 'number');
+      if (allExplicit) {
+        const positioned = nodes.map(n => ({ ...n, w: n.w || NODE_W, h: n.h || NODE_H }));
+        const maxX = Math.max(...positioned.map(n => n.x + n.w)) + PAD_X;
+        const maxY = Math.max(...positioned.map(n => n.y + n.h)) + PAD_Y;
+        return { nodes: positioned, width: Math.max(maxX, 760), height: Math.max(maxY, 260) };
+      }
+
+      const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+      const incomingNormal = Object.fromEntries(nodes.map(n => [n.id, []]));
+      const incomingAny = Object.fromEntries(nodes.map(n => [n.id, []]));
+      edges.forEach(e => {
+        if (!byId[e.from] || !byId[e.to]) return;
+        incomingAny[e.to].push(e);
+        if (!e.error) incomingNormal[e.to].push(e.from);
+      });
+
+      const errorSinks = nodes.filter(n => incomingAny[n.id].length > 0 && incomingNormal[n.id].length === 0);
+      const errorSinkIds = new Set(errorSinks.map(n => n.id));
+      const mainNodes = nodes.filter(n => !errorSinkIds.has(n.id));
+
+      const colOf = {};
+      const visiting = new Set();
+      function depth(id) {
+        if (colOf[id] !== undefined) return colOf[id];
+        if (visiting.has(id)) return 0;
+        visiting.add(id);
+        const parents = incomingNormal[id] || [];
+        const d = parents.length ? Math.max(...parents.map(p => depth(p) + 1)) : 0;
+        visiting.delete(id);
+        colOf[id] = d;
+        return d;
+      }
+      mainNodes.forEach(n => depth(n.id));
+
+      const cols = new Map();
+      mainNodes.forEach(n => {
+        const c = colOf[n.id] || 0;
+        if (!cols.has(c)) cols.set(c, []);
+        cols.get(c).push(n);
+      });
+
+      const maxRows = Math.max(1, ...[...cols.values()].map(arr => arr.length));
+      const mainHeight = maxRows * NODE_H + (maxRows - 1) * ROW_GAP;
+      const positioned = [];
+
+      [...cols.keys()].sort((a, b) => a - b).forEach(c => {
+        const group = cols.get(c);
+        const groupH = group.length * NODE_H + (group.length - 1) * ROW_GAP;
+        const startY = PAD_Y + (mainHeight - groupH) / 2;
+        group.forEach((n, idx) => {
+          positioned.push({
+            ...n,
+            x: PAD_X + c * (NODE_W + COL_GAP),
+            y: Math.round(startY + idx * (NODE_H + ROW_GAP)),
+            w: NODE_W,
+            h: NODE_H
+          });
+        });
+      });
+
+      const totalCols = Math.max(1, cols.size);
+      const contentWidth = PAD_X * 2 + totalCols * NODE_W + (totalCols - 1) * COL_GAP;
+      let totalHeight = PAD_Y * 2 + mainHeight;
+
+      if (errorSinks.length) {
+        const sinkY = totalHeight + 18;
+        const sinkRowW = errorSinks.length * NODE_W + (errorSinks.length - 1) * COL_GAP;
+        const startX = Math.max(PAD_X, (contentWidth - sinkRowW) / 2);
+        errorSinks.forEach((n, idx) => {
+          positioned.push({
+            ...n,
+            x: Math.round(startX + idx * (NODE_W + COL_GAP)),
+            y: Math.round(sinkY),
+            w: NODE_W,
+            h: NODE_H
+          });
+        });
+        totalHeight = sinkY + NODE_H + PAD_Y;
+      }
+
+      return { nodes: positioned, width: Math.max(contentWidth, 760), height: Math.max(totalHeight, 250) };
+    }
+
+    function renderHeader() {
+      const m = DATA.meta || {};
+      document.title = `${m.workflow || 'Informatica'} | Migration Explorer`;
+      document.getElementById('hdr-workflow').textContent = m.workflow || 'Workflow';
+      document.getElementById('hdr-meta').textContent = `${m.folder ? m.folder + ' · ' : ''}Target: ${m.target || 'Snowflake (default)'}`;
+      document.getElementById('footer-policy').textContent = `${m.policy || 'No hard stop'} · ${m.generatedAt || ''}`;
+
+      const calls = DATA.callouts || [];
+      const risks = calls.filter(c => c.category === 'risk').length;
+      const unknowns = calls.filter(c => c.category === 'unknown').length;
+      const missing = calls.filter(c => c.category === 'missing_data').length;
+      document.getElementById('pill-risk').textContent = `\u26A0 ${risks} Risk${risks === 1 ? '' : 's'}`;
+      document.getElementById('pill-unknown').textContent = `? ${unknowns} Unknown${unknowns === 1 ? '' : 's'}`;
+      document.getElementById('pill-missing').textContent = `\u2298 ${missing} Missing Data`;
+
+      const hasMigrate = Boolean(DATA.confidence && DATA.confidence.migrate);
+      document.getElementById('btn-stage-migrate').style.display = hasMigrate ? '' : 'none';
+      document.getElementById('btn-stage-assess').classList.toggle('active', stage === 'assess');
+      document.getElementById('btn-stage-migrate').classList.toggle('active', stage === 'migrate');
+
+      const conf = (DATA.confidence && DATA.confidence[stage]) || { total: 0 };
+      document.getElementById('hdr-score').textContent = `${conf.total}/100`;
+    }
+
+    function renderInventory() {
+      const items = DATA.inventory || [];
+      document.getElementById('inventory-list').innerHTML = items.map(it => `
+        <div class="inv-row" title="${esc(it.detail)}">
+          <span class="mono tree-name">${esc(it.file)}</span>
+          <span class="dot" style="background:${statusColor(it.status)}"></span>
+        </div>`).join('');
+    }
+
+    function renderTree() {
+      const nodes = (DATA.graphs[graphMode] && DATA.graphs[graphMode].nodes) || [];
+      document.getElementById('object-tree').innerHTML = nodes.map(n => {
+        const linked = calloutsForNode(graphMode, n.id);
+        return `
+          <button class="tree-btn ${n.id === selectedNodeId ? 'active' : ''}" onclick="selectNode('${esc(n.id)}')">
+            <span class="mono tree-name">${esc(n.label)}</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
+              ${linked.length ? `<span class="count-tag">${linked.length}</span>` : ''}
+              <span class="dot" style="background:${statusColor(n.status)}"></span>
+            </span>
+          </button>`;
+      }).join('');
+    }
+
+    function renderCanvas() {
+      const graph = DATA.graphs[graphMode] || { title: '', nodes: [], edges: [] };
+      document.getElementById('canvas-title').textContent = graph.title || graphMode;
+      const layout = computeLayout(graph);
+      const byId = Object.fromEntries(layout.nodes.map(n => [n.id, n]));
+      const svg = document.getElementById('canvas-svg');
+      svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+      svg.style.width = `${Math.round(layout.width * zoom)}px`;
+      svg.style.height = 'auto';
+
+      let html = `
+        <defs>
+          <marker id="arr-std" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+          </marker>
+          <marker id="arr-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)" />
+          </marker>
+        </defs>`;
+
+      (graph.edges || []).forEach(e => {
+        const a = byId[e.from], b = byId[e.to];
+        if (!a || !b) return;
+        const isErr = Boolean(e.error);
+        const x1 = isErr ? a.x + a.w / 2 : a.x + a.w;
+        const y1 = isErr ? a.y + a.h : a.y + a.h / 2;
+        const x2 = isErr ? b.x + b.w / 2 : b.x;
+        const y2 = isErr ? b.y : b.y + b.h / 2;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const d = isErr
+          ? `M ${x1} ${y1} Q ${x1} ${y2 - 22} ${x2} ${y2}`
+          : `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+        html += `<path d="${d}" fill="none" stroke="${isErr ? 'var(--error)' : 'var(--muted)'}" stroke-width="1.6" ${isErr ? 'stroke-dasharray="4 3"' : ''} marker-end="url(#${isErr ? 'arr-err' : 'arr-std'})" opacity="0.85" />`;
+        if (e.label && !isErr) {
+          html += `<text x="${mx}" y="${my - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(e.label)}</text>`;
+        }
+      });
+
+      layout.nodes.forEach(n => {
+        const linked = calloutsForNode(graphMode, n.id);
+        let matches = true;
+        if (nodeFilter === 'override') matches = Boolean(n.override);
+        else if (nodeFilter === 'callouts') matches = linked.length > 0;
+        else if (nodeFilter !== 'all') matches = n.status === nodeFilter;
+
+        const cls = `g-node ${n.id === selectedNodeId ? 'selected' : ''} ${matches ? '' : 'dimmed'}`;
+        const label = n.label.length > 20 ? n.label.slice(0, 19) + '\u2026' : n.label;
+        const sevCol = linked.length ? severityColor(highestSeverity(linked)) : '';
+        html += `
+          <g class="${cls}" onclick="selectNode('${esc(n.id)}')">
+            <title>${esc(n.label)} (${esc(n.kind)})</title>
+            <rect class="node-rect" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+            <rect x="${n.x}" y="${n.y}" width="${n.w}" height="4" rx="2" fill="${statusColor(n.status)}" />
+            <text x="${n.x + 11}" y="${n.y + 22}" font-size="10" fill="var(--muted)">${esc(n.kind)}${n.override ? ' \u00B7 \u26A1' : ''}</text>
+            <text x="${n.x + 11}" y="${n.y + 41}" font-size="12" font-weight="600" fill="var(--fg)">${esc(label)}</text>
+            ${linked.length ? `
+              <rect x="${n.x + n.w - 34}" y="${n.y - 9}" width="32" height="18" rx="9" fill="${sevCol}" />
+              <text x="${n.x + n.w - 18}" y="${n.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">\u26A0${linked.length}</text>
+            ` : ''}
+          </g>`;
+      });
+      svg.innerHTML = html;
+    }
+
+    function renderInspector() {
+      const nodes = (DATA.graphs[graphMode] && DATA.graphs[graphMode].nodes) || [];
+      const n = nodes.find(x => x.id === selectedNodeId) || nodes[0];
+      const el = document.getElementById('inspector');
+      if (!n) { el.innerHTML = '<div class="muted">No node selected.</div>'; return; }
+
+      const linked = calloutsForNode(graphMode, n.id);
+      const calloutsHtml = linked.length ? `
+        <div class="insp-block">
+          <div class="section-label" style="margin:0">AI Risks, Unknowns &amp; Missing Data (${linked.length})</div>
+          ${linked.map(c => `
+            <div class="callout-mini cat-${esc(c.category)}">
+              <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">
+                <span class="pill pill-${esc(c.category)}">${esc(categoryLabel(c.category))}</span>
+                <span class="pill pill-${esc(c.severity)}">${esc(c.severity)}</span>
+              </div>
+              <strong>${esc(c.title)}</strong>
+              <span class="muted">${esc(c.impact)}</span>
+              <div><strong>Fallback:</strong> ${esc(c.assumption)}</div>
+              <div class="muted"><strong>Resolve:</strong> ${esc(c.resolution)} (${esc(c.scoreGain || '')})</div>
+            </div>`).join('')}
+        </div>` : '';
+
+      const lineageHtml = n.lineage ? `
+        <div class="insp-block">
+          <div class="section-label" style="margin:0">Column Lineage</div>
+          <div class="mono small muted">${esc(n.lineage)}</div>
+        </div>` : '';
+
+      el.innerHTML = `
+        <div class="insp-block">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div>
+              <div class="small muted">${esc(n.kind)}${n.override ? ' · \u26A1 Session Override' : ''}</div>
+              <div class="mono" style="font-size:14px;font-weight:700;margin-top:2px">${esc(n.label)}</div>
+            </div>
+            <span class="pill pill-${esc(n.status)}">${esc(n.status)}</span>
+          </div>
+          <div class="muted small">${esc(n.desc)}</div>
+        </div>
+
+        ${calloutsHtml}
+
+        <div class="insp-block">
+          <div class="section-label" style="margin:0">Informatica XML Logic &amp; Rules</div>
+          <pre class="code-box mono">${(n.expr || []).map(line => '• ' + esc(line)).join('\n')}</pre>
+        </div>
+
+        ${lineageHtml}
+
+        <div class="insp-block">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span class="section-label" style="margin:0">${esc((DATA.meta && DATA.meta.target) || 'Target')} Translation</span>
+            <span class="pill pill-primary">${stage === 'migrate' ? esc(n.targetFile || 'Implemented') : 'Planned'}</span>
+          </div>
+          <pre class="code-box mono">${esc(n.targetCode || '-- Not mapped yet')}</pre>
+        </div>`;
+    }
+
+    function renderTray() {
+      document.querySelectorAll('.tray-tab').forEach(b => b.classList.toggle('active', b.dataset.tr === activeTray));
+      const body = document.getElementById('tray-body');
+      body.classList.toggle('collapsed', trayCollapsed);
+      document.getElementById('btn-tray-toggle').textContent = trayCollapsed ? 'Show' : 'Hide';
+      document.getElementById('tray-note').textContent = stage === 'migrate'
+        ? 'Part 2: Migrate · showing target parity & updated confidence'
+        : 'Part 1: Assess · read-only discovery & sample coverage';
+
+      if (activeTray === 'callouts') {
+        const all = DATA.callouts || [];
+        const rows = all.filter(c =>
+          (calloutCatFilter === 'all' || c.category === calloutCatFilter) &&
+          (calloutSevFilter === 'all' || c.severity === calloutSevFilter)
+        );
+        body.innerHTML = `
+          <div class="toolbar-row">
+            <div class="filter-wrap">
+              ${[['all', `All (${all.length})`], ['risk', 'Risks'], ['unknown', 'Unknowns'], ['missing_data', 'Missing Data']].map(([k, lbl]) => `
+                <button class="filter-chip ${calloutCatFilter === k ? 'active' : ''}" onclick="setCalloutFilter('cat','${k}')">${lbl}</button>`).join('')}
+            </div>
+            <div class="filter-wrap">
+              ${[['all', 'Any Severity'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, lbl]) => `
+                <button class="filter-chip ${calloutSevFilter === k ? 'active' : ''}" onclick="setCalloutFilter('sev','${k}')">${lbl}</button>`).join('')}
+            </div>
+          </div>
+          <div class="grid-2">
+            ${rows.map(c => `
+              <article class="callout-card cat-${esc(c.category)}">
+                <div class="callout-top">
+                  <div class="topbar-group">
+                    <span class="mono" style="font-weight:700">${esc(c.id)}</span>
+                    <span class="pill pill-${esc(c.category)}">${esc(categoryLabel(c.category))}</span>
+                    <span class="pill pill-${esc(c.severity)}">${esc(c.severity)}</span>
+                    ${stage === 'migrate' && c.status ? `<span class="pill pill-${esc(c.status)}">${esc(c.status)}</span>` : ''}
+                  </div>
+                  ${c.nodeId ? `<button class="jump-btn" onclick="focusCallout('${esc(c.graph)}','${esc(c.nodeId)}')">Inspect ${esc(c.nodeId)} &rarr;</button>` : ''}
+                </div>
+                <strong>${esc(c.title)}</strong>
+                <div class="muted small">${esc(c.detail)}</div>
+                <div class="small"><strong>Impact:</strong> ${esc(c.impact)}</div>
+                <div class="small"><strong>Fallback (no hard stop):</strong> ${esc(c.assumption)}</div>
+                <div class="small muted"><strong>Evidence:</strong> <code>${esc(c.evidence)}</code> &middot; <strong>Resolve (${esc(c.scoreGain || '')}):</strong> ${esc(c.resolution)}</div>
+              </article>`).join('') || '<div class="muted">No AI callouts match this filter.</div>'}
+          </div>`;
+      } else if (activeTray === 'rubric') {
+        const conf = DATA.confidence[stage];
+        body.innerHTML = `
+          <div class="grid-4" style="margin-bottom:12px">
+            ${(conf.dimensions || []).map(d => {
+              const pct = Math.round((d.score / d.max) * 100);
+              const col = pct >= 85 ? 'var(--success)' : pct >= 65 ? 'var(--warning)' : 'var(--error)';
+              return `
+                <div class="card">
+                  <div style="display:flex;justify-content:space-between;font-weight:600">
+                    <span>${esc(d.name)} <span class="muted">(${esc(d.weight || '')})</span></span>
+                    <span class="mono">${d.score}/${d.max}</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+                  <div class="muted small">${esc(d.note)}</div>
+                </div>`;
+            }).join('')}
+          </div>
+          <div class="section-label">What Raises This Score</div>
+          <div class="grid-2">
+            ${(conf.raiseScore || []).map(r => `
+              <div class="card" style="display:flex;align-items:flex-start;gap:8px">
+                <span class="pill pill-observed mono">${esc(r.gain)}</span>
+                <span>${esc(r.action)}</span>
+              </div>`).join('')}
+          </div>`;
+      } else if (activeTray === 'parity') {
+        const isM = stage === 'migrate';
+        body.innerHTML = `
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Logic Branch / Rule</th>
+                  <th>Sample Rows</th>
+                  <th>Target</th>
+                  <th>Sample Coverage</th>
+                  ${isM ? '<th>Parity Result</th><th>Execution Mode</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>
+                ${(DATA.samples || []).map(s => `
+                  <tr>
+                    <td><strong>${esc(s.branch)}</strong></td>
+                    <td class="mono">${esc(s.inputRows)}</td>
+                    <td class="mono muted">${esc(s.expectedTarget)}</td>
+                    <td><span class="pill ${s.covered ? 'pill-observed' : 'pill-assumed'}">${s.covered ? 'Covered' : '0 sample rows'}</span></td>
+                    ${isM ? `<td><span class="pill pill-observed mono">${esc(s.parity || 'Pending')}</span></td><td class="muted">${esc(s.mode || '-')}</td>` : ''}
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        body.innerHTML = `
+          <div class="grid-2">
+            ${(DATA.assumptions || []).map(a => `
+              <div class="card" style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <span class="mono"><strong>${esc(a.id)}</strong> &middot; ${esc(a.object)}</span>
+                  <span class="pill pill-${esc(a.severity)}">${esc(a.severity)}</span>
+                </div>
+                <div class="small">${esc(a.assumption)}</div>
+                <div class="small muted"><strong>Cutover:</strong> ${esc(a.cutover)}</div>
+              </div>`).join('')}
+          </div>`;
+      }
+    }
+
+    function setGraph(mode) {
+      graphMode = mode;
+      document.getElementById('btn-graph-control').classList.toggle('active', mode === 'control');
+      document.getElementById('btn-graph-data').classList.toggle('active', mode === 'data');
+      const nodes = (DATA.graphs[mode] && DATA.graphs[mode].nodes) || [];
+      if (!nodes.some(n => n.id === selectedNodeId)) selectedNodeId = nodes[0] ? nodes[0].id : null;
+      renderTree();
+      renderCanvas();
+      renderInspector();
+    }
+
+    function setStage(next) {
+      if (!DATA.confidence[next]) return;
+      stage = next;
+      renderHeader();
+      renderInspector();
+      renderTray();
+    }
+
+    function setNodeFilter(f) {
+      nodeFilter = f;
+      document.querySelectorAll('[data-rf]').forEach(b => b.classList.toggle('active', b.dataset.rf === f));
+      renderCanvas();
+    }
+
+    function selectNode(id) {
+      selectedNodeId = id;
+      renderTree();
+      renderCanvas();
+      renderInspector();
+    }
+
+    function openTray(name) {
+      activeTray = name;
+      trayCollapsed = false;
+      renderTray();
+    }
+
+    function toggleTray() {
+      trayCollapsed = !trayCollapsed;
+      renderTray();
+    }
+
+    function setCalloutFilter(kind, value) {
+      if (kind === 'cat') calloutCatFilter = value;
+      if (kind === 'sev') calloutSevFilter = value;
+      renderTray();
+    }
+
+    function jumpToCallouts(category) {
+      calloutCatFilter = category;
+      calloutSevFilter = 'all';
+      openTray('callouts');
+      setNodeFilter('callouts');
+    }
+
+    function focusCallout(graph, nodeId) {
+      if (graph && DATA.graphs[graph]) {
+        graphMode = graph;
+        document.getElementById('btn-graph-control').classList.toggle('active', graph === 'control');
+        document.getElementById('btn-graph-data').classList.toggle('active', graph === 'data');
+      }
+      setNodeFilter('all');
+      selectNode(nodeId);
+    }
+
+    function adjustZoom(delta) {
+      zoom = Math.min(1.6, Math.max(0.6, Math.round((zoom + delta) * 100) / 100));
+      document.getElementById('zoom-label').textContent = Math.round(zoom * 100) + '%';
+      renderCanvas();
+    }
+
+    function resetZoom() {
+      zoom = 1;
+      document.getElementById('zoom-label').textContent = '100%';
+      renderCanvas();
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const isDark = root.getAttribute('data-theme') === 'dark' ||
+        (!root.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    }
+
+    // Boot
+    renderHeader();
+    renderInventory();
+    setNodeFilter('all');
+    setGraph('data');
+    openTray('callouts');
+  </script>
+</body>
+</html>

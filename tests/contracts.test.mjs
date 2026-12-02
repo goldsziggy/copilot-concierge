@@ -113,3 +113,32 @@ test('constitution articles and bundled SOPs stay consistent', async () => {
     }
   }
 });
+
+test('informatica report template is offline, JSON-driven, syntactically valid and wired to SOPs', async () => {
+  const html = await read('skills/sops/assets/informatica-report-template.html');
+  assert.doesNotMatch(html, /<(?:script|link)\b[^>]+(?:src|href)=["']https?:/i, 'template must work offline with zero external CDNs');
+
+  const dataMatch = html.match(/<script id="report-data" type="application\/json">\n([\s\S]*?)\n\s*<\/script>/);
+  assert.ok(dataMatch, 'template embeds #report-data JSON payload');
+  const payload = JSON.parse(dataMatch[1]);
+  assert.ok(payload.meta?.workflow && payload.meta?.target);
+  assert.ok(payload.confidence?.assess && payload.confidence?.migrate);
+  assert.ok(Array.isArray(payload.graphs?.control?.nodes) && payload.graphs.control.nodes.length > 0);
+  assert.ok(Array.isArray(payload.graphs?.data?.nodes) && payload.graphs.data.nodes.length > 0);
+  assert.ok(Array.isArray(payload.samples) && payload.samples.length > 0);
+  assert.ok(Array.isArray(payload.assumptions) && payload.assumptions.length > 0);
+
+  const calloutCategories = new Set((payload.callouts ?? []).map(item => item.category));
+  for (const required of ['risk', 'unknown', 'missing_data']) {
+    assert.ok(calloutCategories.has(required), `template sample callouts include ${required}`);
+  }
+
+  const scripts = [...html.matchAll(/<script(?![^>]*type="application\/json")[^>]*>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1, 'template contains one inline script');
+  assert.doesNotThrow(() => new Function(scripts[0][1]), 'inline template JavaScript parses cleanly');
+
+  const assess = await read('skills/sops/procedures/informatica-assess.md');
+  const migrate = await read('skills/sops/procedures/informatica-migrate.md');
+  assert.ok(assess.includes('assets/informatica-report-template.html'), 'informatica-assess references template asset');
+  assert.ok(migrate.includes('informatica-assess'), 'informatica-migrate chains informatica-assess');
+});
