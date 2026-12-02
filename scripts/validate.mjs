@@ -45,6 +45,18 @@ async function filesUnder(file, fail) {
 const tableSkills = body => [...body.matchAll(/^\| [^|\n]+ \| ((?:`[a-z-]+`(?:, )?)+) \|$/gm)]
   .flatMap(row => [...row[1].matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
 
+function headingAnchors(markdown) {
+  const counts = new Map();
+  const slugs = new Set();
+  for (const [, raw] of markdown.replace(/```[\s\S]*?```/g, '').matchAll(/^#{1,6}\s+(.+?)\s*$/gm)) {
+    const base = raw.toLowerCase().replace(/[`*_~[\]()]/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-');
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    slugs.add(seen === 0 ? base : `${base}-${seen}`);
+  }
+  return slugs;
+}
+
 export async function validateRoot(root) {
   const errors = [];
   const fail = message => errors.push(message);
@@ -128,11 +140,19 @@ export async function validateRoot(root) {
       if (tools?.includes('*')) fail(`${relative}: tool wildcard not allowed; omit tools instead`);
     }
 
-    for (const match of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      const target = match[1].replace(/^<|>$/g, '').split('#')[0];
-      if (!target || /^[a-z]+:|^\//i.test(target)) continue;
-      try { await lstat(path.resolve(path.dirname(file), decodeURIComponent(target))); }
-      catch { fail(`${relative}: missing local link ${target}`); }
+    for (const match of text.replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      const rawLink = match[1].replace(/^<|>$/g, '');
+      const [target, anchor] = rawLink.split('#');
+      if (/^[a-z]+:|^\//i.test(rawLink)) continue;
+      const resolved = target ? path.resolve(path.dirname(file), decodeURIComponent(target)) : file;
+      try { await lstat(resolved); }
+      catch { fail(`${relative}: missing local link ${target}`); continue; }
+      if (anchor && resolved.endsWith('.md')) {
+        const linkedText = (await readFile(resolved, 'utf8')).replace(/\r\n/g, '\n');
+        if (!headingAnchors(linkedText).has(decodeURIComponent(anchor).toLowerCase())) {
+          fail(`${relative}: missing Markdown anchor #${anchor} in ${target || path.basename(file)}`);
+        }
+      }
     }
   }
 

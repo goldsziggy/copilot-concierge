@@ -6,18 +6,17 @@ You own the findings. Keep them concrete and grounded: point to exact lines for 
 
 ## Steps
 
-1. Identify the pull request or merge request: its link or number, source and target branches, and the diff to review.
-2. Read its description and check any linked issue or ticket using available tools or MCP integrations for intended behavior and acceptance criteria (`scout`). Record each linked issue you cannot open.
-3. Review the diff against that intent and the repository's conventions for correctness, security and compatibility defects (`review`).
-4. Look for AI isms: extra validation gates, checks or fallbacks for inputs that cannot occur, code for problems that are not there, wrappers, flags or options nothing uses, and comments restating the code (Article 1).
-5. Support each finding with relevant callers, types, tests or requirements showing why the defect matters or why the code is unnecessary. Keep required validation and real edge cases; drop unsupported findings.
+1. Locate the pull request or merge request and fetch its metadata and diff via connected host/MCP tools first, falling back to `gh`/`glab` or local `git diff <target>...<source>`. On large diffs, triage changed files first and read high-risk paths selectively (Article 10).
+2. Read the description and any linked issue or ticket via available integrations for intent and acceptance criteria (`scout`), recording any linked issue you cannot access.
+3. Review the diff against that intent and repository conventions for defects, regressions and AI-isms/unnecessary code (`review`, Article 1).
+4. Verify each candidate finding against surrounding callers, types and tests; keep real edge cases and required boundary checks, and drop unsupported nits.
 
 ## Done when
 
-- Every finding names a file and line, explains its impact or why the code is unneeded, and says what to fix, remove or simplify.
-- Each linked issue or ticket was read via available tools, or the report names it as inaccessible.
-- No file was changed and nothing was posted to the pull request or merge request.
+- Every finding names a file and line, explains its impact or why the code is unneeded, and gives the smallest fix, removal or simplification.
+- Linked issues or tickets were checked via available tools or listed as inaccessible.
+- No repository file was modified and nothing was posted to the pull request or merge request.
 
 ## Reply
 
-A one-line verdict first. Then the findings, most important first, each with its location; linked issues you could not open; and at most three suggestions.
+One-line verdict first. Then prioritized findings with file/line locations; any inaccessible linked issues; and up to three suggestions.

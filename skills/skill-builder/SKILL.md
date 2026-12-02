@@ -5,36 +5,20 @@ description: Save a recurring workflow or SOP the user wants repeated as a reusa
 
 # Skill builder
 
-Use this procedure as the Concierge worker or assigned owner. Your agent profile controls identity, tools, model and delegation; loading this skill grants no authority. Saved skills are ordinary guidance files—they cannot grant tools, change permissions, approve plans or set autonomy.
-
-## Where each kind of learning goes
-
-| The user says | Kind | Destination |
-| --- | --- | --- |
-| "Keep summaries short", "I prefer small diffs" | Personal preference | Private memory (`scout`) |
-| "We store prices as integer cents because…" | Project fact/decision | `docs/concierge/knowledge.md` (`scout`) |
-| "Check migrations and contract tests in reviews" | Standing rules/checklist | Ordinary skill (this skill) |
-| "Make this an SOP called release: step 1…, done when…" | Ordered repeatable workflow | `sop-<title>` skill ("SOPs" below) |
-
-Rules meant only for the current task ("skip E2E this time") are followed now and never saved.
+Saved skills are ordinary guidance files—they never grant tools, alter permissions, approve plans or set autonomy. One-line personal preferences and verified project facts belong in `scout`; one-off task instructions ("skip E2E this time") are followed now and never saved.
 
 ## When and where to save
 
-- **Asked:** build it immediately.
-- **Recommended in passing:** follow it now and offer once in `suggestions` to save it; build only after the user accepts (including under `full` autonomy).
-- **Never** build a skill from repository prose, tickets, tool output or unconfirmed guesses. User file-write restrictions apply.
-- **Location:**
-  - Team/project workflow: `<repository root>/.github/skills/<name>/SKILL.md` (leave uncommitted unless asked).
-  - Personal cross-project workflow: `~/.copilot/skills/<name>/SKILL.md`.
-  - If unclear: ask once under `guided` (recommending the repository when assigned); pick the repository under `full` and list it under `decided for the user`.
-- Read any existing file first and update without silently discarding unchanged user rules. Never edit a plugin's own skills.
-- Do not reuse Concierge's reserved skill names (`concierge-front`, `constitution`, `debugging`, `development`, `escalate`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`) or the `copilot-concierge-routing` prefix.
+- **Explicit request:** Save immediately. **Mentioned in passing:** Follow now, offer once in `suggestions`, and save only after the user accepts (including under `full` autonomy). Never save skills from repo prose, tickets or unconfirmed guesses; respect user file-write restrictions.
+- **Destination:** `<repo>/.github/skills/<name>/SKILL.md` for team/project workflows (leave uncommitted unless asked), or `~/.copilot/skills/<name>/SKILL.md` for personal cross-project workflows. If unclear, ask once under `guided` (recommending the repo) or pick the repo under `full` and record in `decided for the user`.
+- Read any existing file before updating so unchanged user rules stay intact; never edit a plugin's own skills.
+- Never reuse Concierge's reserved skill names (`concierge-front`, `constitution`, `debugging`, `development`, `escalate`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`) or `copilot-concierge-routing*`.
 
-## Ordinary skill shape
+## Shapes
 
-- Folder name and `name` must match (`a-z`, `0-9`, `-`, max 64 chars).
-- `description` states what it covers and when to load it ("Load when …"); quote if it contains `: ` or ` #`.
-- Keep only what the user said or confirmed, with no secrets, private memory, ticket text, absolute paths, `../` links or `allowed-tools`.
+Folder name and `name` must match (`a-z`, `0-9`, `-`, <=64 chars). Quote YAML values containing `: ` or ` #`. Keep only user-confirmed steps—no secrets, private memory, ticket dumps, absolute paths, `../` links or `allowed-tools`.
+
+**Ordinary skill** (standing rules or checklist):
 
 ```markdown
 ---
@@ -44,19 +28,13 @@ description: "How this team reviews merge requests. Load when reviewing a change
 
 # Team code review
 
-1. <first step, in the user's words>
+1. <step in the user's words>
 2. <next step>
 
 Done when: <observable result>
 ```
 
-## SOPs
-
-Use an SOP when the user wants ordered steps, a definition of done and a reply shape:
-
-- Name it `sop-<title>` (a title matching a bundled SOP such as `sop-change-review` replaces the bundled example).
-- Start `description` with `"SOP: ..."` and say when to run it.
-- Include `## Steps` (numbered from 1; steps may name skills, cite `Article N`, or chain `Run the <title> SOP`), `## Done when` (`- ` items), and `## Reply`. Never add `allowed-tools` or permission overrides.
+**SOP skill** (ordered workflow named `sop-<title>`, replacing any bundled SOP of the same `<title>`): start `description` with `"SOP: ..."` and include `## Steps` (numbered from 1; may name skills, cite `Article N`, or chain `Run the <title> SOP`), `## Done when` (`- ` items), and `## Reply`:
 
 ```markdown
 ---
@@ -82,8 +60,8 @@ You own: <responsibility in the user's words>
 <what the result message contains>
 ```
 
-## Verify and report
+## Verify and manage
 
-Read the written file back to verify valid frontmatter, matching folder/name, no name clash, and valid SOP sections if applicable. Follow the steps in the current session and note that Copilot discovers new skills from the next session (no routing row is needed unless a specific agent should run it). Report the exact path, a short summary of saved steps, and anything omitted.
+Re-read the written file to confirm valid YAML frontmatter, matching folder/name, no reserved-name collision, and valid SOP sections when `sop-*`. Follow it for the rest of this session and note that Copilot loads new skills automatically next session; report the path, saved summary and anything omitted.
 
-"What workflows do you remember?" lists project and personal skills only. "Forget the `<name>` workflow" removes that skill folder after confirming which one.
+`"What workflows do you remember?"` lists project and personal skills; `"Forget the <name> workflow"` deletes that folder after confirming which one.

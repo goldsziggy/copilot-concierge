@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 - 2026-12-02
 
-- Add two bundled Informatica XML migration SOPs (`informatica-assess` and `informatica-migrate`) and an offline, JSON-driven Graph-First Visual Explorer HTML template (`skills/sops/assets/informatica-report-template.html`). Part 1 inventories XML/samples/supporting files, maps control flow, session overrides and business logic, surfaces AI-identified risks, unknowns and missing data, and computes a rubric-based confidence score (defaulting to Snowflake). Part 2 chains Part 1, proceeds without hard-stopping on low confidence or missing externals (logging explicit assumptions and `TODO(OPAQUE)` stubs), builds and runs a sample parity harness, updates the HTML explorer with target traceability and parity results, and runs review/cutover checks. Saved `sop-informatica-assess` or `sop-informatica-migrate` skills replace the bundled examples. Static checks only; not run against a live model.
+- Add two bundled Informatica XML migration SOPs (`informatica-assess` and `informatica-migrate`) and an offline, JSON-driven Visual Explorer HTML report template (`skills/sops/assets/informatica-report-template.html`) with dynamic multi-graph tabs, topological DAG auto-layout, delegated `data-*` event handling, deterministic 4-dimension readiness scoring, and single-source callout/cutover derivation (defaulting target platform to Snowflake; `sop-informatica-assess` and `sop-informatica-migrate` replace the bundled examples).
+- Slim both agent profiles (`concierge`, `worker`) and all 11 shipped skills: remove repeated authority-disclaimer preambles and duplicated SOP/relay/constitution prose, rewrite `debugging` into concise actionable steps, relocate `suggestions` guidance from `orchestrate` onto `worker` so direct single-worker runs apply it, add an explicit AI-ism/unnecessary-code check to `review`, add PR diff retrieval and large-diff guidance to `change-review`, and define unattended direct-answer detection on `concierge`.
+- Accept single-command CLI JSON payloads (`memory.mjs <action> <json>` and `--json`) in `skills/scout/scripts/memory.mjs` alongside `stdin` so memory mutations obey the single-command no-pipe shell rule, expand `~\` paths on Windows in `scripts/lib/config.mjs`, and validate local Markdown `#anchor` targets in `scripts/validate.mjs`. Static checks and pure-Node packaging pass on Linux and Windows; not run against a live model.
 
 ## 0.13.0 - 2026-11-29
 

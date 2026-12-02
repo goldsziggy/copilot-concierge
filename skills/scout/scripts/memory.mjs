@@ -194,15 +194,21 @@ export function createMemory({ home } = {}) {
   };
 }
 
-async function main(args) {
+export async function runCli(args, { home, write = text => process.stdout.write(text) } = {}) {
   if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
-    process.stdout.write('Usage: memory.mjs <read|set|remove|clear|disable|enable>\nMutations read JSON from stdin with expected_revision (SHA-256 or null).\n');
+    write('Usage: memory.mjs <read|set|remove|clear|disable|enable> [json]\nMutations accept a JSON argument (or stdin) with expected_revision (SHA-256 or null).\n');
     return;
   }
   const [action, ...rest] = args;
-  if (!ACTIONS.includes(action) || rest.length) fail('Usage: memory.mjs <read|set|remove|clear|disable|enable>');
-  let payload;
-  if (action !== 'read') {
+  if (!ACTIONS.includes(action)) fail('Usage: memory.mjs <read|set|remove|clear|disable|enable> [json]');
+  let raw;
+  if (action === 'read') {
+    if (rest.length) fail('Usage: memory.mjs read');
+  } else if (rest.length === 1 && !rest[0].startsWith('--')) {
+    raw = Buffer.from(rest[0], 'utf8');
+  } else if (rest.length === 2 && rest[0] === '--json') {
+    raw = Buffer.from(rest[1], 'utf8');
+  } else if (rest.length === 0) {
     const chunks = [];
     let length = 0;
     for await (const chunk of process.stdin) {
@@ -210,13 +216,20 @@ async function main(args) {
       if (length > MEMORY_LIMIT) fail('Input exceeds 8 KiB.');
       chunks.push(chunk);
     }
-    try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, length))); }
-    catch { fail('Mutation requires a JSON object on stdin.'); }
+    raw = Buffer.concat(chunks, length);
+  } else {
+    fail('Usage: memory.mjs <read|set|remove|clear|disable|enable> [json]');
   }
-  const result = await createMemory().run(action, payload);
-  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  let payload;
+  if (action !== 'read') {
+    if (raw.length > MEMORY_LIMIT) fail('Input exceeds 8 KiB.');
+    try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
+    catch { fail('Mutation requires a JSON object via argument or stdin.'); }
+  }
+  const result = await createMemory({ home }).run(action, payload);
+  write(JSON.stringify(result, null, 2) + '\n');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2)).catch(error => { process.stderr.write(`Memory: ${error.message}\n`); process.exitCode = 1; });
+  runCli(process.argv.slice(2)).catch(error => { process.stderr.write(`Memory: ${error.message}\n`); process.exitCode = 1; });
 }

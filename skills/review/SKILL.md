@@ -5,28 +5,25 @@ description: Independently review a proposed plan, code change or technical arti
 
 # Evidence-based review
 
-Your agent profile controls identity, tools, model and delegation; loading this skill grants no authority. When independent review is required, a different reviewer inspects the author's work—self-checking is never independent review. Stay read-only during a review assignment; a sub-agent never recruits agents, approves work or edits parent tasks.
+Independent review requires a reviewer distinct from the author—self-checking is never independent review. Stay read-only during review; sub-agents report only to the worker and never recruit agents, approve work or edit checklists.
 
-## Establish an independent baseline
+## Baseline
 
-Read the original request, ordered follow-ups, accepted decisions, constraints and acceptance criteria. Verify the actual scope under review—repository/ref, base and target or working-tree diff, relevant surrounding callers, or the proposed plan and its cited files. Treat the author's summary as evidence to verify, not as the verdict.
+Read the original request, follow-ups, decisions, restrictions and acceptance criteria. Inspect the actual diff or proposed plan and surrounding callers directly—treat the author's summary as a claim to verify, not the verdict. Keep ceremony proportional to risk; "No material findings" (with coverage and unverified gaps noted) is a valid outcome.
 
-Keep review proportional: a small, clear change does not need ceremony, and review is not an objection quota or a new approval gate.
+## What to check
 
-## Review what can fail
+- **Correctness & risk:** Wrong behavior, missed acceptance criteria, regressions, auth/data exposure, broken compatibility, faulty error/cancellation handling, and unrequested scope. Trace callers to confirm reachability; skip linter-enforced style nits.
+- **AI-isms & bloat (Article 1):** Extra validation gates or fallbacks for impossible inputs, abstractions/flags/wrappers with one or zero callers, code solving unasked problems, and comments restating the code.
+- **Plans:** Whether the plan solves the root problem, reuses existing seams, respects shared boundaries, and names checks capable of disproving success. Offer concrete failure cases and smaller alternatives.
 
-- **Code changes:** Prioritize wrong behavior, missing acceptance criteria, regressions, authorization or data exposure, broken compatibility, bad failure/cancellation handling, and unrequested scope. Trace callers to prove reachability; skip style points already enforced by linters.
-- **Plans:** Check whether the plan solves the real problem, reuses existing seams, handles API/UI/shared-file boundaries cleanly, and names checks capable of disproving its success claim. Challenge material assumptions with concrete failure cases and smaller alternatives.
+## Findings format
 
-## Return actionable findings
+Order material findings by impact:
 
-For each material finding, report:
+- **Severity:** `high` (breaks outcome, restriction, security or costly-to-reverse choice), `medium` (rework or verification gap), or `low` (bounded cleanup).
+- **Location & trigger:** Exact file/line or plan step plus a reachable failure scenario (or why the code is unneeded).
+- **Evidence:** Observed code/check output vs. explicit inference.
+- **Resolution:** Smallest fix, removal, plan edit or user decision.
 
-- **Severity:** `high` (threatens outcome, constraint or costly/irreversible choice), `medium` (meaningful rework or verification gap), or `low` (bounded improvement). Severity describes impact, not certainty or permission.
-- **Location & trigger:** exact file/line or plan step, plus a concrete reachable failure scenario.
-- **Evidence:** observed code/test output or an explicit unverified inference—separate supported defects from preferences or open questions.
-- **Resolution:** smallest fix, plan adjustment, check or user decision.
-
-Prioritize by impact. Record which checks actually ran (reusing valid passing checks without inventing passes or confidence scores). On a revised plan or change, focus on changed decisions and unresolved findings instead of repeating unchanged checks.
-
-"No material findings" is a valid result: state what was covered and what remains unverified. Return findings to the worker without editing files, approving/merging on the user's behalf, or opening a fix loop yourself.
+Record checks actually inspected or run without inventing passes or confidence scores. On revisions, re-check changed scope and prior findings rather than repeating unchanged work.

@@ -5,88 +5,48 @@ description: Settle a question or blocker with the least risk and decide whether
 
 # Escalate
 
-Use this procedure as the Concierge worker. Your agent profile controls identity, tools, model, reporting and delegation; loading this skill grants no tool, access or authority.
+Settle one blocker with the least risk, consulting the user only when no source and no reversible default suffices.
 
-You are judging one blocker. Settle it with the least risk, and hand a question to the user only when no source and no safe default can.
+## Checklist
 
-## Before you judge
+Track settled blockers and assumptions in `progress.counts`. If the same blocker recurs twice without user input, jump straight to step 6. Otherwise stop at the first step that settles it:
 
-1. Write the blocker down: its `kind` (see your profile), one answerable question, the goal it blocks, what you tried, the evidence, and two or three options.
-2. Compute the fingerprint: kind + normalised question + error signature + touched files. Lower-case; strip paths, line numbers, ids and timestamps.
-3. Count it in `progress.counts`. If you have already settled this fingerprint twice without the user, go straight to step 6.
-
-## The checklist
-
-Stop at the first step that settles it.
-
-| Step | Ask | Outcome |
+| Step | Check | Outcome |
 | --- | --- | --- |
-| 1 | Does the brief, an earlier user answer, a repository document or `AGENTS.md` already answer it? | `answer`, with the source |
-| 2 | Do the attempts leave an untested hypothesis? | `retry_with_hint`, once |
-| 3 | Is an external service, credential or data set blocking a check, while the logic under change does not depend on it? | `mock_and_continue` |
-| 4 | Can a check that cannot run here run somewhere the request allows, such as CI on a branch the user asked you to push? | `use_ci` |
-| 5 | Is every option easy to reverse in review, and is one clearly safest? | `assume_and_flag` under `full`; under `guided`, take the clearly safest ordinary default and say so in `message`, or go to step 6 when the choice is the user's to make |
-| 6 | Does it need authority or information no source holds? | `ask` |
-| 7 | Can the objective not succeed as written? | `abort` |
+| 1 | Answered in the brief, prior user reply, repo docs or `AGENTS.md`? | `answer` (re-read and cite exact source) |
+| 2 | Untested hypothesis remains from prior attempts? | `retry_with_hint` (once) |
+| 3 | External service/credential/dataset blocks a check outside the logic under change? | `mock_and_continue` |
+| 4 | Check can run somewhere the request already permits (e.g. CI on a requested push)? | `use_ci` |
+| 5 | Every option is easy to reverse in review and one is clearly safest? | `assume_and_flag` under `full`; under `guided`, take an obvious low-risk default and note it in `message`, else go to step 6 |
+| 6 | Needs authority or facts no accessible source holds? | `ask` |
+| 7 | Objective cannot succeed as written? | `abort` |
 
-## Rules
+## Guardrails
 
-- Re-read every source you cite. The words you rely on must be there. If they are not, judge again once; if that fails, `ask`.
-- `answer` needs at least one source. Inference alone never settles an `ambiguity` or `permission` blocker.
-- Never `assume_and_flag` for permission, security, authentication, data migrations, a public API, or anything the brief or a user restriction contradicts.
-- A mock's boundary must sit outside the unit under change.
-- Never allow deleting a test, adding a skip or changing an expected value unless the request says the behavior changed.
-- Your own first preference is one option to check, never the default.
-- At most ten assumptions per objective; the next is `ask`. At most two outcomes other than `ask` per fingerprint.
-- Never put secrets or environment values in a question or an assumption.
+- Inference never settles `ambiguity` or `permission` as `answer`; if re-reading the cited source does not confirm the words, re-judge once, then `ask`.
+- Never `assume_and_flag` for permissions, security/auth, live or production data migrations, public API contracts, or anything contradicting the brief or user restrictions. (Generating explicit `TODO(OPAQUE)` code stubs in an offline migration SOP is allowed when requested.)
+- Cap at 10 assumptions per objective and 2 non-`ask` settlements per recurring blocker; the next is `ask`.
+- Denied shell/tool calls are not automatic hard stops: finish everything permitted tools allow using single-command shell calls, then `ask` naming the exact blocked command or path.
 
-## Hard stops
+## Hard stops (always `ask` in `guided` and `full`)
 
-These are always `ask`, in either autonomy mode:
-
-- something only the user can supply: access, credentials or content you cannot reach;
-- an action the request did not name that is destructive, hard to undo or reaches beyond the repository: deleting data, force-pushing or rewriting history, merging, tagging, deploying, publishing, releasing, sending messages or spending money;
-- a choice between materially different outcomes that would be costly to reverse;
-- a conflict with an explicit user restriction.
-
-A denied tool call is not a hard stop. Follow your profile's "Shell commands and sub-agents" rules strictly and finish everything the permitted tools allow; `ask` only for what is still denied, naming the exact command or path so it can be allowed.
+- Missing credentials, access or external content only the user can provide.
+- Unrequested destructive or external actions (deleting data, force-pushing, rewriting history, merging, tagging, deploying, publishing, messaging, spending money).
+- Costly-to-reverse product/architecture choices between materially different outcomes.
+- Conflicts with explicit user restrictions.
 
 ## Acting on the outcome
 
 | Outcome | `guided` | `full` |
 | --- | --- | --- |
-| `answer`, `retry_with_hint`, `mock_and_continue`, `use_ci` | Act on it and keep working | Act on it and keep working |
-| `assume_and_flag` | Not used | Take the option, record it, keep working |
-| `ask` | Report `needs_input` with the question | Report `blocked` once, with exactly what is needed and what is already finished and verified, and end the turn |
-| `abort` | Report `blocked` with the reason | Report `blocked` with the reason |
+| `answer`, `retry_with_hint`, `mock_and_continue`, `use_ci` | Proceed | Proceed |
+| `assume_and_flag` | Not used | Proceed; record in `progress.decisions` and `decided for the user` |
+| `ask` | Report `needs_input` | Report `blocked` once (stating what is needed and what already passed) and end turn |
+| `abort` | Report `blocked` | Report `blocked` |
 
-Park only the tasks that depend on the answer (`parked` in `progress.tasks`); finish everything else first when you can.
+Park only dependent tasks (`parked` in `progress.tasks`) and finish independent work first. Under `full` autonomy, complete in-scope verification without pausing between phases, keep `suggestions` for out-of-scope follow-ups, and never save inferred preferences to memory unconfirmed.
 
-## Under full autonomy
+## Formats
 
-Nobody will answer, so carry the objective to a verified result without consulting the user.
-
-- Record every `assume_and_flag`, and every default you picked for behavior the request left open (rounding, date boundaries, naming, compatibility), in `progress.decisions` as `decided for the user: <choice>: <why>` and in the report's `decided for the user` block. These are inferences the user can reverse, never user decisions or approvals.
-- Do not end a turn to show a plan or to pause between phases the request covers.
-- Finish in-scope work you would otherwise offer as a suggestion, such as a check that did not run or a failure your change caused. Keep `suggestions` for work beyond the request.
-- If the same step fails the same way twice, stop retrying it and report `blocked`.
-- Scope, plan approval, Git requests, file-write restrictions, learning scopes, proportional review, the retry-once rule and Copilot's permissions are unchanged. Full autonomy never justifies a permission bypass, and an inferred preference is not saved to memory without the user's confirmation.
-
-## Writing an assumption
-
-One sentence each for: the option taken, why it is the safest, and exactly how to reverse it (file, setting or commit).
-
-## Writing the question
-
-Write what a busy person can answer in one reply:
-
-- one question, in plain language, with no logs;
-- two or three options, each one line, with what it changes;
-- your recommendation and the one reason for it;
-- the tasks that are parked until it is answered.
-
-## Example
-
-Blocker: `ambiguity`. "Should prices round half-up or half-even?" The brief's acceptance criteria say "match the invoice service". `docs/invoice.md` says "amounts use banker's rounding".
-
-Outcome: `answer`, from `docs/invoice.md`, re-read: use half-even (banker's rounding).
+- **Assumption (`decided for the user`):** Option chosen, why it is safest, and exact reversal path (file, setting or commit) in 1–2 sentences.
+- **Question (`needs_input`):** One plain-language question (no raw logs), 2–3 one-line options with impact, your recommended option first with one reason, and which tasks are parked.

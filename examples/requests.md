@@ -112,7 +112,7 @@ Concierge saves the steps as a skill in `.github/skills/`, tells you its name an
 
 > Forget the review workflow.
 
-If you recommend a way of doing something while Concierge works, it follows it and offers to save it under "Next steps". See [memory and knowledge](../references/memory-and-knowledge.md#workflows-become-skills).
+If you recommend a way of doing something while Concierge works, it follows it and offers to save it under "Next steps". See [memory and knowledge](../references/memory-and-knowledge.md#remembered-workflows-and-sops).
 
 ## Approval preferences
 

@@ -5,19 +5,19 @@ description: Produce a short, source-grounded plan with measurable acceptance, c
 
 # Plan
 
-Your agent profile controls identity, model, tools, reporting and delegation; loading this skill grants no authority. Planning does not authorize implementation or external writes. Read the brief and inspect only the evidence needed to write a sound plan.
+Planning never authorizes implementation or external writes. Read the brief and inspect only enough repository evidence to write a sound plan.
 
 ## Build the smallest useful plan
 
-1. Ground the plan in actual files, symbols, tests and existing seams—never invent requirements or add a new service/framework to justify a role.
-2. Keep confirmed facts/decisions distinct from recommendations, assumptions and unknowns. Preserve the original request and any follow-ups.
-3. Map each acceptance criterion to an observable check. Note true file/contract dependencies and ownership when splitting work.
-4. Ask only when different answers materially change outcome, scope, risk or verification (check accessible sources first; a clear request needs no discovery interview).
-5. Recommend an independent plan review (`review`) only when requested or justified by a consequential risk.
+1. Ground every step in actual files, symbols, tests and existing seams—never invent requirements or speculative layers.
+2. Separate confirmed facts and user decisions from recommendations, assumptions and unknowns.
+3. Map each acceptance criterion to an observable check, noting file/contract ownership when splitting work. When running an SOP under `planApproval: ask`, align `Steps` with the SOP's steps for this objective.
+4. Ask via `escalate` only when different answers materially change outcome, scope, risk or verification (check repo sources first; clear requests need no interview).
+5. Request independent plan review (`review`) only when asked or warranted by high-impact risk.
 
 ## Plan format
 
-Use one compact plain-text format for `needs_approval`, `auto` checkpoints, and working context—no Markdown tables or cards. Put each section on its own line separated by blank lines, use 3–5 numbered steps where helpful, and aim for ~120 words without dropping material scope or risks. Omit `Watch-outs` when there are none:
+Use one plain-text layout for `needs_approval`, `auto` checkpoints and working context (no Markdown tables, ~120 words, 3–5 steps where helpful, omit `Watch-outs` when empty):
 
 ```text
 Plan: <concrete user-visible outcome>
@@ -34,7 +34,6 @@ Checks: <observable checks mapped to acceptance criteria>
 Watch-outs: <material risks, open assumptions, or consequential actions such as push/PR/delete>
 ```
 
-- Resolve blocking questions via `escalate` (`needs_input` under `guided`, or settled/`blocked` under `full`) before asking for plan approval.
-- On a revision (`PLAN DECISION: Change something` or scope amendment), state what changed in `Scope`, retain settled decisions and unchanged criteria, and return for fresh approval when `planApproval` is `ask`.
-- Carry the current outcome, acceptance-to-check mapping and constraints into `progress.outcome` so rollover and resume do not lose them.
-- Planning completion is never implementation completion; question-only and planning-only requests stop after presenting the plan.
+- Settle blocking questions before requesting plan approval.
+- On `PLAN DECISION: Change something` or scope expansion, state what changed in `Scope`, keep unchanged decisions, and request fresh approval when `planApproval` is `ask`.
+- Save outcome, acceptance-to-check mapping and constraints in `progress.outcome`. Question-only and plan-only requests stop after presenting the plan.
