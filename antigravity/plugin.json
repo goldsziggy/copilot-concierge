@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "concierge",
+  "displayName": "Concierge",
+  "version": "0.14.0",
+  "description": "Plan, challenge and execute work with a thin front agent, background worker and task-specific skills.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Review my uncommitted changes for bugs and unnecessary complexity",
+    "Investigate a bug, plan the minimal fix and verify it",
+    "List available SOPs and saved workflows"
+  ],
+  "author": {
+    "name": "goldsziggy",
+    "url": "https://github.com/goldsziggy"
+  },
+  "homepage": "https://github.com/goldsziggy/copilot-concierge",
+  "repository": "https://github.com/goldsziggy/copilot-concierge",
+  "license": "Apache-2.0",
+  "keywords": [
+    "concierge",
+    "planning",
+    "orchestration",
+    "code-review"
+  ]
+}

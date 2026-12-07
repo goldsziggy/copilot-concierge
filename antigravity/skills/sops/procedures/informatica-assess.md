@@ -1,0 +1,30 @@
+# Informatica assess
+
+Use when: the user wants to analyze an Informatica XML directory, map its control flow and business logic, surface risks, unknowns and missing data, and generate an offline interactive HTML assessment report.
+
+You own the assessment report. Ground every rule, gap and score in the XML, parameter files and provided samples; never guess silently over missing logic or external scripts.
+
+## Steps
+
+1. Inventory the directory (`scout`): classify Informatica XML exports (workflows, worklets, sessions, mappings, mapplets, transforms, sources/targets), sample inputs and expected outputs, parameter/SQL/script files, and missing or opaque externals (`SHORTCUT` targets, stored procedures, Java/custom transforms, shell commands). On multi-megabyte XML files, extract object graphs with a small Node script instead of reading raw XML into context (Articles 9 and 10).
+2. Map control flow and session overrides: trace workflow/worklet task links, conditions, failure/abort paths, parameter precedence, and session-level overrides (Source Qualifier and Lookup SQL overrides, pre/post-SQL, target load modes, reject handling).
+3. Map column lineage and business logic: for each mapping and mapplet, extract port-by-port transformation rules—top-to-bottom variable-port order (`v_*`), lookup caching and multi-match tie-breakers, router/filter/update-strategy rules, aggregations, joins, null vs. empty-string handling, type coercions, and `ERROR`/`ABORT` paths. Tag each node `observed`, `assumed`, or `opaque`.
+4. Measure sample branch coverage: match provided sample inputs and expected outputs to XML sources and targets and record which branches, lookup hit/miss/multi-match cases, update strategies and reject paths have sample rows vs. zero coverage.
+5. Build the `callouts` register: classify every finding as `risk` (semantic or ordering trap), `unknown` (opaque external or ambiguous behavior), or `missing_data` (absent parameter/shortcut or zero-row sample branch). Link each callout to its `graph` and `nodeId`, cite XML/file evidence, assign `severity` (`high`, `medium`, `low`), and state both its fallback `assumption` and the `resolution` that clears it.
+6. Score readiness deterministically (`0–100`, defaulting target to Snowflake unless specified; Article 6):
+   - Completeness (`30`): `30` minus `5` per missing external proc/script/mapplet/shortcut and `2` per missing parameter (min `0`).
+   - Semantic Translatability (`30`): `30` minus `4` per opaque/custom transform and `2` per unverified stateful or tie-break assumption (min `0`).
+   - Sample Verifiability (`25`): `round(25 * covered_branches / total_branches)` (`0` when no golden samples exist).
+   - Operational Clarity (`15`): `15` minus `3` per unverified session override, command task, or load/reject rule (min `0`).
+7. Generate the offline HTML report: copy `assets/informatica-report-template.html` (sibling to `procedures/` in `sops`) to the output path and populate `<script id="report-data" type="application/json">` following its header schema (`meta.stage: "assess"`, `confidence.migrate: null`, one `graphs.<key>` entry per workflow and per mapping, `callouts`, `inventory`, `samples`; escape `</` as `<\/` inside JSON strings). Write no target migration code.
+
+## Done when
+
+- Every XML, sample, parameter and supporting file is inventoried and every missing or opaque dependency is listed.
+- Control flow, session overrides, mapping lineage/rules and sample branch coverage are mapped with `observed`, `assumed` or `opaque` tags.
+- `callouts` (`risk`, `unknown`, `missing_data`) are linked to graph nodes with XML/file evidence, fallback assumptions and resolution actions.
+- A self-contained offline HTML report exists with valid `#report-data` JSON (`confidence.migrate: null`) and no target migration code written.
+
+## Reply
+
+One-line verdict with target platform (Snowflake unless specified), deterministic confidence score (`0–100` and tier), and HTML report path. Then the 4-dimension breakdown; top risks, unknowns and missing data; sample coverage summary; actions that raise the score; and an offer to run `informatica-migrate`.

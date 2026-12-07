@@ -4,7 +4,7 @@
 
 Tell Concierge what you want done. It answers simple questions itself, briefs a worker for everything else, keeps you informed in one conversation, and comes back with a result you can check.
 
-Concierge is a native plugin for **GitHub Copilot CLI and the GitHub Copilot app**. It adds no service, no credentials and no permission bypass: it is two agent profiles and 11 skills running on Copilot's own agents, tools and permissions.
+Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships two agent profiles and 11 skills running on the host's own agents, tools and permissions.
 
 The main branch tracks **0.14.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
@@ -19,22 +19,35 @@ The main branch tracks **0.14.0**. For a published build, see the [latest GitHub
 
 ## Get started
 
+### GitHub Copilot
+
 ```sh
 copilot plugin marketplace add goldsziggy/copilot-concierge
 copilot plugin install copilot-concierge@copilot-concierge
 copilot --agent copilot-concierge:concierge
 ```
 
-**In the app:** open **Customize → Plugins**, add `goldsziggy/copilot-concierge`, install **copilot-concierge**, choose **concierge** in the agent picker and **Copilot Fusion** in the model picker, then send your goal. [Install, models and launcher →](references/install.md)
+**In the Copilot app:** open **Customize → Plugins**, add `goldsziggy/copilot-concierge`, install **copilot-concierge**, choose **concierge** in the agent picker and **Copilot Fusion** in the model picker, then send your goal.
+
+### Google Antigravity
+
+Clone this repository (or extract `concierge-antigravity-0.14.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
+
+```sh
+agy plugin install /path/to/copilot-concierge/antigravity
+agy --agent concierge
+```
+
+In the Antigravity app or CLI (`/agents`), select **concierge** as your session agent. [Install, models and launcher →](references/install.md)
 
 ## How it works
 
 ![Concierge two-agent architecture: Concierge handles simple questions directly and briefs the worker for project work, which takes a fast path for small work or loads skills and optional sub-agents for larger work.](assets/orchestration.svg)
 
-Concierge ships **two agents** and **11 skills**:
+Concierge ships **two agents** and **11 skills** on each platform (`copilot-concierge:concierge` / `copilot-concierge:worker` for GitHub Copilot; `concierge` / `concierge-worker` in `antigravity/` for Google Antigravity, sharing 8 platform-neutral skills byte-for-byte plus 3 host-adapted skills):
 
-- **Concierge** (`copilot-concierge:concierge`) is the front agent you talk to. It answers simple questions directly and uses its `concierge-front` skill to brief the worker and relay reports in plain language, ending terminal relays with `CONCIERGE-RESULT: <done|blocked|cancelled|needs_approval> <objective-id>`.
-- **The worker** (`copilot-concierge:worker`) owns each objective directly, taking the fast path for small work and loading skills on demand for everything else:
+- **Concierge** (`copilot-concierge:concierge` or `concierge`) is the front agent you talk to. It answers simple questions directly and uses its `concierge-front` skill to brief the worker and relay reports in plain language, ending terminal relays with `CONCIERGE-RESULT: <done|blocked|cancelled|needs_approval> <objective-id>`.
+- **The worker** (`copilot-concierge:worker` or `concierge-worker`) owns each objective directly, taking the fast path for small work and loading skills on demand for everything else:
 
 | Skill | Used for |
 | --- | --- |
@@ -67,6 +80,7 @@ Static source checks, packaging checks and live model trials are kept separate. 
 Requires **Node.js 20+** only (zero npm dependencies, no Python):
 
 ```sh
+npm run sync:antigravity
 npm test
 npm run validate
 npm run check:custom -- examples/custom

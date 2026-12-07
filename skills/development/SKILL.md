@@ -9,7 +9,7 @@ description: Repository discovery, code changes, Git requests and lean verificat
 
 When `progress.repo_summary` is empty in an unfamiliar repository, inspect briefly before editing:
 
-1. `AGENTS.md`, `.github/copilot-instructions.md`, `CLAUDE.md` and `*.instructions.md`.
+1. `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `CLAUDE.md` and `*.instructions.md`.
 2. `README`, `docs/concierge/knowledge.md` (if present) and task-relevant docs.
 3. Build manifests (`package.json`, `Makefile`, `pyproject.toml`, `go.mod`, `Cargo.toml`) and CI/test configs.
 4. Repository skills (`.github/skills/`, `.claude/skills/`, `.agents/skills/`): note names and load on demand.
@@ -45,7 +45,7 @@ Test changed business logic, taking commands from `progress.repo_summary` (one c
 
 ## Commits, pushes and pull requests
 
-Git branches, commits, pushes and pull requests are ordinary work when requested in the brief, a follow-up or an approved plan—run them under Copilot's permissions and report exact permission/tool gaps if blocked.
+Git branches, commits, pushes and pull requests are ordinary work when requested in the brief, a follow-up or an approved plan—run them under host permissions and report exact permission/tool gaps if blocked.
 
 - Without a request, leave edits uncommitted and say so.
 - Stage only this objective's files; report commit SHA, branch and PR link.
