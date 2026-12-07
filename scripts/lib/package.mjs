@@ -8,7 +8,7 @@ export const RUNTIME_FILES = [
   'plugin.json', 'com.github.copilot', 'skills',
 ];
 
-// Distributable files included in release archives (no dev tests, CI or internal notes).
+// Distributable files included in Copilot release archives (no dev tests, CI or internal notes).
 export const PACKAGE_FILES = [
   'plugin.json', 'package.json', '.github/plugin/marketplace.json',
   'README.md', 'LICENSE', 'NOTICE',
@@ -16,6 +16,8 @@ export const PACKAGE_FILES = [
   'scripts/configure.mjs', 'scripts/launch.mjs', 'scripts/check-custom.mjs',
   'scripts/lib/config.mjs', 'scripts/lib/package.mjs',
 ];
+
+export const ANTIGRAVITY_DIR = 'antigravity';
 
 async function canonicalPath(file) {
   try { return await realpath(file); }
@@ -48,6 +50,10 @@ export async function copyRuntime(source, destination) {
 
 export async function copyPackage(source, destination) {
   for (const relative of PACKAGE_FILES) await copyEntry(path.join(source, relative), path.join(destination, relative));
+}
+
+export async function copyAntigravityPackage(source, destination) {
+  await copyEntry(path.join(source, ANTIGRAVITY_DIR), destination);
 }
 
 export function configureProfile(content, filename, config) {

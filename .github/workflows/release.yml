@@ -61,6 +61,7 @@ jobs:
         shell: bash
         run: |
           archive="dist/copilot-concierge-${RELEASE_TAG#v}.zip"
+          agy_archive="dist/concierge-antigravity-${RELEASE_TAG#v}.zip"
           options=(--verify-tag --title "Concierge $RELEASE_TAG" --notes-file CHANGELOG.md)
           if [[ "$RELEASE_DRAFT" == 'true' ]]; then
             options+=(--draft)
@@ -69,4 +70,4 @@ jobs:
           if [[ "$version_without_build" == *-* ]]; then
             options+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" "${options[@]}"
+          gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" "$agy_archive" "$agy_archive.sha256" "${options[@]}"

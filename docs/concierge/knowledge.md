@@ -7,9 +7,13 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **native-copilot-plugin**: Concierge is a native Copilot plugin of Markdown agent profiles, skills and dependency-free Node.js 20+ scripts (no Python or third-party packages required).
   - Source: `plugin.json` — manifest fields (checked 2026-11-29)
   - Source: `package.json` — engines and scripts (checked 2026-11-29)
-- **pure-node-packaging**: `scripts/package.mjs` creates deterministic release ZIPs via `node:zlib` (`createZip` in `scripts/lib/package.mjs`) and runs on both Linux and Windows CI.
-  - Source: `scripts/lib/package.mjs` — `createZip` (checked 2026-11-29)
-  - Source: `.github/workflows/ci.yml` — check matrix (checked 2026-11-29)
+- **pure-node-packaging**: `scripts/package.mjs` creates deterministic release ZIPs for both Copilot (`dist/copilot-concierge-<version>.zip`) and Antigravity (`dist/concierge-antigravity-<version>.zip`) via `node:zlib` (`createZip` in `scripts/lib/package.mjs`) and runs on both Linux and Windows CI.
+  - Source: `scripts/lib/package.mjs` — `createZip`, `copyPackage`, `copyAntigravityPackage` (checked 2026-12-06)
+  - Source: `.github/workflows/ci.yml` — check matrix (checked 2026-12-06)
+- **dual-platform-antigravity-plugin**: `antigravity/` ships a self-contained Google Antigravity plugin (`plugin.json` manifest `name: "concierge"`, agents `concierge` and `concierge-worker`, 11 skills). Eight host-neutral skills and `assets/logo.png` stay byte-synced from the root via `scripts/sync-antigravity.mjs` (`npm run sync:antigravity`) and verified by `scripts/validate.mjs`.
+  - Source: `antigravity/plugin.json` — manifest schema and identity (checked 2026-12-06)
+  - Source: `scripts/sync-antigravity.mjs` — `SHARED_ANTIGRAVITY_SKILLS`, `compareSharedAntigravity` (checked 2026-12-06)
+  - Source: `scripts/validate.mjs` — `validateAntigravity`, `ANTIGRAVITY_VERIFIED_TOOLS` (checked 2026-12-06)
 
 ## Conventions
 

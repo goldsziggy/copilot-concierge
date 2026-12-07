@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informatica XML Migration Explorer</title>
+  <style>
+    :root {
+      --bg: #f6f8fa; --surface: #ffffff; --sidebar: #f0f3f7; --content: #f8fafc;
+      --border: #d8dee6; --fg: #141b24; --muted: #596778; --code-fg: #1b2838;
+      --primary: #2563eb; --primary-fg: #ffffff;
+      --success: #15803d; --warning: #b45309; --error: #b91c1c; --info: #0369a1;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0d1117; --surface: #161b22; --sidebar: #11161d; --content: #0f141b;
+        --border: #2a3340; --fg: #e6edf3; --muted: #8b98a8; --code-fg: #d2e0f0;
+        --primary: #3b82f6; --primary-fg: #ffffff;
+        --success: #3fb950; --warning: #d29922; --error: #f85149; --info: #58a6ff;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0d1117; --surface: #161b22; --sidebar: #11161d; --content: #0f141b;
+      --border: #2a3340; --fg: #e6edf3; --muted: #8b98a8; --code-fg: #d2e0f0;
+      --primary: #3b82f6; --primary-fg: #ffffff;
+      --success: #3fb950; --warning: #d29922; --error: #f85149; --info: #58a6ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px; line-height: 1.45; color: var(--fg); background: var(--bg);
+      display: flex; flex-direction: column; min-height: 100vh;
+    }
+    code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    button { font: inherit; color: inherit; background: transparent; border: 1px solid transparent; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
+      padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--border);
+    }
+    .pill-observed, .pill-mitigated { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, transparent); }
+    .pill-assumed, .pill-unknown, .pill-medium, .pill-stubbed { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
+    .pill-opaque, .pill-risk, .pill-high, .pill-open { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); border-color: color-mix(in srgb, var(--error) 35%, transparent); }
+    .pill-missing_data, .pill-info, .pill-low { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+    .pill-primary { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+    .pill-btn:hover { filter: brightness(1.08); }
+
+    .topbar {
+      background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .topbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .wf-title { font-size: 14px; font-weight: 700; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .seg { display: inline-flex; flex-wrap: wrap; background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg button { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+    .seg button.active { background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+    .score-btn, .icon-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+      border-radius: 6px; background: var(--content); border: 1px solid var(--border); font-size: 12px;
+    }
+    .score-btn:hover, .icon-btn:hover { border-color: var(--primary); }
+
+    .workspace { flex: 1 1 auto; display: grid; grid-template-columns: 230px minmax(420px, 1fr) 360px; min-height: 460px; }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+      .left-rail, .inspector { border: none !important; border-bottom: 1px solid var(--border) !important; }
+    }
+    .left-rail {
+      background: var(--sidebar); border-right: 1px solid var(--border); padding: 12px;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+    .filter-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+    .filter-chip { font-size: 11.5px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); }
+    .filter-chip.active { outline: 2px solid var(--primary); outline-offset: 0; font-weight: 600; }
+
+    .tree-list { display: flex; flex-direction: column; gap: 2px; }
+    .tree-btn {
+      width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px;
+    }
+    .tree-btn:hover { background: var(--content); }
+    .tree-btn.active { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); font-weight: 600; }
+    .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .count-tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error); }
+    .inv-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 3px 0;
+      font-size: 11.5px; border-bottom: 1px dashed color-mix(in srgb, var(--border) 60%, transparent);
+    }
+    .inv-row:last-child { border-bottom: none; }
+
+    .canvas-pane {
+      background-color: var(--content);
+      background-image: radial-gradient(color-mix(in srgb, var(--border) 85%, transparent) 1px, transparent 1px);
+      background-size: 18px 18px; display: flex; flex-direction: column; min-width: 0;
+    }
+    .canvas-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 14px 6px; font-size: 12px; }
+    .canvas-scroll { flex: 1; overflow: auto; padding: 8px 14px; display: flex; align-items: center; justify-content: center; }
+    .canvas-footer { padding: 6px 14px 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: var(--muted); }
+    .g-node { cursor: pointer; transition: opacity 0.15s ease; }
+    .g-node.dimmed { opacity: 0.22; }
+    .g-node:hover rect.node-rect { filter: brightness(1.04); }
+    .g-node.selected rect.node-rect { stroke: var(--primary); stroke-width: 2.5; }
+
+    .inspector {
+      background: var(--surface); border-left: 1px solid var(--border); padding: 14px;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .insp-block { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .insp-block:first-child { border-top: none; padding-top: 0; }
+    .code-box {
+      background: var(--content); color: var(--code-fg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 10px; font-size: 11.5px; overflow-x: auto; white-space: pre-wrap; margin: 0;
+    }
+    .callout-mini, .callout-card {
+      border: 1px solid var(--border); border-left: 3px solid var(--error); border-radius: 8px;
+      padding: 8px 10px; background: var(--content); display: flex; flex-direction: column; gap: 5px; font-size: 12px;
+    }
+    .callout-card { border-left-width: 4px; padding: 10px 12px; gap: 6px; }
+    .cat-unknown { border-left-color: var(--warning); }
+    .cat-missing_data { border-left-color: var(--info); }
+
+    .tray { background: var(--surface); border-top: 1px solid var(--border); }
+    .tray-head { padding: 7px 14px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .tray-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tray-tab { padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+    .tray-tab.active { background: var(--content); color: var(--primary); border-color: var(--border); font-weight: 600; }
+    .tray-body { padding: 14px; }
+    .tray-body.collapsed { display: none; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .card { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .callout-top, .toolbar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .toolbar-row { margin-bottom: 10px; }
+    .bar-track { height: 6px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; margin: 6px 0; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+    .jump-btn { font-size: 11.5px; color: var(--primary); padding: 2px 6px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }
+    .jump-btn:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+  </style>
+</head>
+<body>
+
+  <!--
+    #report-data JSON contract (escape "</" as "<\/" inside string values so embedded SQL/scripts never close the script element):
+    {
+      meta: { workflow, folder?, sourceDir, target, stage: "assess" | "migrate", policy?, generatedAt },
+      confidence: {
+        assess: { total: 0..100, tier, dimensions: [{ name, weight, score, max, note }], raiseScore: [{ gain, action }] },
+        migrate: null | { total: 0..100, tier, dimensions: [...], raiseScore: [...] } // keep null during assess
+      },
+      inventory: [{ file, kind, status: "observed" | "assumed" | "opaque", detail }],
+      graphs: {
+        "<graphKey>": {
+          label?: "Tab label", title: "Canvas heading",
+          nodes: [{ id, label, kind, status: "observed" | "assumed" | "opaque", override?: bool, desc, expr: [string], lineage?, targetFile?, targetCode?, x?, y? }],
+          edges: [{ from, to, label?, error?: bool }]
+        } // include one control graph per workflow and one data graph per mapping; omit x/y for topological auto-layout
+      },
+      callouts: [{
+        id, category: "risk" | "unknown" | "missing_data", severity: "high" | "medium" | "low",
+        status?: "open" | "stubbed" | "mitigated", title, detail, impact, assumption, resolution,
+        scoreGain?, graph: "<graphKey>", nodeId, evidence
+      }],
+      samples: [{ branch, inputRows, expectedTarget, covered: bool, parity?, mode? }],
+      cutover?: [{ id, object, severity?: "assumed" | "opaque" | "low", assumption, cutover }] // optional extra cutover items; callouts with assumption/resolution appear automatically
+    }
+  -->
+  <script id="report-data" type="application/json">
+  {
+    "meta": {
+      "workflow": "wf_TEMPLATE",
+      "folder": "DEFAULT",
+      "sourceDir": "./",
+      "target": "Snowflake (default)",
+      "stage": "assess",
+      "policy": "Flag assumptions & stubs",
+      "generatedAt": "2026-12-02"
+    },
+    "confidence": {
+      "assess": {
+        "total": 75,
+        "tier": "Medium-High",
+        "dimensions": [
+          { "name": "Completeness", "weight": "30%", "score": 25, "max": 30, "note": "1 external proc missing." },
+          { "name": "Semantic Translatability", "weight": "30%", "score": 24, "max": 30, "note": "Stateful port order requires window tie-breaker." },
+          { "name": "Sample Verifiability", "weight": "25%", "score": 15, "max": 25, "note": "1 of 2 branches covered by golden samples." },
+          { "name": "Operational Clarity", "weight": "15%", "score": 11, "max": 15, "note": "Session SQL override observed; post-command missing." }
+        ],
+        "raiseScore": [
+          { "gain": "+5 pts", "action": "Provide DDL for missing external stored procedure" },
+          { "gain": "+10 pts", "action": "Add golden sample rows for uncovered router branch" }
+        ]
+      },
+      "migrate": null
+    },
+    "inventory": [
+      { "file": "wf_TEMPLATE.xml", "kind": "Workflow XML", "status": "observed", "detail": "Replace with directory inventory" }
+    ],
+    "graphs": {
+      "control": {
+        "label": "Control: wf_TEMPLATE",
+        "title": "Control Flow · wf_TEMPLATE",
+        "nodes": [
+          { "id": "START", "label": "START", "kind": "Entry", "status": "observed", "desc": "Workflow entry.", "expr": ["Trigger: Scheduled"] },
+          { "id": "s_m_MAIN", "label": "s_m_MAIN", "kind": "Session", "status": "assumed", "override": true, "desc": "Runs m_MAIN.", "expr": ["SQ Override present"] }
+        ],
+        "edges": [{ "from": "START", "to": "s_m_MAIN", "label": "start" }]
+      },
+      "data": {
+        "label": "Mapping: m_MAIN",
+        "title": "Data Flow · m_MAIN",
+        "nodes": [
+          { "id": "SQ_SRC", "label": "SQ_SRC", "kind": "Source Qual", "status": "observed", "override": true, "desc": "Source read.", "expr": ["SELECT id, amt FROM src"], "lineage": "src -> EXP_CALC" },
+          { "id": "EXP_CALC", "label": "EXP_CALC", "kind": "Expression", "status": "assumed", "desc": "Stateful expression.", "expr": ["v_total := v_total + amt"], "lineage": "amt -> o_total" },
+          { "id": "SP_EXT", "label": "SP_EXT", "kind": "Stored Proc", "status": "opaque", "desc": "External procedure body missing.", "expr": ["CALL sp_ext(o_total)"] }
+        ],
+        "edges": [
+          { "from": "SQ_SRC", "to": "EXP_CALC" },
+          { "from": "EXP_CALC", "to": "SP_EXT" }
+        ]
+      }
+    },
+    "callouts": [
+      {
+        "id": "RSK-01", "category": "risk", "severity": "medium", "status": "open",
+        "title": "Stateful port order needs deterministic window key",
+        "detail": "Cross-row variable port depends on input sort order.",
+        "impact": "Window frame may diverge on tied keys.",
+        "assumption": "Order window by primary key.",
+        "resolution": "Confirm upstream sort key.", "scoreGain": "+2 pts",
+        "graph": "data", "nodeId": "EXP_CALC", "evidence": "m_MAIN.xml -> EXP_CALC"
+      },
+      {
+        "id": "UNK-01", "category": "unknown", "severity": "high", "status": "open",
+        "title": "External stored procedure DDL missing",
+        "detail": "sp_ext is referenced but not in directory.",
+        "impact": "Cannot verify procedural logic offline.",
+        "assumption": "Isolate behind TODO(OPAQUE) stub.",
+        "resolution": "Supply sp_ext DDL before cutover.", "scoreGain": "+5 pts",
+        "graph": "data", "nodeId": "SP_EXT", "evidence": "m_MAIN.xml -> SP_EXT"
+      },
+      {
+        "id": "MIS-01", "category": "missing_data", "severity": "medium", "status": "open",
+        "title": "Reject branch has 0 golden sample rows",
+        "detail": "Provided samples only exercise main route.",
+        "impact": "Reject formatting unverified against golden output.",
+        "assumption": "Add synthetic edge-case fixture in Migrate.",
+        "resolution": "Provide sample reject rows.", "scoreGain": "+10 pts",
+        "graph": "control", "nodeId": "s_m_MAIN", "evidence": "samples/"
+      }
+    ],
+    "samples": [
+      { "branch": "Main target route", "inputRows": 10, "expectedTarget": "TGT_MAIN", "covered": true },
+      { "branch": "Reject route", "inputRows": 0, "expectedTarget": "TGT_REJECT", "covered": false }
+    ],
+    "cutover": []
+  }
+  </script>
+
+  <header class="topbar">
+    <div class="topbar-group">
+      <span class="pill pill-primary">Informatica Explorer</span>
+      <span id="hdr-workflow" class="wf-title mono"></span>
+      <span id="hdr-meta" class="muted small"></span>
+    </div>
+
+    <div id="graph-tabs" class="seg" role="tablist" aria-label="Canvas graph"></div>
+
+    <div class="topbar-group">
+      <button id="pill-risk" class="pill pill-risk pill-btn" data-jump-cat="risk" title="Show migration risks"></button>
+      <button id="pill-unknown" class="pill pill-unknown pill-btn" data-jump-cat="unknown" title="Show unknowns and opaque dependencies"></button>
+      <button id="pill-missing" class="pill pill-missing_data pill-btn" data-jump-cat="missing_data" title="Show missing files, parameters, or sample gaps"></button>
+
+      <div id="stage-toggle" class="seg" role="group" aria-label="SOP Stage">
+        <button id="btn-stage-assess" data-stage="assess">Assess</button>
+        <button id="btn-stage-migrate" data-stage="migrate">Migrate</button>
+      </div>
+
+      <button class="score-btn" data-open-tray="rubric" title="Open confidence rubric">
+        <span class="muted">Confidence</span>
+        <strong id="hdr-score" class="mono"></strong>
+      </button>
+      <button id="btn-theme" class="icon-btn" data-action="theme" title="Toggle light/dark theme">Theme</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="left-rail">
+      <div>
+        <div class="section-label">Filter Nodes</div>
+        <div class="filter-wrap">
+          <button class="filter-chip" data-rf="all">All</button>
+          <button class="filter-chip" data-rf="observed">Observed</button>
+          <button class="filter-chip" data-rf="assumed">Assumed</button>
+          <button class="filter-chip" data-rf="opaque">Opaque</button>
+          <button class="filter-chip" data-rf="override">&#9889; Overrides</button>
+          <button class="filter-chip" data-rf="callouts">&#9873; Callouts</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Canvas Objects</div>
+        <div id="object-tree" class="tree-list"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Directory Inventory</div>
+        <div id="inventory-list"></div>
+      </div>
+    </aside>
+
+    <main class="canvas-pane">
+      <div class="canvas-bar">
+        <div class="topbar-group">
+          <strong id="canvas-title"></strong>
+          <span class="muted small">Select any node to inspect XML rules, callouts, and target code</span>
+        </div>
+        <div class="topbar-group">
+          <button class="icon-btn" data-zoom="-0.15">&minus;</button>
+          <button id="zoom-label" class="icon-btn mono" data-zoom="reset">100%</button>
+          <button class="icon-btn" data-zoom="0.15">+</button>
+        </div>
+      </div>
+
+      <div class="canvas-scroll">
+        <svg id="canvas-svg" role="img" aria-label="Interactive Informatica workflow and data-flow graph"></svg>
+      </div>
+
+      <div class="canvas-footer">
+        <span>Status: Green = Observed &middot; Amber = Assumed &middot; Red = Opaque &middot; &#9889; = Session override &middot; Corner badge = Callouts</span>
+        <span id="footer-policy" class="mono"></span>
+      </div>
+    </main>
+
+    <aside id="inspector" class="inspector"></aside>
+  </div>
+
+  <section class="tray">
+    <div class="tray-head">
+      <div class="tray-tabs" role="tablist">
+        <button class="tray-tab" data-open-tray="callouts">Risks, Unknowns &amp; Missing Data</button>
+        <button class="tray-tab" data-open-tray="rubric">Confidence Rubric</button>
+        <button class="tray-tab" data-open-tray="parity">Sample Coverage &amp; Parity</button>
+        <button class="tray-tab" data-open-tray="assumptions">Assumptions &amp; Cutover</button>
+      </div>
+      <div class="topbar-group">
+        <span id="tray-note" class="muted small"></span>
+        <button id="btn-tray-toggle" class="icon-btn" data-action="toggle-tray">Hide</button>
+      </div>
+    </div>
+    <div id="tray-body" class="tray-body"></div>
+  </section>
+
+  <script>
+    const DATA = JSON.parse(document.getElementById('report-data').textContent);
+    const GRAPH_KEYS = Object.keys(DATA.graphs || {});
+    let stage = (DATA.meta && DATA.meta.stage === 'migrate' && DATA.confidence && DATA.confidence.migrate) ? 'migrate' : 'assess';
+    let graphMode = GRAPH_KEYS.includes('data') ? 'data' : (GRAPH_KEYS[0] || '');
+    let nodeFilter = 'all';
+    let selectedNodeId = null;
+    let activeTray = 'callouts';
+    let trayCollapsed = false;
+    let calloutCatFilter = 'all';
+    let calloutSevFilter = 'all';
+    let zoom = 1;
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function statusColor(status) {
+      return status === 'observed' ? 'var(--success)' : status === 'assumed' ? 'var(--warning)' : 'var(--error)';
+    }
+
+    function severityColor(sev) {
+      return sev === 'high' ? 'var(--error)' : sev === 'medium' ? 'var(--warning)' : 'var(--info)';
+    }
+
+    function categoryLabel(cat) {
+      return cat === 'risk' ? 'Risk' : cat === 'unknown' ? 'Unknown' : 'Missing Data';
+    }
+
+    function calloutsForNode(graph, nodeId) {
+      return (DATA.callouts || []).filter(c => c.graph === graph && c.nodeId === nodeId);
+    }
+
+    function highestSeverity(list) {
+      return list.some(c => c.severity === 'high') ? 'high' : list.some(c => c.severity === 'medium') ? 'medium' : 'low';
+    }
+
+    function derivedCutoverItems() {
+      const fromCallouts = (DATA.callouts || [])
+        .filter(c => c.assumption || c.resolution)
+        .map(c => ({
+          id: c.id,
+          object: c.nodeId || c.graph || 'Workflow',
+          severity: c.status === 'stubbed' ? 'opaque' : (c.severity || 'assumed'),
+          assumption: c.assumption || c.detail || '',
+          cutover: c.resolution || ''
+        }));
+      const extra = DATA.cutover || DATA.assumptions || [];
+      const seen = new Set(fromCallouts.map(x => x.id));
+      return fromCallouts.concat(extra.filter(x => !seen.has(x.id)));
+    }
+
+    function computeLayout(graph) {
+      const nodes = graph.nodes || [];
+      const edges = graph.edges || [];
+      const NODE_W = 166, NODE_H = 58, COL_GAP = 56, ROW_GAP = 32, PAD_X = 28, PAD_Y = 34;
+
+      if (nodes.length > 0 && nodes.every(n => typeof n.x === 'number' && typeof n.y === 'number')) {
+        const positioned = nodes.map(n => ({ ...n, w: n.w || NODE_W, h: n.h || NODE_H }));
+        const maxX = Math.max(...positioned.map(n => n.x + n.w)) + PAD_X;
+        const maxY = Math.max(...positioned.map(n => n.y + n.h)) + PAD_Y;
+        return { nodes: positioned, width: Math.max(maxX, 760), height: Math.max(maxY, 260) };
+      }
+
+      const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+      const incomingNormal = Object.fromEntries(nodes.map(n => [n.id, []]));
+      const incomingAny = Object.fromEntries(nodes.map(n => [n.id, []]));
+      edges.forEach(e => {
+        if (!byId[e.from] || !byId[e.to]) return;
+        incomingAny[e.to].push(e);
+        if (!e.error) incomingNormal[e.to].push(e.from);
+      });
+
+      const errorSinks = nodes.filter(n => incomingAny[n.id].length > 0 && incomingNormal[n.id].length === 0);
+      const errorSinkIds = new Set(errorSinks.map(n => n.id));
+      const mainNodes = nodes.filter(n => !errorSinkIds.has(n.id));
+
+      const colOf = {};
+      const visiting = new Set();
+      function depth(id) {
+        if (colOf[id] !== undefined) return colOf[id];
+        if (visiting.has(id)) return 0;
+        visiting.add(id);
+        const parents = incomingNormal[id] || [];
+        const d = parents.length ? Math.max(...parents.map(p => depth(p) + 1)) : 0;
+        visiting.delete(id);
+        colOf[id] = d;
+        return d;
+      }
+      mainNodes.forEach(n => depth(n.id));
+
+      const cols = new Map();
+      mainNodes.forEach(n => {
+        const c = colOf[n.id] || 0;
+        if (!cols.has(c)) cols.set(c, []);
+        cols.get(c).push(n);
+      });
+
+      const maxRows = Math.max(1, ...[...cols.values()].map(arr => arr.length));
+      const mainHeight = maxRows * NODE_H + (maxRows - 1) * ROW_GAP;
+      const positioned = [];
+
+      [...cols.keys()].sort((a, b) => a - b).forEach(c => {
+        const group = cols.get(c);
+        const groupH = group.length * NODE_H + (group.length - 1) * ROW_GAP;
+        const startY = PAD_Y + (mainHeight - groupH) / 2;
+        group.forEach((n, idx) => {
+          positioned.push({ ...n, x: PAD_X + c * (NODE_W + COL_GAP), y: Math.round(startY + idx * (NODE_H + ROW_GAP)), w: NODE_W, h: NODE_H });
+        });
+      });
+
+      const totalCols = Math.max(1, cols.size);
+      const contentWidth = PAD_X * 2 + totalCols * NODE_W + (totalCols - 1) * COL_GAP;
+      let totalHeight = PAD_Y * 2 + mainHeight;
+
+      if (errorSinks.length) {
+        const sinkY = totalHeight + 18;
+        const sinkRowW = errorSinks.length * NODE_W + (errorSinks.length - 1) * COL_GAP;
+        const startX = Math.max(PAD_X, (contentWidth - sinkRowW) / 2);
+        errorSinks.forEach((n, idx) => {
+          positioned.push({ ...n, x: Math.round(startX + idx * (NODE_W + COL_GAP)), y: Math.round(sinkY), w: NODE_W, h: NODE_H });
+        });
+        totalHeight = sinkY + NODE_H + PAD_Y;
+      }
+
+      return { nodes: positioned, width: Math.max(contentWidth, 760), height: Math.max(totalHeight, 250) };
+    }
+
+    function renderGraphTabs() {
+      const wrap = document.getElementById('graph-tabs');
+      wrap.innerHTML = GRAPH_KEYS.map(key => {
+        const g = DATA.graphs[key] || {};
+        const fallback = key === 'control' ? 'Control Flow' : key === 'data' ? 'Data Flow & Logic' : key;
+        return `<button data-graph="${esc(key)}" class="${key === graphMode ? 'active' : ''}">${esc(g.label || fallback)}</button>`;
+      }).join('');
+    }
+
+    function renderHeader() {
+      const m = DATA.meta || {};
+      document.title = `${m.workflow || 'Informatica'} | Migration Explorer`;
+      document.getElementById('hdr-workflow').textContent = m.workflow || 'Workflow';
+      document.getElementById('hdr-meta').textContent = `${m.folder ? m.folder + ' · ' : ''}Target: ${m.target || 'Snowflake (default)'}`;
+      document.getElementById('footer-policy').textContent = `${m.policy || 'Flag assumptions & stubs'} · ${m.generatedAt || ''}`;
+
+      const calls = DATA.callouts || [];
+      const risks = calls.filter(c => c.category === 'risk').length;
+      const unknowns = calls.filter(c => c.category === 'unknown').length;
+      const missing = calls.filter(c => c.category === 'missing_data').length;
+      document.getElementById('pill-risk').textContent = `\u26A0 ${risks} Risk${risks === 1 ? '' : 's'}`;
+      document.getElementById('pill-unknown').textContent = `? ${unknowns} Unknown${unknowns === 1 ? '' : 's'}`;
+      document.getElementById('pill-missing').textContent = `\u2298 ${missing} Missing Data`;
+
+      const hasMigrate = Boolean(DATA.confidence && DATA.confidence.migrate);
+      document.getElementById('btn-stage-migrate').style.display = hasMigrate ? '' : 'none';
+      document.getElementById('btn-stage-assess').classList.toggle('active', stage === 'assess');
+      document.getElementById('btn-stage-migrate').classList.toggle('active', stage === 'migrate');
+
+      const conf = (DATA.confidence && DATA.confidence[stage]) || { total: 0 };
+      document.getElementById('hdr-score').textContent = `${conf.total}/100`;
+    }
+
+    function renderInventory() {
+      const items = DATA.inventory || [];
+      document.getElementById('inventory-list').innerHTML = items.map(it => `
+        <div class="inv-row" title="${esc(it.detail)}">
+          <span class="mono tree-name">${esc(it.file)}</span>
+          <span class="dot" style="background:${statusColor(it.status)}"></span>
+        </div>`).join('');
+    }
+
+    function renderTree() {
+      const nodes = (DATA.graphs && DATA.graphs[graphMode] && DATA.graphs[graphMode].nodes) || [];
+      document.getElementById('object-tree').innerHTML = nodes.map(n => {
+        const linked = calloutsForNode(graphMode, n.id);
+        return `
+          <button class="tree-btn ${n.id === selectedNodeId ? 'active' : ''}" data-select-node="${esc(n.id)}">
+            <span class="mono tree-name">${esc(n.label)}</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0">
+              ${linked.length ? `<span class="count-tag">${linked.length}</span>` : ''}
+              <span class="dot" style="background:${statusColor(n.status)}"></span>
+            </span>
+          </button>`;
+      }).join('');
+    }
+
+    function renderCanvas() {
+      const graph = (DATA.graphs && DATA.graphs[graphMode]) || { title: '', nodes: [], edges: [] };
+      document.getElementById('canvas-title').textContent = graph.title || graphMode;
+      const layout = computeLayout(graph);
+      const byId = Object.fromEntries(layout.nodes.map(n => [n.id, n]));
+      const svg = document.getElementById('canvas-svg');
+      svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+      svg.style.width = `${Math.round(layout.width * zoom)}px`;
+      svg.style.height = 'auto';
+
+      let html = `
+        <defs>
+          <marker id="arr-std" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+          </marker>
+          <marker id="arr-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)" />
+          </marker>
+        </defs>`;
+
+      (graph.edges || []).forEach(e => {
+        const a = byId[e.from], b = byId[e.to];
+        if (!a || !b) return;
+        const isErr = Boolean(e.error);
+        const x1 = isErr ? a.x + a.w / 2 : a.x + a.w;
+        const y1 = isErr ? a.y + a.h : a.y + a.h / 2;
+        const x2 = isErr ? b.x + b.w / 2 : b.x;
+        const y2 = isErr ? b.y : b.y + b.h / 2;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        const d = isErr ? `M ${x1} ${y1} Q ${x1} ${y2 - 22} ${x2} ${y2}` : `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+        html += `<path d="${d}" fill="none" stroke="${isErr ? 'var(--error)' : 'var(--muted)'}" stroke-width="1.6" ${isErr ? 'stroke-dasharray="4 3"' : ''} marker-end="url(#${isErr ? 'arr-err' : 'arr-std'})" opacity="0.85" />`;
+        if (e.label && !isErr) html += `<text x="${mx}" y="${my - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(e.label)}</text>`;
+      });
+
+      layout.nodes.forEach(n => {
+        const linked = calloutsForNode(graphMode, n.id);
+        const matches = nodeFilter === 'override' ? Boolean(n.override)
+          : nodeFilter === 'callouts' ? linked.length > 0
+          : nodeFilter === 'all' ? true : n.status === nodeFilter;
+        const cls = `g-node ${n.id === selectedNodeId ? 'selected' : ''} ${matches ? '' : 'dimmed'}`;
+        const label = n.label.length > 20 ? n.label.slice(0, 19) + '\u2026' : n.label;
+        const sevCol = linked.length ? severityColor(highestSeverity(linked)) : '';
+        html += `
+          <g class="${cls}" data-select-node="${esc(n.id)}">
+            <title>${esc(n.label)} (${esc(n.kind)})</title>
+            <rect class="node-rect" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+            <rect x="${n.x}" y="${n.y}" width="${n.w}" height="4" rx="2" fill="${statusColor(n.status)}" />
+            <text x="${n.x + 11}" y="${n.y + 22}" font-size="10" fill="var(--muted)">${esc(n.kind)}${n.override ? ' \u00B7 \u26A1' : ''}</text>
+            <text x="${n.x + 11}" y="${n.y + 41}" font-size="12" font-weight="600" fill="var(--fg)">${esc(label)}</text>
+            ${linked.length ? `
+              <rect x="${n.x + n.w - 34}" y="${n.y - 9}" width="32" height="18" rx="9" fill="${sevCol}" />
+              <text x="${n.x + n.w - 18}" y="${n.y + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">\u26A0${linked.length}</text>` : ''}
+          </g>`;
+      });
+      svg.innerHTML = html;
+    }
+
+    function renderInspector() {
+      const nodes = (DATA.graphs && DATA.graphs[graphMode] && DATA.graphs[graphMode].nodes) || [];
+      const n = nodes.find(x => x.id === selectedNodeId) || nodes[0];
+      const el = document.getElementById('inspector');
+      if (!n) { el.innerHTML = '<div class="muted">No node selected.</div>'; return; }
+
+      const linked = calloutsForNode(graphMode, n.id);
+      const calloutsHtml = linked.length ? `
+        <div class="insp-block">
+          <div class="section-label" style="margin:0">Risks, Unknowns &amp; Missing Data (${linked.length})</div>
+          ${linked.map(c => `
+            <div class="callout-mini cat-${esc(c.category)}">
+              <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">
+                <span class="pill pill-${esc(c.category)}">${esc(categoryLabel(c.category))}</span>
+                <span class="pill pill-${esc(c.severity)}">${esc(c.severity)}</span>
+              </div>
+              <strong>${esc(c.title)}</strong>
+              <span class="muted">${esc(c.impact)}</span>
+              <div><strong>Fallback:</strong> ${esc(c.assumption)}</div>
+              <div class="muted"><strong>Resolve:</strong> ${esc(c.resolution)}${c.scoreGain ? ` (${esc(c.scoreGain)})` : ''}</div>
+            </div>`).join('')}
+        </div>` : '';
+
+      const lineageHtml = n.lineage ? `
+        <div class="insp-block">
+          <div class="section-label" style="margin:0">Column Lineage</div>
+          <div class="mono small muted">${esc(n.lineage)}</div>
+        </div>` : '';
+
+      el.innerHTML = `
+        <div class="insp-block">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div>
+              <div class="small muted">${esc(n.kind)}${n.override ? ' · \u26A1 Session Override' : ''}</div>
+              <div class="mono" style="font-size:14px;font-weight:700;margin-top:2px">${esc(n.label)}</div>
+            </div>
+            <span class="pill pill-${esc(n.status)}">${esc(n.status)}</span>
+          </div>
+          <div class="muted small">${esc(n.desc)}</div>
+        </div>
+        ${calloutsHtml}
+        <div class="insp-block">
+          <div class="section-label" style="margin:0">Informatica XML Logic &amp; Rules</div>
+          <pre class="code-box mono">${(n.expr || []).map(line => '• ' + esc(line)).join('\n')}</pre>
+        </div>
+        ${lineageHtml}
+        <div class="insp-block">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span class="section-label" style="margin:0">${esc((DATA.meta && DATA.meta.target) || 'Target')} Translation</span>
+            <span class="pill pill-primary">${stage === 'migrate' ? esc(n.targetFile || 'Implemented') : 'Planned'}</span>
+          </div>
+          <pre class="code-box mono">${esc(n.targetCode || '-- Populated during Migrate stage')}</pre>
+        </div>`;
+    }
+
+    function renderTray() {
+      document.querySelectorAll('.tray-tab').forEach(b => b.classList.toggle('active', b.dataset.openTray === activeTray));
+      const body = document.getElementById('tray-body');
+      body.classList.toggle('collapsed', trayCollapsed);
+      document.getElementById('btn-tray-toggle').textContent = trayCollapsed ? 'Show' : 'Hide';
+      document.getElementById('tray-note').textContent = stage === 'migrate'
+        ? 'Migrate stage · target traceability, parity & updated confidence'
+        : 'Assess stage · read-only discovery & sample coverage';
+
+      if (activeTray === 'callouts') {
+        const all = DATA.callouts || [];
+        const rows = all.filter(c =>
+          (calloutCatFilter === 'all' || c.category === calloutCatFilter) &&
+          (calloutSevFilter === 'all' || c.severity === calloutSevFilter)
+        );
+        body.innerHTML = `
+          <div class="toolbar-row">
+            <div class="filter-wrap">
+              ${[['all', `All (${all.length})`], ['risk', 'Risks'], ['unknown', 'Unknowns'], ['missing_data', 'Missing Data']].map(([k, lbl]) => `
+                <button class="filter-chip ${calloutCatFilter === k ? 'active' : ''}" data-cat-filter="${k}">${lbl}</button>`).join('')}
+            </div>
+            <div class="filter-wrap">
+              ${[['all', 'Any Severity'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, lbl]) => `
+                <button class="filter-chip ${calloutSevFilter === k ? 'active' : ''}" data-sev-filter="${k}">${lbl}</button>`).join('')}
+            </div>
+          </div>
+          <div class="grid-2">
+            ${rows.map(c => `
+              <article class="callout-card cat-${esc(c.category)}">
+                <div class="callout-top">
+                  <div class="topbar-group">
+                    <span class="mono" style="font-weight:700">${esc(c.id)}</span>
+                    <span class="pill pill-${esc(c.category)}">${esc(categoryLabel(c.category))}</span>
+                    <span class="pill pill-${esc(c.severity)}">${esc(c.severity)}</span>
+                    ${stage === 'migrate' && c.status ? `<span class="pill pill-${esc(c.status)}">${esc(c.status)}</span>` : ''}
+                  </div>
+                  ${c.nodeId ? `<button class="jump-btn" data-focus-graph="${esc(c.graph || '')}" data-focus-node="${esc(c.nodeId)}">Inspect ${esc(c.nodeId)} &rarr;</button>` : ''}
+                </div>
+                <strong>${esc(c.title)}</strong>
+                <div class="muted small">${esc(c.detail)}</div>
+                <div class="small"><strong>Impact:</strong> ${esc(c.impact)}</div>
+                <div class="small"><strong>Fallback:</strong> ${esc(c.assumption)}</div>
+                <div class="small muted"><strong>Evidence:</strong> <code>${esc(c.evidence)}</code> &middot; <strong>Resolve${c.scoreGain ? ` (${esc(c.scoreGain)})` : ''}:</strong> ${esc(c.resolution)}</div>
+              </article>`).join('') || '<div class="muted">No callouts match this filter.</div>'}
+          </div>`;
+      } else if (activeTray === 'rubric') {
+        const conf = (DATA.confidence && DATA.confidence[stage]) || { dimensions: [], raiseScore: [] };
+        body.innerHTML = `
+          <div class="grid-4" style="margin-bottom:12px">
+            ${(conf.dimensions || []).map(d => {
+              const pct = d.max ? Math.round((d.score / d.max) * 100) : 0;
+              const col = pct >= 85 ? 'var(--success)' : pct >= 65 ? 'var(--warning)' : 'var(--error)';
+              return `
+                <div class="card">
+                  <div style="display:flex;justify-content:space-between;font-weight:600">
+                    <span>${esc(d.name)} <span class="muted">(${esc(d.weight || '')})</span></span>
+                    <span class="mono">${d.score}/${d.max}</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+                  <div class="muted small">${esc(d.note)}</div>
+                </div>`;
+            }).join('')}
+          </div>
+          <div class="section-label">Actions That Raise Confidence</div>
+          <div class="grid-2">
+            ${(conf.raiseScore || []).map(r => `
+              <div class="card" style="display:flex;align-items:flex-start;gap:8px">
+                <span class="pill pill-observed mono">${esc(r.gain)}</span>
+                <span>${esc(r.action)}</span>
+              </div>`).join('')}
+          </div>`;
+      } else if (activeTray === 'parity') {
+        const isM = stage === 'migrate';
+        body.innerHTML = `
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Logic Branch / Rule</th>
+                  <th>Sample Rows</th>
+                  <th>Target</th>
+                  <th>Sample Coverage</th>
+                  ${isM ? '<th>Parity Result</th><th>Execution Mode</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>
+                ${(DATA.samples || []).map(s => `
+                  <tr>
+                    <td><strong>${esc(s.branch)}</strong></td>
+                    <td class="mono">${esc(s.inputRows)}</td>
+                    <td class="mono muted">${esc(s.expectedTarget)}</td>
+                    <td><span class="pill ${s.covered ? 'pill-observed' : 'pill-assumed'}">${s.covered ? 'Covered' : '0 sample rows'}</span></td>
+                    ${isM ? `<td><span class="pill pill-observed mono">${esc(s.parity || 'Pending')}</span></td><td class="muted">${esc(s.mode || '-')}</td>` : ''}
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        const items = derivedCutoverItems();
+        body.innerHTML = `
+          <div class="grid-2">
+            ${items.map(a => `
+              <div class="card" style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <span class="mono"><strong>${esc(a.id)}</strong> &middot; ${esc(a.object)}</span>
+                  <span class="pill pill-${esc(a.severity || 'assumed')}">${esc(a.severity || 'assumed')}</span>
+                </div>
+                <div class="small">${esc(a.assumption)}</div>
+                <div class="small muted"><strong>Cutover:</strong> ${esc(a.cutover)}</div>
+              </div>`).join('') || '<div class="muted">No open assumptions or cutover actions.</div>'}
+          </div>`;
+      }
+    }
+
+    function setGraph(mode) {
+      if (!DATA.graphs || !DATA.graphs[mode]) return;
+      graphMode = mode;
+      const nodes = DATA.graphs[mode].nodes || [];
+      if (!nodes.some(n => n.id === selectedNodeId)) selectedNodeId = nodes[0] ? nodes[0].id : null;
+      renderGraphTabs();
+      renderTree();
+      renderCanvas();
+      renderInspector();
+    }
+
+    function setNodeFilter(f) {
+      nodeFilter = f;
+      document.querySelectorAll('[data-rf]').forEach(b => b.classList.toggle('active', b.dataset.rf === f));
+      renderCanvas();
+    }
+
+    document.addEventListener('click', event => {
+      const el = event.target.closest('[data-graph],[data-stage],[data-rf],[data-select-node],[data-open-tray],[data-jump-cat],[data-cat-filter],[data-sev-filter],[data-focus-node],[data-zoom],[data-action]');
+      if (!el) return;
+      if (el.dataset.graph) setGraph(el.dataset.graph);
+      else if (el.dataset.stage && DATA.confidence && DATA.confidence[el.dataset.stage]) {
+        stage = el.dataset.stage;
+        renderHeader(); renderInspector(); renderTray();
+      } else if (el.dataset.rf) setNodeFilter(el.dataset.rf);
+      else if (el.dataset.selectNode) {
+        selectedNodeId = el.dataset.selectNode;
+        renderTree(); renderCanvas(); renderInspector();
+      } else if (el.dataset.openTray) {
+        activeTray = el.dataset.openTray; trayCollapsed = false; renderTray();
+      } else if (el.dataset.jumpCat) {
+        calloutCatFilter = el.dataset.jumpCat; calloutSevFilter = 'all';
+        activeTray = 'callouts'; trayCollapsed = false; renderTray(); setNodeFilter('callouts');
+      } else if (el.dataset.catFilter) {
+        calloutCatFilter = el.dataset.catFilter; renderTray();
+      } else if (el.dataset.sevFilter) {
+        calloutSevFilter = el.dataset.sevFilter; renderTray();
+      } else if (el.dataset.focusNode) {
+        if (el.dataset.focusGraph && DATA.graphs && DATA.graphs[el.dataset.focusGraph]) graphMode = el.dataset.focusGraph;
+        selectedNodeId = el.dataset.focusNode;
+        setNodeFilter('all'); renderGraphTabs(); renderTree(); renderCanvas(); renderInspector();
+      } else if (el.dataset.zoom) {
+        zoom = el.dataset.zoom === 'reset' ? 1 : Math.min(1.6, Math.max(0.6, Math.round((zoom + Number(el.dataset.zoom)) * 100) / 100));
+        document.getElementById('zoom-label').textContent = Math.round(zoom * 100) + '%';
+        renderCanvas();
+      } else if (el.dataset.action === 'toggle-tray') {
+        trayCollapsed = !trayCollapsed; renderTray();
+      } else if (el.dataset.action === 'theme') {
+        const root = document.documentElement;
+        const isDark = root.getAttribute('data-theme') === 'dark' ||
+          (!root.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      }
+    });
+
+    renderHeader();
+    renderInventory();
+    setNodeFilter('all');
+    if (graphMode) setGraph(graphMode);
+    renderTray();
+  </script>
+</body>
+</html>

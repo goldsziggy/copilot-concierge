@@ -37,5 +37,7 @@ jobs:
           path: |
             dist/copilot-concierge-*.zip
             dist/copilot-concierge-*.zip.sha256
+            dist/concierge-antigravity-*.zip
+            dist/concierge-antigravity-*.zip.sha256
           if-no-files-found: error
           retention-days: 14

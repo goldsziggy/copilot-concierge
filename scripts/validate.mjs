@@ -1,10 +1,24 @@
 #!/usr/bin/env node
-import { mkdir, readFile, readdir, lstat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, readdir, lstat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
-import { PACKAGE_FILES } from './lib/package.mjs';
+import { ANTIGRAVITY_DIR, PACKAGE_FILES } from './lib/package.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopProblems } from './check-custom.mjs';
+import { compareSharedAntigravity } from './sync-antigravity.mjs';
+
+export const ANTIGRAVITY_VERIFIED_TOOLS = Object.freeze([
+  'read_file', 'edit_file', 'write_file', 'run_command', 'manage_task',
+  'search_web', 'ask_question', 'invoke_subagent', 'define_subagent',
+  'send_message', 'manage_subagents', 'update_focus', 'update_steps',
+  'schedule', 'call_mcp_tool', 'list_resources', 'read_resource',
+]);
+
+const ANTIGRAVITY_MANIFEST_KEYS = [
+  '$schema', 'name', 'displayName', 'description', 'version', 'disabled',
+  'logo', 'suggestedPrompts', 'skills', 'author', 'homepage', 'repository',
+  'license', 'keywords', 'extensions',
+];
 
 export function expectedCatalog(manifest) {
   if (manifest.name !== 'copilot-concierge') throw new Error('Expected plugin identity copilot-concierge.');
@@ -35,6 +49,8 @@ export function validateCatalog(catalog, manifest) {
   }
 }
 
+async function exists(file) { try { await access(file); return true; } catch { return false; } }
+
 async function filesUnder(file, fail) {
   const info = await lstat(file);
   if (info.isSymbolicLink()) { fail(`Symbolic link is not distributable: ${file}`); return []; }
@@ -44,6 +60,26 @@ async function filesUnder(file, fail) {
 
 const tableSkills = body => [...body.matchAll(/^\| [^|\n]+ \| ((?:`[a-z-]+`(?:, )?)+) \|$/gm)]
   .flatMap(row => [...row[1].matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
+
+export function yamlList(rawFrontmatter, key) {
+  const lines = rawFrontmatter.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(new RegExp(`^${key}:\\s*(.*)$`));
+    if (!match) continue;
+    const inline = match[1].trim();
+    if (inline.startsWith('[') && inline.endsWith(']')) {
+      return inline.slice(1, -1).split(',').map(s => s.trim().replace(/^(["'])(.*)\1$/, '$2')).filter(Boolean);
+    }
+    const items = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      const item = lines[j].match(/^\s+-\s+(.*)$/);
+      if (!item) break;
+      items.push(item[1].trim().replace(/^(["'])(.*)\1$/, '$2'));
+    }
+    return items;
+  }
+  return null;
+}
 
 function headingAnchors(markdown) {
   const counts = new Map();
@@ -55,6 +91,156 @@ function headingAnchors(markdown) {
     slugs.add(seen === 0 ? base : `${base}-${seen}`);
   }
   return slugs;
+}
+
+async function validateMarkdownLinks(file, text, relative, fail) {
+  for (const match of text.replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    const rawLink = match[1].replace(/^<|>$/g, '');
+    const [target, anchor] = rawLink.split('#');
+    if (/^[a-z]+:|^\//i.test(rawLink)) continue;
+    const resolved = target ? path.resolve(path.dirname(file), decodeURIComponent(target)) : file;
+    try { await lstat(resolved); }
+    catch { fail(`${relative}: missing local link ${target}`); continue; }
+    if (anchor && resolved.endsWith('.md')) {
+      const linkedText = (await readFile(resolved, 'utf8')).replace(/\r\n/g, '\n');
+      if (!headingAnchors(linkedText).has(decodeURIComponent(anchor).toLowerCase())) {
+        fail(`${relative}: missing Markdown anchor #${anchor} in ${target || path.basename(file)}`);
+      }
+    }
+  }
+}
+
+export async function validateAntigravity(root, copilotManifest, copilotSkills) {
+  const errors = [];
+  const fail = message => errors.push(message);
+  const agyRoot = path.join(root, ANTIGRAVITY_DIR);
+
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(path.join(agyRoot, 'plugin.json'), 'utf8'));
+  } catch (error) {
+    fail(`antigravity/plugin.json: ${error.message}`);
+    return { errors, skills: 0, agents: 0, files: 0 };
+  }
+
+  if (manifest.$schema !== 'https://antigravity.google/schemas/v1/plugin.json') fail('antigravity/plugin.json: unexpected $schema');
+  for (const key of Object.keys(manifest)) {
+    if (!ANTIGRAVITY_MANIFEST_KEYS.includes(key)) fail(`antigravity/plugin.json: unsupported manifest key: ${key}`);
+  }
+  if (manifest.name !== 'concierge' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.name)) {
+    fail('antigravity/plugin.json: expected name "concierge"');
+  }
+  if (/^(?:antigravity|gemini|claude|cursor)/i.test(manifest.name) || /^(?:antigravity|gemini|claude|cursor)/i.test(manifest.displayName ?? '')) {
+    fail('antigravity/plugin.json: name/displayName must not lead with host brand names');
+  }
+  if (typeof manifest.displayName !== 'string' || !manifest.displayName.trim()) fail('antigravity/plugin.json: missing displayName');
+  if (manifest.version !== copilotManifest.version) {
+    fail(`antigravity/plugin.json: version ${manifest.version} differs from plugin.json ${copilotManifest.version}`);
+  }
+  if (typeof manifest.description !== 'string' || !manifest.description.trim() || manifest.description.length > 1024) {
+    fail('antigravity/plugin.json: invalid description');
+  }
+  if (typeof manifest.logo !== 'string' || !/\.(?:png|svg|jpe?g|webp)$/i.test(manifest.logo) || /^(?:https?:|\/)/.test(manifest.logo) || manifest.logo.includes('..')) {
+    fail('antigravity/plugin.json: logo must be a relative local image path');
+  } else if (!await exists(path.join(agyRoot, manifest.logo))) {
+    fail(`antigravity/plugin.json: missing logo file ${manifest.logo}`);
+  }
+  if (!Array.isArray(manifest.suggestedPrompts) || manifest.suggestedPrompts.length < 1 || manifest.suggestedPrompts.length > 3 || manifest.suggestedPrompts.some(p => typeof p !== 'string' || !p.trim())) {
+    fail('antigravity/plugin.json: suggestedPrompts must contain 1 to 3 non-empty prompts');
+  }
+
+  const files = await filesUnder(agyRoot, fail);
+  const shippedSkills = [];
+  const agentBodies = {};
+  let agents = 0;
+
+  for (const file of files) {
+    if (!file.endsWith('.md')) continue;
+    const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+    const relative = path.relative(root, file);
+    const agyRel = path.relative(agyRoot, file).split(path.sep).join('/');
+    if (/\[TODO:|INSERT_(?:NAME|DESCRIPTION)|REPLACE_ME/.test(text)) fail(`${relative}: unfinished scaffold`);
+
+    if (path.basename(file) === 'SKILL.md' && agyRel.startsWith('skills/')) {
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description } = parsed.fields;
+      if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 64) fail(`${relative}: invalid skill name`);
+      if (name !== path.basename(path.dirname(file))) fail(`${relative}: directory/name mismatch`);
+      if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
+      if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
+      if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
+      shippedSkills.push(name);
+    }
+
+    if (agyRel.startsWith('agents/') && agyRel.endsWith('.md')) {
+      agents++;
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description, mainAgent, subagent, model, inheritMcp } = parsed.fields;
+      const tools = yamlList(parsed.raw, 'tools');
+      const mountedSkills = yamlList(parsed.raw, 'skills') ?? [];
+      if (!name) fail(`${relative}: Missing name`);
+      if (!description) fail(`${relative}: Missing description`);
+      if (!tools || !tools.length) fail(`${relative}: explicit verified tools list required for Antigravity agents`);
+      else {
+        for (const tool of tools) {
+          if (!ANTIGRAVITY_VERIFIED_TOOLS.includes(tool)) fail(`${relative}: unverified Antigravity tool "${tool}"`);
+        }
+      }
+      for (const skillRef of mountedSkills) {
+        if (!await exists(path.join(agyRoot, skillRef, 'SKILL.md'))) {
+          fail(`${relative}: mounted skill "${skillRef}" not found under antigravity/`);
+        }
+      }
+      agentBodies[name] = text;
+
+      if (name === 'concierge') {
+        if (path.basename(file) !== 'concierge.md') fail(`${relative}: Concierge entry filename must be concierge.md`);
+        if (mainAgent !== 'true' || subagent !== 'false') fail(`${relative}: Concierge entry must set mainAgent: true and subagent: false`);
+        if (inheritMcp !== 'false') fail(`${relative}: Concierge entry must set inheritMcp: false`);
+        for (const forbidden of ['edit_file', 'write_file', 'run_command', 'search_web', 'call_mcp_tool']) {
+          if (tools?.includes(forbidden)) fail(`${relative}: Concierge entry must not declare work tool "${forbidden}"`);
+        }
+        for (const required of ['read_file', 'invoke_subagent', 'send_message', 'manage_subagents', 'ask_question', 'update_steps']) {
+          if (!tools?.includes(required)) fail(`${relative}: Concierge entry needs ${required}`);
+        }
+        if (Buffer.byteLength(text) >= 5000) fail(`${relative}: Concierge entry must stay under 5 KB`);
+      } else if (name === 'concierge-worker') {
+        if (path.basename(file) !== 'concierge-worker.md') fail(`${relative}: Concierge worker filename must be concierge-worker.md`);
+        if (mainAgent !== 'false' || subagent !== 'true') fail(`${relative}: Concierge worker must set mainAgent: false and subagent: true`);
+        if (model !== 'inherit') fail(`${relative}: Concierge worker must set model: inherit`);
+        if (inheritMcp !== 'true') fail(`${relative}: Concierge worker must set inheritMcp: true`);
+        if (tools?.includes('ask_question')) fail(`${relative}: Concierge worker must not call ask_question directly`);
+        for (const required of ['read_file', 'edit_file', 'write_file', 'run_command', 'invoke_subagent', 'send_message']) {
+          if (!tools?.includes(required)) fail(`${relative}: Concierge worker needs ${required}`);
+        }
+        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge worker must stay under 16 KB`);
+      } else {
+        fail(`${relative}: Antigravity Concierge ships two agents, concierge and concierge-worker`);
+      }
+    }
+
+    await validateMarkdownLinks(file, text, relative, fail);
+  }
+
+  if (agents !== 2) fail(`antigravity: Expected 2 agents; found ${agents}`);
+  if (agentBodies.concierge && agentBodies['concierge-worker']) {
+    const front = [...new Set(tableSkills(agentBodies.concierge))];
+    const back = [...new Set(tableSkills(agentBodies['concierge-worker']))];
+    for (const name of front) if (back.includes(name)) fail(`antigravity: Skill "${name}" listed in both concierge and concierge-worker tables`);
+    const listed = [...front, ...back].sort();
+    const sorted = [...shippedSkills].sort();
+    if (listed.join() !== sorted.join()) fail(`antigravity: Agent skill tables (${listed.join(', ')}) differ from shipped skills (${sorted.join(', ')})`);
+  }
+  if (copilotSkills && [...shippedSkills].sort().join() !== [...copilotSkills].sort().join()) {
+    fail(`antigravity: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from Copilot skills (${[...copilotSkills].sort().join(', ')})`);
+  }
+
+  for (const problem of await compareSharedAntigravity(root)) fail(problem);
+  return { errors, skills: shippedSkills.length, agents, files: files.length };
 }
 
 export async function validateRoot(root) {
@@ -140,20 +326,7 @@ export async function validateRoot(root) {
       if (tools?.includes('*')) fail(`${relative}: tool wildcard not allowed; omit tools instead`);
     }
 
-    for (const match of text.replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      const rawLink = match[1].replace(/^<|>$/g, '');
-      const [target, anchor] = rawLink.split('#');
-      if (/^[a-z]+:|^\//i.test(rawLink)) continue;
-      const resolved = target ? path.resolve(path.dirname(file), decodeURIComponent(target)) : file;
-      try { await lstat(resolved); }
-      catch { fail(`${relative}: missing local link ${target}`); continue; }
-      if (anchor && resolved.endsWith('.md')) {
-        const linkedText = (await readFile(resolved, 'utf8')).replace(/\r\n/g, '\n');
-        if (!headingAnchors(linkedText).has(decodeURIComponent(anchor).toLowerCase())) {
-          fail(`${relative}: missing Markdown anchor #${anchor} in ${target || path.basename(file)}`);
-        }
-      }
-    }
+    await validateMarkdownLinks(file, text, relative, fail);
   }
 
   if (agents !== 2) fail(`Expected 2 agents; found ${agents}`);
@@ -199,7 +372,13 @@ export async function validateRoot(root) {
     });
   }
 
-  return { errors, skills: shippedSkills.length, agents, files: files.length };
+  let antigravity = null;
+  if (await exists(path.join(root, ANTIGRAVITY_DIR))) {
+    antigravity = await validateAntigravity(root, manifest, shippedSkills);
+    errors.push(...antigravity.errors);
+  }
+
+  return { errors, skills: shippedSkills.length, agents, files: files.length, antigravity };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
@@ -217,7 +396,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     } else {
       const result = await validateRoot(root);
       if (result.errors.length) throw new Error(result.errors.join('\n'));
-      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files. These are static checks, not runtime acceptance.`);
+      const agySummary = result.antigravity
+        ? ` (+ Antigravity: ${result.antigravity.skills} skills, ${result.antigravity.agents} agents, ${result.antigravity.files} files)`
+        : '';
+      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files${agySummary}. These are static checks, not runtime acceptance.`);
     }
   } catch (error) {
     console.error(error.message);

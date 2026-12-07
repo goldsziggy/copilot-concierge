@@ -79,3 +79,45 @@ copilot plugin marketplace remove copilot-concierge
 ```
 
 Start a fresh session after updating because open sessions retain previously loaded profiles.
+
+## Google Antigravity
+
+Concierge also ships as a self-contained native plugin in `antigravity/` (`plugin.json` manifest name `concierge`, agents `concierge` and `concierge-worker`, and all 11 skills).
+
+### Install in Antigravity
+
+From a cloned repository:
+
+```sh
+agy plugin validate --strict /path/to/copilot-concierge/antigravity
+agy plugin install /path/to/copilot-concierge/antigravity
+```
+
+Or extract `concierge-antigravity-0.14.0.zip` from a GitHub Release and install the extracted `concierge/` directory:
+
+```sh
+agy plugin install /path/to/concierge
+```
+
+You can also install from a local folder interactively via `/plugin` → **Discover** → **Install from local directory** in the Antigravity CLI, or copy the folder to `~/.gemini/config/plugins/concierge/` (global) or `.agents/plugins/concierge/` (workspace).
+
+### Start in Antigravity
+
+```sh
+agy --agent concierge
+```
+
+Or pick **concierge** in the Antigravity App agent selector or via `/agents` in the CLI.
+
+- **Shared configuration & private memory:** Reads `.copilot-concierge/config.json`, `~/.config/copilot-concierge/config.json`, and `~/.config/copilot-concierge/memory.json` (via the bundled pure-Node `memory.mjs` helper), so settings and personal preferences carry across GitHub Copilot and Antigravity.
+- **Saved workflows & SOPs:** Saved via `skill-builder` into `<repo>/.agents/skills/<name>/SKILL.md` (team) or `~/.gemini/config/skills/<name>/SKILL.md` (personal).
+
+### Update and remove in Antigravity
+
+```sh
+agy plugin list
+agy plugin disable concierge
+agy plugin uninstall concierge
+```
+
+Re-run `agy plugin install /path/to/copilot-concierge/antigravity` after pulling repository updates, then start a fresh conversation.

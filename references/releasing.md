@@ -1,6 +1,6 @@
 # Distributing and releasing Concierge
 
-Concierge is a native Copilot Agent Plugins 1.0 package distributed via its Git-hosted marketplace (`.github/plugin/marketplace.json`) and a versioned release ZIP. It requires **Node.js 20+** only (no npm dependencies, no Python).
+Concierge ships native plugins for both GitHub Copilot (Agent Plugins 1.0 via `.github/plugin/marketplace.json` and `dist/copilot-concierge-<version>.zip`) and Google Antigravity (`antigravity/` and `dist/concierge-antigravity-<version>.zip`). It requires **Node.js 20+** only (no npm dependencies, no Python).
 
 ## Local and CI checks
 
@@ -10,14 +10,15 @@ npm run validate
 npm run package
 ```
 
-- `npm run validate` verifies `plugin.json`, `package.json`, `.github/plugin/marketplace.json`, both agent profiles, all shipped skills, SOPs, Constitution Articles and local Markdown links.
-- `npm run package` runs `validate`, stages only distributable plugin files (`PACKAGE_FILES`), builds a deterministic pure-Node ZIP at `dist/copilot-concierge-<version>.zip` and writes its `.sha256` checksum. It refuses to overwrite an existing archive.
+- `npm run sync:antigravity` copies the 8 shared skills, logo asset, and package version from the repository root into `antigravity/`.
+- `npm run validate` verifies `plugin.json`, `package.json`, `.github/plugin/marketplace.json`, both Copilot agent profiles, all shipped skills, SOPs, Constitution Articles, local Markdown links, and the complete `antigravity/` plugin (including manifest schema, verified tool names, agent boundaries, and shared-skill sync).
+- `npm run package` runs `validate`, stages only distributable plugin files, and builds deterministic pure-Node ZIPs + `.sha256` checksums at `dist/copilot-concierge-<version>.zip` and `dist/concierge-antigravity-<version>.zip`. It refuses to overwrite existing archives.
 - CI (`.github/workflows/ci.yml`) runs all three commands on Ubuntu and Windows with Node 20 and 22.
-- Optional offline CLI catalog check (no model calls or persistent install): `node scripts/check-native-catalog.mjs`.
+- Optional local host checks (no model calls or persistent install): `node scripts/check-native-catalog.mjs` (Copilot CLI) and `agy plugin validate --strict ./antigravity` (Antigravity CLI).
 
 ## Preparing and publishing a release
 
-1. Bump `version` identically in `package.json` and `plugin.json`, sync `.github/plugin/marketplace.json` with `node scripts/validate.mjs --write-catalog`, and update `CHANGELOG.md`.
+1. Bump `version` identically in `package.json` and `plugin.json`, sync `.github/plugin/marketplace.json` with `node scripts/validate.mjs --write-catalog`, sync `antigravity/` with `npm run sync:antigravity`, and update `CHANGELOG.md`.
 2. Run `npm test`, `npm run validate`, and `npm run package`, and inspect the built ZIP and checksum.
 3. Merge to `main`, create and push an annotated tag `v<version>`:
    ```sh

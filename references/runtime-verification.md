@@ -17,8 +17,8 @@ This project keeps **static source checks**, **installation/catalog checks**, an
 ## Verification status
 
 **Current two-agent layout (`0.14.0`):**
-- **Verified (static & unit):** `npm test` (config, packaging + pure-Node ZIP extraction, launcher, custom checker, validator, cross-platform `memory.mjs`, structural profile/skill/SOP/Constitution contracts), `npm run validate`, and `npm run package` on Ubuntu and Windows (Node 20 and 22).
-- **Not yet run live:** The two-agent layout, consolidated skills, plain-Markdown knowledge maintenance, direct answers from Concierge, `progress` rollover/resume, SOP execution, and sub-agents started directly by the worker have **not** been exercised in a live Copilot CLI, app or SDK model session.
+- **Verified (static & unit):** `npm test` (config, packaging + pure-Node ZIP extraction for Copilot and Antigravity, launcher, custom checker, validator, cross-platform `memory.mjs`, structural profile/skill/SOP/Constitution contracts), `npm run validate`, `npm run package` on Ubuntu and Windows (Node 20 and 22), and `agy plugin validate --strict` on both `antigravity/` and its packaged ZIP.
+- **Not yet run live:** The two-agent layout (on Copilot or Antigravity), consolidated skills, plain-Markdown knowledge maintenance, direct answers from Concierge, `progress` rollover/resume, SOP execution, and sub-agents started directly by the worker have **not** been exercised in a live Copilot or Antigravity model session.
 
 ## Historical live trials (earlier three-tier releases)
 
