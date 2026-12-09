@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from 'node:fs';
 import { copyFile, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -97,7 +98,13 @@ export async function syncAntigravity(root) {
   return { skills: SHARED_ANTIGRAVITY_SKILLS.length, files: SHARED_ANTIGRAVITY_FILES.length, version: copilotManifest.version };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+function isEntrypoint(url, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return realpathSync(fileURLToPath(url)) === realpathSync(path.resolve(argv1)); }
+  catch { return fileURLToPath(url) === path.resolve(argv1); }
+}
+
+if (isEntrypoint(import.meta.url)) {
   const root = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
   try {
     const result = await syncAntigravity(root);

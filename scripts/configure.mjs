@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from 'node:fs';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -43,7 +44,13 @@ export async function createConfiguredSession(options, packageRoot = root) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+function isEntrypoint(url, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return realpathSync(fileURLToPath(url)) === realpathSync(path.resolve(argv1)); }
+  catch { return fileURLToPath(url) === path.resolve(argv1); }
+}
+
+if (isEntrypoint(import.meta.url)) {
   try {
     const args = process.argv.slice(2);
     if (args.includes('--help')) {

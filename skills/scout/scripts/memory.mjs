@@ -2,7 +2,7 @@
 // Minimal cross-platform storage helper for private user preferences at
 // ~/.config/copilot-concierge/memory.json (outside every Git working tree).
 import fs from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { constants, realpathSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
@@ -230,6 +230,12 @@ export async function runCli(args, { home, write = text => process.stdout.write(
   write(JSON.stringify(result, null, 2) + '\n');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isEntrypoint(url, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return realpathSync(fileURLToPath(url)) === realpathSync(path.resolve(argv1)); }
+  catch { return fileURLToPath(url) === path.resolve(argv1); }
+}
+
+if (isEntrypoint(import.meta.url)) {
   runCli(process.argv.slice(2)).catch(error => { process.stderr.write(`Memory: ${error.message}\n`); process.exitCode = 1; });
 }

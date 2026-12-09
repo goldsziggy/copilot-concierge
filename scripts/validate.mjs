@@ -1,17 +1,20 @@
 #!/usr/bin/env node
+import { realpathSync } from 'node:fs';
 import { access, mkdir, readFile, readdir, lstat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { ANTIGRAVITY_DIR, PACKAGE_FILES } from './lib/package.mjs';
-import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopProblems } from './check-custom.mjs';
+import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopProblems, yamlList } from './check-custom.mjs';
 import { compareSharedAntigravity } from './sync-antigravity.mjs';
+
+export { yamlList };
 
 export const ANTIGRAVITY_VERIFIED_TOOLS = Object.freeze([
   'read_file', 'edit_file', 'write_file', 'run_command', 'manage_task',
   'search_web', 'ask_question', 'invoke_subagent', 'define_subagent',
   'send_message', 'manage_subagents', 'update_focus', 'update_steps',
-  'schedule', 'call_mcp_tool', 'list_resources', 'read_resource',
+  'schedule', 'list_plugin_accounts', 'call_mcp_tool', 'list_resources', 'read_resource',
 ]);
 
 const ANTIGRAVITY_MANIFEST_KEYS = [
@@ -60,26 +63,6 @@ async function filesUnder(file, fail) {
 
 const tableSkills = body => [...body.matchAll(/^\| [^|\n]+ \| ((?:`[a-z-]+`(?:, )?)+) \|$/gm)]
   .flatMap(row => [...row[1].matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
-
-export function yamlList(rawFrontmatter, key) {
-  const lines = rawFrontmatter.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const match = lines[i].match(new RegExp(`^${key}:\\s*(.*)$`));
-    if (!match) continue;
-    const inline = match[1].trim();
-    if (inline.startsWith('[') && inline.endsWith(']')) {
-      return inline.slice(1, -1).split(',').map(s => s.trim().replace(/^(["'])(.*)\1$/, '$2')).filter(Boolean);
-    }
-    const items = [];
-    for (let j = i + 1; j < lines.length; j++) {
-      const item = lines[j].match(/^\s+-\s+(.*)$/);
-      if (!item) break;
-      items.push(item[1].trim().replace(/^(["'])(.*)\1$/, '$2'));
-    }
-    return items;
-  }
-  return null;
-}
 
 function headingAnchors(markdown) {
   const counts = new Map();
@@ -195,6 +178,11 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
           fail(`${relative}: mounted skill "${skillRef}" not found under antigravity/`);
         }
       }
+      const mountedNames = [...new Set(mountedSkills.map(ref => ref.replace(/^skills\//, '')))].sort();
+      const listedNames = [...new Set(tableSkills(text))].sort();
+      if (mountedNames.join() !== listedNames.join()) {
+        fail(`${relative}: mounted skills (${mountedNames.join(', ')}) differ from skill table (${listedNames.join(', ')})`);
+      }
       agentBodies[name] = text;
 
       if (name === 'concierge') {
@@ -237,6 +225,12 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   }
   if (copilotSkills && [...shippedSkills].sort().join() !== [...copilotSkills].sort().join()) {
     fail(`antigravity: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from Copilot skills (${[...copilotSkills].sort().join(', ')})`);
+  }
+
+  if (agentBodies.concierge) {
+    for (const title of BUNDLED_SOPS) {
+      if (!agentBodies.concierge.includes(`\`${title}\``)) fail(`antigravity/agents/concierge.md: missing bundled SOP "${title}"`);
+    }
   }
 
   for (const problem of await compareSharedAntigravity(root)) fail(problem);
@@ -288,6 +282,7 @@ export async function validateRoot(root) {
       if (shipped) {
         shippedSkills.push(name);
         if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
+        if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
       }
     }
 
@@ -314,9 +309,11 @@ export async function validateRoot(root) {
           for (const control of ['skill', 'task', 'read_agent', 'write_agent', 'ask_user', 'update_todo']) {
             if (!new RegExp(`\\b${control}\\b`).test(tools ?? '')) fail(`${relative}: Concierge entry needs ${control}`);
           }
+          if (Buffer.byteLength(text) >= 5000) fail(`${relative}: Concierge entry must stay under 5 KB`);
         } else if (name === 'worker') {
           if (userInvocable !== 'false') fail(`${relative}: only Concierge may be user-invocable`);
           if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: worker must not restrict tools; its sub-agents inherit through it`);
+          if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge worker must stay under 16 KB`);
         } else {
           fail(`${relative}: Concierge ships two agents, concierge and worker`);
         }
@@ -351,6 +348,7 @@ export async function validateRoot(root) {
     const text = await readFile(path.join(bundledDir, `${title}.md`), 'utf8');
     for (const problem of sopProblems(text)) fail(`skills/sops/procedures/${title}.md: ${problem}`);
     if (!sopsSkill.includes(`\`procedures/${title}.md\``)) fail(`skills/sops/SKILL.md: table does not list procedures/${title}.md`);
+    if (agentBodies.concierge && !agentBodies.concierge.includes(`\`${title}\``)) fail(`com.github.copilot/agents/concierge.agent.md: missing bundled SOP "${title}"`);
     for (const [, number] of text.matchAll(/Article (\d+)/g)) {
       if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) fail(`skills/sops/procedures/${title}.md: cites unknown Article ${number}`);
     }
@@ -381,7 +379,13 @@ export async function validateRoot(root) {
   return { errors, skills: shippedSkills.length, agents, files: files.length, antigravity };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+function isEntrypoint(url, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return realpathSync(fileURLToPath(url)) === realpathSync(path.resolve(argv1)); }
+  catch { return fileURLToPath(url) === path.resolve(argv1); }
+}
+
+if (isEntrypoint(import.meta.url)) {
   const args = process.argv.slice(2);
   const writeCatalog = args.includes('--write-catalog');
   const targetArg = args.find(arg => !arg.startsWith('--'));

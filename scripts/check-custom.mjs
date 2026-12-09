@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Checks customer agents, skills, SOPs and copilot-concierge-routing tables
-// before Copilot loads them. Copilot silently drops agents with invalid YAML.
-import { readdirSync } from 'node:fs';
+// Checks customer agents, skills, SOPs and routing tables for Copilot and
+// Antigravity before the host loads them. Invalid YAML causes silent drops.
+import { readdirSync, realpathSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -22,19 +22,30 @@ export function shippedSkills(skillsDir = new URL('../skills/', import.meta.url)
 }
 
 export const CONCIERGE_SKILLS = shippedSkills();
-const CONCIERGE_AGENTS = ['concierge', ...CONCIERGE_WORKERS];
+const ANTIGRAVITY_WORKERS = Object.freeze(['concierge-worker']);
+const CONCIERGE_AGENTS = ['concierge', ...CONCIERGE_WORKERS, ...ANTIGRAVITY_WORKERS];
+const CONCIERGE_PLUGINS = new Set(['copilot-concierge', 'concierge']);
 const BUILTIN_PREFIX = 'copilot-concierge:';
+const SUBAGENT_CONTROL_TOOLS = new Set([
+  'task', 'write_agent', 'ask_user', 'update_todo',
+  'invoke_subagent', 'send_message', 'manage_subagents', 'ask_question', 'update_steps',
+]);
 
 async function locations(root) {
   const plugin = await exists(path.join(root, 'plugin.json'));
-  const pluginName = plugin ? JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8')).name : undefined;
+  const manifest = plugin ? JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8')) : undefined;
+  const pluginName = manifest?.name;
   if (plugin && (typeof pluginName !== 'string' || !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(pluginName))) {
     throw new Error(`${root}: plugin.json must declare a valid plugin name to resolve agent namespaces`);
   }
-  const home = path.resolve(root) === path.join(os.homedir(), '.copilot');
+  const isAntigravityPlugin = Boolean(plugin && /antigravity\.google/i.test(manifest.$schema ?? ''));
+  const resolvedRoot = path.resolve(root);
+  const home = resolvedRoot === path.join(os.homedir(), '.copilot')
+    || resolvedRoot === path.join(os.homedir(), '.gemini', 'config');
   return {
     pluginName,
-    agents: ['.github/agents', ...(plugin ? [] : ['.claude/agents']), ...(home || plugin ? ['agents'] : []), ...(plugin ? ['com.github.copilot/agents'] : [])],
+    isAntigravityPlugin,
+    agents: ['.github/agents', ...(plugin ? [] : ['.agents/agents', '.claude/agents']), ...(home || plugin ? ['agents'] : []), ...(plugin ? ['com.github.copilot/agents'] : [])],
     skills: ['.github/skills', ...(plugin ? [] : ['.agents/skills', '.claude/skills']), ...(home || plugin ? ['skills'] : [])],
   };
 }
@@ -67,6 +78,26 @@ export function frontmatter(text) {
     }
   }
   return { fields, problems, raw: match[1] };
+}
+
+export function yamlList(rawFrontmatter, key) {
+  const lines = rawFrontmatter.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const match = lines[i].match(new RegExp(`^${key}:\\s*(.*)$`));
+    if (!match) continue;
+    const inline = match[1].trim();
+    if (inline.startsWith('[') && inline.endsWith(']')) {
+      return inline.slice(1, -1).split(',').map(s => s.trim().replace(/^(["'])(.*)\1$/, '$2')).filter(Boolean);
+    }
+    const items = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      const item = lines[j].match(/^\s+-\s+(.*)$/);
+      if (!item) break;
+      items.push(item[1].trim().replace(/^(["'])(.*)\1$/, '$2'));
+    }
+    return items;
+  }
+  return null;
 }
 
 export function agentId(agentsDir, file) {
@@ -126,15 +157,18 @@ export async function checkRoots(roots) {
         if (!parsed.fields.description) errors.push(`${where}: add a description; the worker chooses agents by it`);
         if (!parsed.fields.model) warnings.push(`${where}: no preferred model; the host may choose one`);
         else if (parsed.fields.model.startsWith('[')) warnings.push(`${where}: a model list falls back silently when the first model is unavailable`);
-        if (/\b(task|write_agent|ask_user|update_todo)\b/.test(parsed.fields.tools ?? '')) {
+        const tools = yamlList(parsed.raw, 'tools') ?? [];
+        if (tools.some(tool => SUBAGENT_CONTROL_TOOLS.has(tool))) {
           warnings.push(`${where}: sub-agents should report to the worker, not dispatch agents, ask the user or own the task list`);
         }
         const localId = agentId(agentsDir, file);
-        const id = rootLocations.pluginName && dir !== '.github/agents' ? `${rootLocations.pluginName}:${localId}` : localId;
-        if (rootLocations.pluginName !== 'copilot-concierge' && CONCIERGE_AGENTS.includes(id)) {
+        const id = rootLocations.pluginName && !rootLocations.isAntigravityPlugin && dir !== '.github/agents'
+          ? `${rootLocations.pluginName}:${localId}`
+          : localId;
+        if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && CONCIERGE_AGENTS.includes(id)) {
           errors.push(`${where}: agent ID "${id}" is a Concierge agent name; choose a distinct team name`);
         }
-        if (agents.has(id)) warnings.push(`${where}: duplicate agent ID "${id}" (also ${agents.get(id)}); Copilot loads only one`);
+        if (agents.has(id)) warnings.push(`${where}: duplicate agent ID "${id}" (also ${agents.get(id)}); host loads only one`);
         else agents.set(id, where);
       }
     }
@@ -152,30 +186,32 @@ export async function checkRoots(roots) {
         for (const problem of parsed.problems) errors.push(`${where}: ${problem}`);
         if (parsed.fields.name !== entry.name) errors.push(`${where}: name must match its folder (${entry.name})`);
         if (!parsed.fields.description) errors.push(`${where}: add a description`);
-        if (rootLocations.pluginName !== 'copilot-concierge' && CONCIERGE_SKILLS.includes(entry.name)) {
+        if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && CONCIERGE_SKILLS.includes(entry.name)) {
           errors.push(`${where}: "${entry.name}" is a Concierge skill name; rename it so it does not shadow Concierge`);
         }
-        if (skills.has(entry.name)) warnings.push(`${where}: duplicate skill "${entry.name}" (also ${skills.get(entry.name)}); Copilot loads only one`);
+        if (skills.has(entry.name)) warnings.push(`${where}: duplicate skill "${entry.name}" (also ${skills.get(entry.name)}); host loads only one`);
         else skills.set(entry.name, where);
-        if (/^copilot-concierge-routing(-|$)/.test(entry.name)) routing.push({ where, rows: routingRows(text) });
+        if (/^(?:copilot-concierge|concierge)-routing(-|$)/.test(entry.name)) routing.push({ where, rows: routingRows(text) });
         if (entry.name.startsWith('sop-')) {
           sops.push(entry.name);
           for (const problem of sopProblems(text)) errors.push(`${where}: SOP: ${problem}`);
           if (!/^SOP:/.test(parsed.fields.description ?? '')) warnings.push(`${where}: start the description with "SOP:" so it is listed and matched as one`);
           const title = entry.name.slice('sop-'.length);
-          if (rootLocations.pluginName !== 'copilot-concierge' && BUNDLED_SOPS.includes(title)) {
+          if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && BUNDLED_SOPS.includes(title)) {
             warnings.push(`${where}: replaces Concierge's bundled "${title}" SOP wherever this skill loads`);
           }
         }
       }
     }
   }
-  const knownAgent = id => agents.has(id) || (id.startsWith(BUILTIN_PREFIX) && CONCIERGE_WORKERS.includes(id.slice(BUILTIN_PREFIX.length)));
+  const knownAgent = id => agents.has(id)
+    || (id.startsWith(BUILTIN_PREFIX) && CONCIERGE_WORKERS.includes(id.slice(BUILTIN_PREFIX.length)))
+    || ANTIGRAVITY_WORKERS.includes(id);
   for (const { where, rows } of routing) {
     if (!rows.length) warnings.push(`${where}: no routing rows found; use a table with Role | Agent | Skills | Use when`);
     for (const row of rows) {
       if (!row.role || !row.agent) { errors.push(`${where}: each row needs a role and an agent`); continue; }
-      if (!knownAgent(row.agent)) warnings.push(`${where}: agent "${row.agent}" was not found in these folders; it must come from a plugin or another location Copilot loads`);
+      if (!knownAgent(row.agent)) warnings.push(`${where}: agent "${row.agent}" was not found in these folders; it must come from a plugin or another location the host loads`);
       if (!CONCIERGE_ROLES.includes(row.role) && !row.when) warnings.push(`${where}: new role "${row.role}" needs a "Use when" description`);
       for (const skill of row.skills) {
         if (!skills.has(skill) && !CONCIERGE_SKILLS.includes(skill)) warnings.push(`${where}: skill "${skill}" was not found in these folders`);
@@ -185,8 +221,16 @@ export async function checkRoots(roots) {
   return { errors, warnings, agents: [...agents.keys()], skills: [...skills.keys()], routing: routing.map(r => r.where), sops };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const roots = process.argv.slice(2).length ? process.argv.slice(2).map(r => path.resolve(r)) : [process.cwd(), path.join(os.homedir(), '.copilot')];
+function isEntrypoint(url, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return realpathSync(fileURLToPath(url)) === realpathSync(path.resolve(argv1)); }
+  catch { return fileURLToPath(url) === path.resolve(argv1); }
+}
+
+if (isEntrypoint(import.meta.url)) {
+  const roots = process.argv.slice(2).length
+    ? process.argv.slice(2).map(r => path.resolve(r))
+    : [process.cwd(), path.join(os.homedir(), '.copilot'), path.join(os.homedir(), '.gemini', 'config')];
   const result = await checkRoots(roots);
   console.log(`Agents: ${result.agents.sort().join(', ') || 'none'}`);
   console.log(`Skills: ${result.skills.sort().join(', ') || 'none'}`);

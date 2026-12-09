@@ -79,3 +79,19 @@ test('plugin namespaces resolve cleanly for team plugins', async t => {
   assert.deepEqual(result.warnings, []);
   assert.deepEqual(result.agents, ['team-tools:auditor']);
 });
+
+test('checkRoots supports Antigravity roots, concierge-routing, concierge-worker and YAML block-list tools', async t => {
+  const root = await project(t, {
+    '.agents/agents/security-reviewer.md': `---\nname: security-reviewer\ndescription: "Read-only security reviewer."\nmodel: inherit\ntools:\n  - read_file\n---\n\nCharter.\n`,
+    '.agents/agents/bad-subagent.md': `---\nname: bad-subagent\ndescription: "Over-privileged subagent."\nmodel: inherit\ntools:\n  - read_file\n  - invoke_subagent\n---\n\nCharter.\n`,
+    '.agents/agents/concierge-worker.md': agent('"Reserved collision."'),
+    '.agents/skills/sec-rules/SKILL.md': skill('sec-rules'),
+    '.agents/skills/concierge-routing/SKILL.md': `${skill('concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | security-reviewer | sec-rules | Security checks |\n| worker | concierge-worker | development | Default implementation |\n`,
+  });
+  const result = await checkRoots([root]);
+  assert.match(result.errors.join('\n'), /agent ID "concierge-worker" is a Concierge agent name/);
+  assert.match(result.warnings.join('\n'), /bad-subagent\.md: sub-agents should report to the worker/);
+  assert.doesNotMatch(result.warnings.join('\n'), /concierge-worker.*was not found/);
+  assert.doesNotMatch(result.warnings.join('\n'), /security-reviewer.*was not found/);
+  assert.equal(result.routing.length, 1);
+});

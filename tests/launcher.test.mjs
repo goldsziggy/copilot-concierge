@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createConfiguredSession, parseOptions } from '../scripts/configure.mjs';
-import { nativeArguments } from '../scripts/launch.mjs';
+import { launchSpec, nativeArguments } from '../scripts/launch.mjs';
 
 const launcher = fileURLToPath(new URL('../scripts/launch.mjs', import.meta.url));
 const posixOnly = { skip: process.platform === 'win32' ? 'Fake executable shim requires POSIX shebang' : false };
@@ -19,6 +19,36 @@ test('nativeArguments passes no permission flags and adds --no-ask-user only for
   for (const args of [guided, full]) {
     assert.ok(!args.some(flag => /^--(?:allow|yolo|assisted)/.test(flag)));
   }
+});
+
+test('launchSpec prefers native executables and safely wraps Windows .cmd shims', () => {
+  const args = ['--plugin-dir', 'C:\\Program Files\\Concierge', '--agent', 'copilot-concierge:concierge'];
+  assert.deepEqual(launchSpec(args, { platform: 'darwin' }), { command: 'copilot', args, options: {} });
+
+  const winExe = launchSpec(args, {
+    platform: 'win32',
+    env: { PATH: 'C:\\bin;C:\\npm' },
+    exists: p => p === 'C:\\bin\\copilot.exe' || p === 'C:\\npm\\copilot.cmd',
+  });
+  assert.equal(winExe.command, 'C:\\bin\\copilot.exe');
+  assert.deepEqual(winExe.args, args);
+  assert.deepEqual(winExe.options, {});
+
+  const winCmd = launchSpec(args, {
+    platform: 'win32',
+    env: { PATH: 'C:\\npm', ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+    exists: p => p === 'C:\\npm\\copilot.cmd',
+  });
+  assert.equal(winCmd.command, 'C:\\Windows\\System32\\cmd.exe');
+  assert.deepEqual(winCmd.args.slice(0, 3), ['/d', '/s', '/c']);
+  assert.match(winCmd.args[3], /^""C:\\npm\\copilot\.cmd" "--plugin-dir" "C:\\Program Files\\Concierge"/);
+  assert.equal(winCmd.options.windowsVerbatimArguments, true);
+
+  assert.throws(() => launchSpec(['--plugin-dir', 'C:\\tmp\\%TEMP%'], {
+    platform: 'win32',
+    env: { PATH: 'C:\\npm' },
+    exists: p => p === 'C:\\npm\\copilot.cmd',
+  }), /Unsupported character/);
 });
 
 test('parseOptions and createConfiguredSession create a minimal runtime copy with configured models', async t => {

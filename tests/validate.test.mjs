@@ -80,6 +80,18 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /Expected 11 Articles in skills\/constitution\/articles\.md; found 10/);
   await writeFile(articlesFile, articlesOrig);
 
+  // Missing bundled SOP in Copilot concierge profile and OS-specific skill leak
+  const conciergeFile = path.join(dir, 'com.github.copilot/agents/concierge.agent.md');
+  const conciergeOrig = await readFile(conciergeFile, 'utf8');
+  await writeFile(conciergeFile, conciergeOrig.replace('`change-review`, ', ''));
+  assert.match(runValidate(dir).stderr, /com\.github\.copilot\/agents\/concierge\.agent\.md: missing bundled SOP "change-review"/);
+  await writeFile(conciergeFile, conciergeOrig);
+  const frontFile = path.join(dir, 'skills/concierge-front/SKILL.md');
+  const frontOrig = await readFile(frontFile, 'utf8');
+  await writeFile(frontFile, frontOrig + '\nUse PowerShell here.\n');
+  assert.match(runValidate(dir).stderr, /must stay OS\/vendor-neutral/);
+  await writeFile(frontFile, frontOrig);
+
   // Broken Markdown section anchor
   const readmeFile = path.join(dir, 'README.md');
   const readmeOrig = await readFile(readmeFile, 'utf8');

@@ -6,8 +6,8 @@ The authoritative templates and rules live directly in the agent profiles and sk
 
 | Contract | Authoritative source |
 | --- | --- |
-| Entry agent routing & direct answers | [concierge.agent.md](../com.github.copilot/agents/concierge.agent.md) |
-| `CONCIERGE-BRIEF`, follow-ups, rollover, resume & relaying reports | [concierge-front/SKILL.md](../skills/concierge-front/SKILL.md) |
+| Entry agent routing, direct answers & `CONCIERGE-BRIEF` | [concierge.agent.md](../com.github.copilot/agents/concierge.agent.md) |
+| Follow-ups, rollover, resume & relaying reports | [concierge-front/SKILL.md](../skills/concierge-front/SKILL.md) |
 | Worker fast path, settings, blockers, `CONCIERGE-REPORT`, `progress` & control messages | [worker.agent.md](../com.github.copilot/agents/worker.agent.md) |
 | Sub-agent delegation (`CONCIERGE-HANDOFF`), routing tables & suggestions | [orchestrate/SKILL.md](../skills/orchestrate/SKILL.md) |
 | Blocker checklist & `full` autonomy rules | [escalate/SKILL.md](../skills/escalate/SKILL.md) |

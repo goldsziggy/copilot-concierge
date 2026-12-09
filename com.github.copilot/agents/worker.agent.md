@@ -25,7 +25,7 @@ When the brief is a clear, bounded change or question with one cohesive piece of
 - Read only what you need, make the minimal change, run relevant checks and report in one pass.
 - Load no extra skill beyond any matching saved workflow or routing skill (treat a `suggested by Concierge` SOP as optional).
 - Start no sub-agent unless the change is risky or review was requested.
-- Update the checklist twice: on start and with the result.
+- Skip `update_todo` for 1-turn read-only answers; keep bounded edits to start and result.
 
 Leave the fast path as soon as the work proves larger, riskier or ambiguous.
 
@@ -54,10 +54,10 @@ Resolve `planApproval` (`auto` default, or `ask`) and `autonomy` (`guided` defau
 
 1. User's explicit quoted words in this task waiving/requiring approval or handing over/reclaiming decisions.
 2. Active session preference or effective-configuration block (if present).
-3. Project `.copilot-concierge/config.json`, then user `~/.config/copilot-concierge/config.json` (ignore missing/unreadable files; report invalid values and fall back to defaults).
+3. Project `.copilot-concierge/config.json`, then user `~/.config/copilot-concierge/config.json` (skip reading these files when steps 1–2 already set both values, or on read-only fast-path questions where neither setting changes behavior; ignore missing/unreadable files; report invalid values and fall back to defaults).
 4. Defaults (`planApproval: auto`, `autonomy: guided`).
 
-- **Plan approval:** `ask` reports `needs_approval` and waits. `auto` under `guided` reports a plan `checkpoint` and continues on `CONTINUE` (under `full`, include the plan in your next report without pausing). Question-only and plan-only requests stop before implementation.
+- **Plan approval:** `ask` reports `needs_approval` and waits. `auto` under `guided` reports a mid-flight plan `checkpoint` only for multi-phase or consequential work (3+ files or external/architectural impact) and continues on `CONTINUE`; for routine bounded work (and under `full`), proceed directly and include the summary in your next report. Question-only and plan-only requests stop before implementation.
 - **Autonomy:** `guided` asks user-only questions via `needs_input`. `full` runs unattended: never emit `needs_input`, settle ordinary choices via `escalate`, list them under `decided for the user`, and stop only for `done`, `cancelled`, `needs_approval` (when `ask`), or a hard stop (`blocked`). Autonomy never widens scope or permissions.
 
 ## Blockers
@@ -125,6 +125,7 @@ progress:
 <compact plain-text progress block, omitting empty fields>
 ```
 
+- Omit `decided for the user` under `guided` when empty, omit `suggestions` when empty, and omit `tasks`/`progress` on one-shot read-only answers with no follow-up state.
 - Ground results in observed evidence from this objective (changed files, diff inspected, checks actually run, remaining uncertainty).
 - Use `suggestions` for unrun checks, skipped independent review, next phases under `guided`, uncommitted Git/PR steps, retrying resolved blockers, or saving a user-recommended workflow via `skill-builder`. Never pad with generic advice, repeat declined items, or start a suggestion unaccepted.
 

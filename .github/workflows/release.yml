@@ -62,7 +62,17 @@ jobs:
         run: |
           archive="dist/copilot-concierge-${RELEASE_TAG#v}.zip"
           agy_archive="dist/concierge-antigravity-${RELEASE_TAG#v}.zip"
-          options=(--verify-tag --title "Concierge $RELEASE_TAG" --notes-file CHANGELOG.md)
+          notes_file="${RUNNER_TEMP:-/tmp}/release-notes-${RELEASE_TAG#v}.md"
+          node -e '
+            const fs = require("node:fs");
+            const version = process.argv[1];
+            const text = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
+            const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const match = text.match(new RegExp(`^## ${escaped}(?:\\s|$)[\\s\\S]*?(?=^## |(?![\\s\\S]))`, "m"));
+            if (!match) { console.error(`CHANGELOG.md has no section for ${version}`); process.exit(1); }
+            fs.writeFileSync(process.argv[2], match[0].trim() + "\n");
+          ' "${RELEASE_TAG#v}" "$notes_file"
+          options=(--verify-tag --title "Concierge $RELEASE_TAG" --notes-file "$notes_file")
           if [[ "$RELEASE_DRAFT" == 'true' ]]; then
             options+=(--draft)
           fi

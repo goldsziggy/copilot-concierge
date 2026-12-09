@@ -96,6 +96,14 @@ test('memory.mjs CLI supports single-command JSON arguments, --help and rejects 
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /Usage: memory\.mjs/);
 
+  // Symlinked directory invocation still triggers CLI entrypoint (macOS /var -> /private/var or symlinked plugin dir)
+  const linkDir = await tempHome(t);
+  const linkedScripts = path.join(linkDir, 'scripts-link');
+  await symlink(path.dirname(helperPath), linkedScripts, process.platform === 'win32' ? 'junction' : 'dir');
+  const viaLink = spawnSync(process.execPath, [path.join(linkedScripts, 'memory.mjs'), '--help'], { encoding: 'utf8' });
+  assert.equal(viaLink.status, 0, viaLink.stderr);
+  assert.match(viaLink.stdout, /Usage: memory\.mjs/);
+
   const home = await tempHome(t);
   const out = [];
   await runCli(['set', JSON.stringify({ expected_revision: null, record: record() })], { home, write: s => out.push(s) });

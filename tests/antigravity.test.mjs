@@ -59,6 +59,8 @@ test('Antigravity plugin ships two agents within budgets, verified tools and sha
   }
   assert.ok(!cTools.includes('edit_file') && !cTools.includes('write_file') && !cTools.includes('run_command'));
   assert.ok(!wTools.includes('ask_question'));
+  assert.ok(!wTools.includes('schedule'), 'concierge-worker omits unused schedule tool');
+  assert.ok(wTools.includes('list_plugin_accounts'), 'concierge-worker can inspect plugin accounts');
 
   assert.ok(Buffer.byteLength(concierge) < 5000, 'antigravity concierge stays under 5 KB');
   assert.ok(Buffer.byteLength(worker) < 16000, 'antigravity concierge-worker stays under 16 KB');
@@ -66,11 +68,12 @@ test('Antigravity plugin ships two agents within budgets, verified tools and sha
   const builder = await read('antigravity/skills/skill-builder/SKILL.md');
   for (const name of CONCIERGE_SKILLS) assert.ok(builder.includes(`\`${name}\``), `antigravity skill-builder reserves ${name}`);
 
-  const front = await read('antigravity/skills/concierge-front/SKILL.md');
   const orchestrate = await read('antigravity/skills/orchestrate/SKILL.md');
+  const briefFields = blockFields(concierge, 'CONCIERGE-BRIEF');
   for (const field of ['objective', 'objective-id', 'request', 'settings', 'progress']) {
-    assert.ok(blockFields(front, 'CONCIERGE-BRIEF').includes(field), `antigravity brief has ${field}`);
+    assert.ok(briefFields.includes(field), `antigravity brief has ${field}`);
   }
+  assert.ok(!briefFields.includes('understanding'), 'antigravity brief omits redundant understanding field');
   for (const field of ['objective-id', 'handoff-id', 'mode', 'scope', 'skills', 'rules', 'return']) {
     assert.ok(blockFields(orchestrate, 'CONCIERGE-HANDOFF').includes(field), `antigravity handoff has ${field}`);
   }
@@ -102,12 +105,19 @@ test('validateRoot catches Antigravity manifest drift, tool violations, extra ag
   assert.match(toolErrors, /unverified Antigravity tool "bogus_tool"/);
   await writeFile(conciergePath, conciergeOrig);
 
-  // ask_question on worker
+  // ask_question on worker and mounted skills mismatch
   const workerPath = path.join(dir, 'antigravity/agents/concierge-worker.md');
   const workerOrig = await readFile(workerPath, 'utf8');
-  await writeFile(workerPath, workerOrig.replace('  - schedule', '  - schedule\n  - ask_question'));
+  await writeFile(workerPath, workerOrig.replace('  - list_plugin_accounts', '  - list_plugin_accounts\n  - ask_question'));
   assert.match((await validateRoot(dir)).errors.join('\n'), /must not call ask_question/);
+  await writeFile(workerPath, workerOrig.replace('  - skills/plan\n', ''));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /mounted skills.*differ from skill table/);
   await writeFile(workerPath, workerOrig);
+
+  // Missing bundled SOP reference in antigravity concierge profile
+  await writeFile(conciergePath, conciergeOrig.replace('`change-review`, ', ''));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /antigravity\/agents\/concierge\.md: missing bundled SOP "change-review"/);
+  await writeFile(conciergePath, conciergeOrig);
 
   // Third agent
   const extraAgent = path.join(dir, 'antigravity/agents/reviewer.md');

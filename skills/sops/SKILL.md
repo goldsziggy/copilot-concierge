@@ -19,7 +19,7 @@ Pick the first match (small, clear work still takes your profile's fast path unl
 
 | Title | Use when | File |
 | --- | --- | --- |
-| Change review | Review a pull request or merge request without modifying files | `procedures/change-review.md` |
+| Change review | Review a PR/MR into a small evidence pack, and optionally post approved parts as a comment | `procedures/change-review.md` |
 | Informatica assess | Inventory an Informatica XML directory, map logic/lineage/risks and generate an offline HTML confidence report | `procedures/informatica-assess.md` |
 | Informatica migrate | Migrate an Informatica XML directory (Snowflake default) with sample parity checks and an updated HTML report | `procedures/informatica-migrate.md` |
 

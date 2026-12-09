@@ -69,13 +69,15 @@ test('every shipped skill is self-contained, OS/vendor-neutral and reachable fro
 });
 
 test('brief, handoff, report and progress templates retain core structure and contain no JSON', async () => {
-  const front = await read('skills/concierge-front/SKILL.md');
+  const concierge = await read('com.github.copilot/agents/concierge.agent.md');
   const orchestrate = await read('skills/orchestrate/SKILL.md');
   const worker = await read('com.github.copilot/agents/worker.agent.md');
 
+  const briefFields = blockFields(concierge, 'CONCIERGE-BRIEF');
   for (const field of ['objective', 'objective-id', 'request', 'settings', 'progress']) {
-    assert.ok(blockFields(front, 'CONCIERGE-BRIEF').includes(field), `brief has ${field}`);
+    assert.ok(briefFields.includes(field), `brief has ${field}`);
   }
+  assert.ok(!briefFields.includes('understanding'), 'brief omits redundant understanding field');
   for (const field of ['objective-id', 'handoff-id', 'mode', 'scope', 'skills', 'rules', 'return']) {
     assert.ok(blockFields(orchestrate, 'CONCIERGE-HANDOFF').includes(field), `handoff has ${field}`);
   }
@@ -112,6 +114,11 @@ test('constitution articles and bundled SOPs stay consistent', async () => {
       assert.ok(Number(num) >= 1 && Number(num) <= ARTICLE_COUNT);
     }
   }
+  const changeReview = await read('skills/sops/procedures/change-review.md');
+  for (const heading of ['### Summary & Verdict', '### Findings', '### Verification & Coverage']) {
+    assert.ok(changeReview.includes(heading), `change-review evidence pack includes ${heading}`);
+  }
+  assert.match(changeReview, /awaiting user approval/i, 'change-review gates comment posting on explicit approval');
 });
 
 test('informatica report template is offline, JSON-driven, delegated and wired to SOPs', async () => {

@@ -23,14 +23,14 @@ Work directly by default. Start a sub-agent (at most **three** concurrent, count
    - Built-in role keys (`scout`, `plan`, `worker`, `reviewer`) match that work; custom roles match their `Use when` column.
    - Honor any row naming an available custom agent rather than bypassing it. Naming `concierge-worker` (or `copilot-concierge:worker`) keeps execution on you with the row's skills.
    - Always pass the row's skills in `skills:` (or load them yourself).
-2. **Built-in and installed sub-agents:** Use `research` for read-only codebase exploration or independent review, `browser` for live web UI inspection, `self` for an isolated full-tool slice, or an available custom/plugin sub-agent matching the role. Use `define_subagent` only when a transient custom sub-agent genuinely earns its cost.
+2. **Built-in and installed sub-agents:** Use `research` for read-only codebase exploration or independent review (read-only sandbox with no network/MCP access—never delegate web or external ticket lookups to it), `browser` for live web UI inspection (default to `Model: "flash"` unless the user asked for another model, stage upload/reference files under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, and verify claims against `BROWSER_HOST_FACTS`), `self` for an isolated full-tool slice, or an available custom/plugin sub-agent matching the role. Use `define_subagent` only when a transient custom sub-agent genuinely earns its cost (for example, `EnableWriteTools: false` and `EnableSubagentTools: false` with `EnableMCPTools: true` for a read-only independent reviewer that needs MCP context).
 3. **Direct fallback:** Execute yourself, reporting any route/model substitution; if no separate reviewer exists, run `review` yourself and state plainly that the review was not independent.
 
 Never start `concierge` or `concierge-worker`, and never edit routing files unasked.
 
 ## Handoff
 
-Call `invoke_subagent` with `TypeName`, `Role`, `Model` (`"inherit"` unless a lighter tier like `"flash"` clearly suffices for simple read-only exploration), `Workspace` (`"inherit"` by default; `"share"` or `"branch"` only when parallel authors edit overlapping areas), and `Prompt`. Pass only sourced facts—never chat transcripts, raw private memory or full logs:
+Call `invoke_subagent` with `TypeName`, `Role`, `Model` (`"inherit"` unless a lighter tier like `"flash"` clearly suffices for simple read-only exploration, or `"flash"` by default for `browser`), `Workspace` (`"inherit"` by default; `"share"` or `"branch"` only when parallel authors edit overlapping areas—always integrate and verify their edits back into the parent workspace before completing or calling `manage_subagents(Action: "kill")`, which deletes shared/branched workspaces), and `Prompt`. Pass only sourced facts—never chat transcripts, raw private memory or full logs:
 
 ```text
 CONCIERGE-HANDOFF
