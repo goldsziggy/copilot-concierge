@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2 - 2026-12-10
+
+- Guarantee evidence packs and UI screenshots surface out of sub-agents to Concierge and render in a quick Markdown view on both GitHub Copilot and Google Antigravity: require sub-agents (`orchestrate`) to return exact proof/screenshot file paths and require the worker (`development`) to verify them on disk, copy them into one stable proof directory outside Git, write a plain `evidence.md` alongside visual/multi-item proofs, and report exact verified paths under a dedicated `evidence:` block in `CONCIERGE-REPORT`; update `concierge-front` on both platforms to render a short inline `### Evidence` Markdown block (checks, before/after image embeds, and links/paths) whenever `evidence:` is present. Static checks, unit tests and pure-Node packaging pass; not run against a live model.
+
 ## 0.15.1 - 2026-12-10
 
 - Add proportional **development evidence proofs** across both GitHub Copilot and Google Antigravity (`skills/development/SKILL.md`, `skills/plan/SKILL.md`, both worker/front profiles, and Antigravity's `orchestrate` skill): capture baseline `before` evidence prior to editing, require matching `before` and `after` screenshots (same route, viewport and state, plus console/page error checks) for frontend/UI changes via available browser tools or Antigravity's `browser` sub-agent, store proof images outside Git, stop temporary dev servers after capture, preserve `Proof` sections and screenshot embeds/links verbatim when relaying reports, and disclose exact visual-proof gaps honestly when no browser/dev-server is available. Static checks, unit tests and pure-Node packaging pass; not run against a live model.

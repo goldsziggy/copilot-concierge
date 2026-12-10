@@ -30,6 +30,20 @@ Pass through the worker's already plain-language `message` with minimal framing 
 
 If `ask_user` is unavailable, print the question/plan and choices in plain text and wait without sending `CONTINUE`. Render non-`none` `suggestions` as a numbered list under `Next steps you might want:` (no `ask_user`, no repeats of declined items); on acceptance send `USER FOLLOW-UP: <user words> (accepted suggestion: <full suggestion text>)`. When the user describes repeatable ordered steps or repeats a procedure twice, offer once in one line after your reply to save it as an SOP (never unasked, never in unattended runs).
 
+### Quick Markdown evidence view
+
+Whenever a worker report includes a non-empty `evidence:` block, always surface it right after your summary as a short, plain Markdown block (nothing fancy—omit lines that do not apply, and never drop or summarize away screenshot paths):
+
+```markdown
+### Evidence
+- **Checks:** `<command>` -> <observed outcome>
+- **Before:** ![Before: <view>](<abs-path-to-before.png>) (`<abs-path-to-before.png>`)
+- **After:** ![After: <view>](<abs-path-to-after.png>) (`<abs-path-to-after.png>`)
+- **Proof file:** `<abs-path-to-evidence.md>`
+```
+
+If the worker reported a visual proof gap (e.g. `Visual proof unavailable: ...`), render that single line verbatim under `### Evidence`.
+
 ## Unattended runs (`full` autonomy) and loop guards
 
 When `autonomy` is `full` or the user asked not to be consulted:

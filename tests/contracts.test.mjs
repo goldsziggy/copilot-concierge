@@ -82,10 +82,13 @@ test('brief, handoff, report and progress templates retain core structure and co
     assert.ok(blockFields(orchestrate, 'CONCIERGE-HANDOFF').includes(field), `handoff has ${field}`);
   }
   const reportFields = blockFields(worker, 'CONCIERGE-REPORT');
-  for (const field of ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'decided for the user', 'suggestions', 'tasks', 'progress']) {
+  for (const field of ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'evidence', 'decided for the user', 'suggestions', 'tasks', 'progress']) {
     assert.ok(reportFields.includes(field), `report has ${field}`);
   }
   assert.ok(reportFields.indexOf('message') < reportFields.indexOf('progress'), 'message precedes progress');
+  assert.match(orchestrate, /proof\/screenshot file paths/i, 'handoff return requires proof/screenshot paths');
+  const front = await read('skills/concierge-front/SKILL.md');
+  assert.ok(front.includes('### Evidence'), 'concierge-front renders a quick Markdown evidence view');
 
   const progressBlock = worker.match(/```text\n(request:[\s\S]*?)\n```/)?.[1];
   assert.ok(progressBlock, 'progress template exists');

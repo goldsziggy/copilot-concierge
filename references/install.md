@@ -15,11 +15,11 @@ copilot plugin install copilot-concierge@copilot-concierge
 
 App: open **Customize → Plugins**, add `goldsziggy/copilot-concierge` as a marketplace, and install **copilot-concierge**. Restart the app if a CLI installation does not appear.
 
-Pin a specific release with `goldsziggy/copilot-concierge#v0.15.1`.
+Pin a specific release with `goldsziggy/copilot-concierge#v0.15.2`.
 
 ### From a local copy or release ZIP
 
-Extract `copilot-concierge-0.15.1.zip` or clone the repository, then register the folder:
+Extract `copilot-concierge-0.15.2.zip` or clone the repository, then register the folder:
 
 ```sh
 copilot plugin marketplace add /path/to/copilot-concierge
@@ -93,7 +93,7 @@ agy plugin validate --strict /path/to/copilot-concierge/antigravity
 agy plugin install /path/to/copilot-concierge/antigravity
 ```
 
-Or extract `concierge-antigravity-0.15.1.zip` from a GitHub Release and install the extracted `concierge/` directory:
+Or extract `concierge-antigravity-0.15.2.zip` from a GitHub Release and install the extracted `concierge/` directory:
 
 ```sh
 agy plugin install /path/to/concierge

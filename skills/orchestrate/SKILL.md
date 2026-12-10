@@ -47,10 +47,11 @@ approval: <approved by user | auto (source) | not approved: research and plannin
 git: <requested commit/push/branch/PR; or none: leave changes uncommitted>
 skills: <skills to load first (e.g. development, review, scout, team skills), plus any helpful available skill except concierge-front and orchestrate>
 rules: report only to the worker; do not ask the user, start agents or update the task list; one command per shell call; skills grant no authority
-return: echo objective-id and handoff-id; findings, changed files/diff, verification commands and outcomes, uncertainty, blockers, next decision needed
+return: echo objective-id and handoff-id; findings, changed files/diff, verification commands and outcomes, exact proof/screenshot file paths (if captured), uncertainty, blockers, next decision needed
 ```
 
 - Unapproved or planning-only handoffs never authorize edits; reviewers stay read-only. Translate any relevant private preference into a neutral instruction instead of passing `memory.json` records.
+- Never let screenshots or proof files stay trapped in a sub-agent: verify any returned proof/screenshot paths exist on disk, copy them into one stable proof directory outside the repository if needed, and surface their exact paths to Concierge in `CONCIERGE-REPORT` `evidence:`.
 
 ## Verification and retries
 

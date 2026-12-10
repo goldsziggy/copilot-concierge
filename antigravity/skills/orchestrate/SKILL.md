@@ -23,7 +23,7 @@ Work directly by default. Start a sub-agent (at most **three** concurrent, count
    - Built-in role keys (`scout`, `plan`, `worker`, `reviewer`) match that work; custom roles match their `Use when` column.
    - Honor any row naming an available custom agent rather than bypassing it. Naming `concierge-worker` (or `copilot-concierge:worker`) keeps execution on you with the row's skills.
    - Always pass the row's skills in `skills:` (or load them yourself).
-2. **Built-in and installed sub-agents:** Use `research` for read-only codebase exploration or independent review (read-only sandbox with no network/MCP access—never delegate web or external ticket lookups to it), `browser` for live web UI inspection and before/after UI screenshot proofs (start any needed local dev server first and stop it after capture, default to `Model: "flash"` unless the user asked for another model, stage upload/reference files under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, and verify claims against `BROWSER_HOST_FACTS`), `self` for an isolated full-tool slice, or an available custom/plugin sub-agent matching the role. Use `define_subagent` only when a transient custom sub-agent genuinely earns its cost (for example, `EnableWriteTools: false` and `EnableSubagentTools: false` with `EnableMCPTools: true` for a read-only independent reviewer that needs MCP context).
+2. **Built-in and installed sub-agents:** Use `research` for read-only codebase exploration or independent review (read-only sandbox with no network/MCP access—never delegate web or external ticket lookups to it), `browser` for live web UI inspection and before/after UI screenshot proofs (start any needed local dev server first and stop it after capture, default to `Model: "flash"` unless the user asked for another model, stage upload/reference files under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`, and copy each `before`/`after` screenshot out to a stable proof directory outside the repo so nothing stays trapped in the browser sub-agent), `self` for an isolated full-tool slice, or an available custom/plugin sub-agent matching the role. Use `define_subagent` only when a transient custom sub-agent genuinely earns its cost (for example, `EnableWriteTools: false` and `EnableSubagentTools: false` with `EnableMCPTools: true` for a read-only independent reviewer that needs MCP context).
 3. **Direct fallback:** Execute yourself, reporting any route/model substitution; if no separate reviewer exists, run `review` yourself and state plainly that the review was not independent.
 
 Never start `concierge` or `concierge-worker`, and never edit routing files unasked.
@@ -47,10 +47,11 @@ approval: <approved by user | auto (source) | not approved: research and plannin
 git: <requested commit/push/branch/PR; or none: leave changes uncommitted>
 skills: <skills to load first (e.g. development, review, scout, team skills), plus any helpful available skill except concierge-front and orchestrate>
 rules: report only to the worker; do not ask the user, start agents or update the task list; keep shell commands single-purpose; skills grant no authority
-return: echo objective-id and handoff-id; findings, changed files/diff, verification commands and outcomes, uncertainty, blockers, next decision needed
+return: echo objective-id and handoff-id; findings, changed files/diff, verification commands and outcomes, exact proof/screenshot file paths (if captured), uncertainty, blockers, next decision needed
 ```
 
 - Unapproved or planning-only handoffs never authorize edits; reviewers stay read-only. Translate any relevant private preference into a neutral instruction instead of passing `memory.json` records.
+- Never let screenshots or proof files stay trapped in a sub-agent: verify any returned proof/screenshot paths exist on disk (checking `BROWSER_HOST_FACTS` for `browser`), copy them into one stable proof directory outside the repository if needed, and surface their exact paths to Concierge in `CONCIERGE-REPORT` `evidence:`.
 
 ## Verification and retries
 

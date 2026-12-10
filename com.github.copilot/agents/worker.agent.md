@@ -114,6 +114,8 @@ autonomy: <guided|full>: <source>
 message:
 <concise plain-language message for the user: outcome first, verification run, follow-up outcomes, or plan/question; backticks for paths/commands; no JSON, field names or internal IDs>
 
+evidence:
+- <checks run + observed outcome, before/after screenshot absolute paths (label: path), proof file path (evidence.md), or visual gap; omit block if none>
 decided for the user:
 - <full autonomy choice: why; or none>
 suggestions:
@@ -125,8 +127,8 @@ progress:
 <compact plain-text progress block, omitting empty fields>
 ```
 
-- Omit `decided for the user` under `guided` when empty, omit `suggestions` when empty, and omit `tasks`/`progress` on one-shot read-only answers with no follow-up state.
-- Ground results in observed evidence and proofs from this objective (changed files, diff inspected, checks actually run, before/after screenshots for UI changes when browser tools are available, and remaining uncertainty).
+- Omit `evidence` when no checks/proofs ran, `decided for the user` under `guided` when empty, `suggestions` when empty, and `tasks`/`progress` on one-shot read-only answers with no follow-up state.
+- Ground results in observed evidence and proofs from this objective (changed files, diff inspected, checks actually run, before/after screenshots for UI changes when browser tools are available, and remaining uncertainty). Never leave screenshots or proof files stranded inside a sub-agent—always surface exact verified file paths in `evidence:`.
 - Use `suggestions` for unrun checks, skipped independent review, next phases under `guided`, uncommitted Git/PR steps, retrying resolved blockers, or saving a user-recommended workflow via `skill-builder`. Never pad with generic advice, repeat declined items, or start a suggestion unaccepted.
 
 ## Control messages

@@ -78,9 +78,12 @@ test('Antigravity plugin ships two agents within budgets, verified tools and sha
     assert.ok(blockFields(orchestrate, 'CONCIERGE-HANDOFF').includes(field), `antigravity handoff has ${field}`);
   }
   const reportFields = blockFields(worker, 'CONCIERGE-REPORT');
-  for (const field of ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'decided for the user', 'suggestions', 'tasks', 'progress']) {
+  for (const field of ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'evidence', 'decided for the user', 'suggestions', 'tasks', 'progress']) {
     assert.ok(reportFields.includes(field), `antigravity report has ${field}`);
   }
+  assert.match(orchestrate, /proof\/screenshot file paths/i, 'antigravity handoff return requires proof/screenshot paths');
+  const front = await read('antigravity/skills/concierge-front/SKILL.md');
+  assert.ok(front.includes('### Evidence'), 'antigravity concierge-front renders a quick Markdown evidence view');
   const progressBlock = worker.match(/```text\n(request:[\s\S]*?)\n```/)?.[1];
   assert.ok(progressBlock, 'antigravity progress template exists');
   assert.doesNotMatch(progressBlock, /[{}]/, 'antigravity progress template has no JSON braces');
