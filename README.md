@@ -6,13 +6,13 @@ Tell Concierge what you want done. It answers simple questions itself, briefs a 
 
 Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships two agent profiles and 11 skills running on the host's own agents, tools and permissions.
 
-The main branch tracks **0.15.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
+The main branch tracks **0.15.1**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
 ## Why choose Concierge
 
 - **One conversation, not a crowd.** Concierge answers simple questions directly and hands project work to its worker, relaying plans and verified results in plain language.
 - **Small work stays small.** Clear, bounded changes take a fast path in one pass with no extra skills or sub-agents. Larger work gets a plan, the needed skills, and sub-agents only when a separate context earns its cost.
-- **Results you can check.** Every result states what changed, which checks ran, and what remains uncertain. Risky changes get independent review (or explicit disclosure when none is available). Hard stops report `blocked` instead of guessing.
+- **Results you can check.** Every result states what changed, which checks ran, concrete evidence proofs (such as before/after screenshots for frontend changes), and what remains uncertain. Risky changes get independent review (or explicit disclosure when none is available). Hard stops report `blocked` instead of guessing.
 - **Guided or hands-off.** Default `guided` mode asks when needed and pauses between phases. Say `"just handle it"` (or set `autonomy: "full"`) for unattended runs with every assumption listed under **Decided for you**. Copilot's own tool permissions always apply.
 - **Learns how you and your team work.** Personal preferences stay private in `~/.config/copilot-concierge/memory.json`; verified project facts live in plain Markdown at `docs/concierge/knowledge.md`; recurring rules and ordered SOPs become ordinary Copilot skills.
 - **Fits your team and CI.** Add custom agents, skills, SOPs and routing rules in standard `.github/` or `~/.copilot/` folders, or drive the same plugin unattended via the Copilot SDK.
@@ -31,7 +31,7 @@ copilot --agent copilot-concierge:concierge
 
 ### Google Antigravity
 
-Clone this repository (or extract `concierge-antigravity-0.15.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
+Clone this repository (or extract `concierge-antigravity-0.15.1.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
 
 ```sh
 agy plugin install /path/to/copilot-concierge/antigravity
@@ -55,7 +55,7 @@ Concierge ships **two agents** and **11 skills** on each platform (`copilot-conc
 | `constitution` | Eleven numbered Articles of engineering judgment (`skills/constitution/articles.md`) |
 | `scout` | Tickets, external references, private preferences (`memory.json`) and `docs/concierge/knowledge.md` |
 | `plan` | Short, source-grounded plans and `ask`/`auto` approval format |
-| `development` | Repo discovery, minimal code changes, Git commits/PRs and lean verification |
+| `development` | Repo discovery, minimal code changes, Git commits/PRs, lean verification and evidence proofs |
 | `debugging` | Reproducing faults, testing competing hypotheses and verifying minimal fixes |
 | `review` | Evidence-based review of plans and code changes |
 | `escalate` | Settling blockers in fixed order and running under `full` autonomy |
@@ -73,7 +73,7 @@ Skills supply procedures, never tools or permissions. [Handoff contract →](ref
 
 ## Verification status
 
-Static source checks, packaging checks and live model trials are kept separate. The current two-agent layout (`0.15.0`) has passed static checks and unit tests on Linux, macOS and Windows (Node 20 and 22) only—it has not yet been run against live models. Earlier live trials on releases `0.10.0`–`0.11.1` (three-tier layout) are summarized in [runtime verification](references/runtime-verification.md).
+Static source checks, packaging checks and live model trials are kept separate. The current two-agent layout (`0.15.1`) has passed static checks and unit tests on Linux, macOS and Windows (Node 20 and 22) only—it has not yet been run against live models. Earlier live trials on releases `0.10.0`–`0.11.1` (three-tier layout) are summarized in [runtime verification](references/runtime-verification.md).
 
 ## Working on Concierge
 

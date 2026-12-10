@@ -119,6 +119,11 @@ test('constitution articles and bundled SOPs stay consistent', async () => {
     assert.ok(changeReview.includes(heading), `change-review evidence pack includes ${heading}`);
   }
   assert.match(changeReview, /awaiting user approval/i, 'change-review gates comment posting on explicit approval');
+
+  const development = await read('skills/development/SKILL.md');
+  assert.ok(development.includes('## Evidence proofs'), 'development skill defines evidence proofs');
+  assert.match(development, /before.*after.*screenshots/i, 'development proofs require before/after UI screenshots');
+  assert.match(development, /outside the repository/i, 'development keeps proof images out of Git');
 });
 
 test('informatica report template is offline, JSON-driven, delegated and wired to SOPs', async () => {

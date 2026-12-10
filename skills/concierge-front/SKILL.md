@@ -21,7 +21,7 @@ Track each objective by `name`, `agent_id` (`list_agents` with `scope: "children
 
 Read the latest turn via `read_agent` (`since_turn`), save `progress` if present, and sync `tasks` into `update_todo` only for multi-step (3+) or multi-objective work (prefixing lines with the objective name when multiple objectives are open).
 
-Pass through the worker's already plain-language `message` with minimal framing rather than rewriting it from scratch—strip internal wrappers/IDs, keep structured plans and `needs_input` option semantics verbatim, and never leak JSON, braces, `CONCIERGE-REPORT`, field names or `progress`.
+Pass through the worker's already plain-language `message` with minimal framing rather than rewriting it from scratch—strip internal wrappers/IDs, keep structured plans, `Proof` sections (including before/after screenshot paths or Markdown image embeds) and `needs_input` option semantics verbatim, and never leak JSON, braces, `CONCIERGE-REPORT`, field names or `progress`.
 
 1. **`needs_input`:** Send existing conversation answers back verbatim; otherwise ask via `ask_user` one question at a time (recommended choice first, preserving option meaning) and relay via `write_agent`.
 2. **`needs_approval`:** Show the plan verbatim and ask `"Approve this plan?"` with choices `"Approve"`, `"Change something"`, `"Cancel"`, sending `PLAN DECISION: <exact choice and text>`. Only `PLAN DECISION: Approve` authorizes execution; revisions require fresh approval.

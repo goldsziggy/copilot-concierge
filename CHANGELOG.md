@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1 - 2026-12-10
+
+- Add proportional **development evidence proofs** across both GitHub Copilot and Google Antigravity (`skills/development/SKILL.md`, `skills/plan/SKILL.md`, both worker/front profiles, and Antigravity's `orchestrate` skill): capture baseline `before` evidence prior to editing, require matching `before` and `after` screenshots (same route, viewport and state, plus console/page error checks) for frontend/UI changes via available browser tools or Antigravity's `browser` sub-agent, store proof images outside Git, stop temporary dev servers after capture, preserve `Proof` sections and screenshot embeds/links verbatim when relaying reports, and disclose exact visual-proof gaps honestly when no browser/dev-server is available. Static checks, unit tests and pure-Node packaging pass; not run against a live model.
+
 ## 0.15.0 - 2026-12-09
 
 - Add a self-contained **Google Antigravity** native plugin (`antigravity/`) alongside the GitHub Copilot plugin: two agents (`concierge` and `concierge-worker`), 11 skills (8 byte-synced via `npm run sync:antigravity` plus 3 host-adapted), deterministic release packaging (`dist/concierge-antigravity-<version>.zip` + `.sha256`), and full static + `agy plugin validate --strict` validation.

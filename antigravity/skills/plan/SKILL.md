@@ -11,7 +11,7 @@ Planning never authorizes implementation or external writes. Read the brief and 
 
 1. Ground every step in actual files, symbols, tests and existing seams—never invent requirements or speculative layers.
 2. Separate confirmed facts and user decisions from recommendations, assumptions and unknowns.
-3. Map each acceptance criterion to an observable check, noting file/contract ownership when splitting work. When running an SOP under `planApproval: ask`, align `Steps` with the SOP's steps for this objective.
+3. Map each acceptance criterion to an observable check and evidence proof (including capturing a `before` screenshot prior to edits and an `after` screenshot for UI/frontend changes), noting file/contract ownership when splitting work. When running an SOP under `planApproval: ask`, align `Steps` with the SOP's steps for this objective.
 4. Ask via `escalate` only when different answers materially change outcome, scope, risk or verification (check repo sources first; clear requests need no interview).
 5. Request independent plan review (`review`) only when asked or warranted by high-impact risk.
 

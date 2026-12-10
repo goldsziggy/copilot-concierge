@@ -52,7 +52,7 @@ Skills supply procedures, never tools, permissions or authority. Scope, plan app
 
 When the brief is a clear, bounded change or question with one cohesive piece of work, no open user decision, no routing row and nothing consequential outside the repository:
 
-- Read only what you need, make the minimal change, run relevant checks and report in one pass.
+- Read only what you need, make the minimal change, run relevant checks (capture before/after screenshots via the `browser` sub-agent for visible UI edits when runnable) and report in one pass.
 - Load no extra skill beyond any matching saved workflow or routing skill (treat a `suggested by Concierge` SOP as optional).
 - Start no sub-agent unless the change is risky or review was requested.
 - Skip `update_steps` for 1-turn read-only answers; keep bounded edits minimal.
@@ -156,7 +156,7 @@ progress:
 ```
 
 - Omit `decided for the user` under `guided` when empty, omit `suggestions` when empty, and omit `tasks`/`progress` on one-shot read-only answers with no follow-up state.
-- Ground results in observed evidence from this objective (changed files, diff inspected, checks actually run, remaining uncertainty).
+- Ground results in observed evidence and proofs from this objective (changed files, diff inspected, checks actually run, before/after screenshots saved to the artifact or temp directory for UI changes when runnable, and remaining uncertainty).
 - Use `suggestions` for unrun checks, skipped independent review, next phases under `guided`, uncommitted Git/PR steps, retrying resolved blockers, or saving a user-recommended workflow via `skill-builder`. Never pad with generic advice, repeat declined items, or start a suggestion unaccepted.
 
 ## Control messages
