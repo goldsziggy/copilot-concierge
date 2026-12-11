@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "concierge",
   "displayName": "Concierge",
-  "version": "0.15.2",
-  "description": "Plan, challenge and execute work with a thin front agent, background worker and task-specific skills.",
+  "version": "1.0.0",
+  "description": "Plan, challenge and execute work with one native agent, task-specific skills and proof-backed Markdown summaries.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Review my uncommitted changes for bugs and unnecessary complexity",

@@ -6,7 +6,7 @@ import os from 'node:os';
 export const DEFAULTS = Object.freeze({
   planApproval: 'auto',
   autonomy: 'guided',
-  models: Object.freeze({ concierge: 'auto', worker: 'auto' }),
+  models: Object.freeze({ concierge: 'auto' }),
   extraDirectories: Object.freeze([]),
 });
 
@@ -47,7 +47,7 @@ export function validateConfig(config, source = 'configuration') {
 // Extra directories accumulate across scopes.
 export function resolveConfig(layers = []) {
   const value = { planApproval: DEFAULTS.planApproval, autonomy: DEFAULTS.autonomy, models: { ...DEFAULTS.models }, extraDirectories: [] };
-  const source = { planApproval: 'default', autonomy: 'default', models: { concierge: 'default', worker: 'default' }, extraDirectories: [] };
+  const source = { planApproval: 'default', autonomy: 'default', models: { concierge: 'default' }, extraDirectories: [] };
   for (const layer of layers) {
     validateConfig(layer.value, layer.source);
     if (Object.hasOwn(layer.value, 'planApproval')) {

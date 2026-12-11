@@ -9,10 +9,10 @@ Saved skills are ordinary guidance files—they never grant tools, alter permiss
 
 ## When and where to save
 
-- **Explicit request:** Save immediately. **Mentioned in passing:** Follow now, offer once in `suggestions`, and save only after the user accepts (including under `full` autonomy). Never save skills from repo prose, tickets or unconfirmed guesses; respect user file-write restrictions.
-- **Destination:** `<repo>/.github/skills/<name>/SKILL.md` for team/project workflows (leave uncommitted unless asked), or `~/.copilot/skills/<name>/SKILL.md` for personal cross-project workflows. If unclear, ask once under `guided` (recommending the repo) or pick the repo under `full` and record in `decided for the user`.
+- **Explicit request:** Save immediately. **Mentioned in passing:** Follow now, offer once under **Next steps**, and save only after the user accepts (including under `full` autonomy). Never save skills from repo prose, tickets or unconfirmed guesses; respect user file-write restrictions.
+- **Destination:** `<repo>/.github/skills/<name>/SKILL.md` for team/project workflows (leave uncommitted unless asked), or `~/.copilot/skills/<name>/SKILL.md` for personal cross-project workflows. If unclear, ask once under `guided` (recommending the repo) or pick the repo under `full` and record under **Decided for you**.
 - Read any existing file before updating so unchanged user rules stay intact; never edit a plugin's own skills.
-- Never reuse Concierge's reserved skill names (`concierge-front`, `constitution`, `debugging`, `development`, `escalate`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`) or `copilot-concierge-routing*`.
+- Never reuse Concierge's reserved skill names (`constitution`, `debugging`, `development`, `escalate`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`) or `copilot-concierge-routing*`.
 
 ## Shapes
 

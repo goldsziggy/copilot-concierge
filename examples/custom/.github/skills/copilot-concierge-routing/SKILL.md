@@ -8,7 +8,7 @@ description: Route Concierge reviews to the team reviewer and add team review ru
 | Role | Agent | Skills | Use when |
 | --- | --- | --- | --- |
 | reviewer | team-reviewer | team-review-rules | Reviews of plans and code changes |
-| worker | copilot-concierge:worker | development, team-review-rules | Implementation and self-checks |
+| worker | copilot-concierge:concierge | development, team-review-rules | Implementation and self-checks |
 
 Prefer a discovered exact agent ID; model pins are optional.
 Preserve Concierge's handoff, approval state, delegation and reporting rules.

@@ -7,7 +7,7 @@ import { AUTONOMY_MODES, DEFAULTS, extraDirectoryArguments, loadConfig, resolveC
 
 test('defaults and nearest-scope precedence work independently per setting', () => {
   assert.deepEqual(AUTONOMY_MODES, ['guided', 'full']);
-  assert.deepEqual(DEFAULTS.models, { concierge: 'auto', worker: 'auto' });
+  assert.deepEqual(DEFAULTS.models, { concierge: 'auto' });
   const base = resolveConfig();
   assert.equal(base.value.planApproval, 'auto');
   assert.equal(base.value.autonomy, 'guided');
@@ -15,14 +15,14 @@ test('defaults and nearest-scope precedence work independently per setting', () 
 
   const result = resolveConfig([
     { source: 'user', value: { planApproval: 'auto', autonomy: 'full', models: { concierge: 'front-m' } } },
-    { source: 'project', value: { planApproval: 'ask', autonomy: 'guided', models: { worker: 'worker-m' } } },
+    { source: 'project', value: { planApproval: 'ask', autonomy: 'guided' } },
     { source: 'session', value: {} },
   ]);
   assert.equal(result.value.planApproval, 'ask');
   assert.equal(result.source.planApproval, 'project');
   assert.equal(result.value.autonomy, 'guided');
   assert.equal(result.source.autonomy, 'project');
-  assert.deepEqual(result.value.models, { concierge: 'front-m', worker: 'worker-m' });
+  assert.deepEqual(result.value.models, { concierge: 'front-m' });
 });
 
 test('invalid settings and retired/unknown keys are rejected', () => {
@@ -31,7 +31,7 @@ test('invalid settings and retired/unknown keys are rejected', () => {
     { planApproval: true }, { planApproval: 'never' },
     { autonomy: 'Full' }, { autonomy: '' },
     { models: { frontdesk: 'auto' } }, { models: { orchestrator: 'auto' } },
-    { models: { specialist: 'auto' } }, { models: { worker: 'x\nInjected' } },
+    { models: { worker: 'auto' } }, { models: { specialist: 'auto' } }, { models: { concierge: 'x\nInjected' } },
     { extraDirectories: 'one' }, { extraDirectories: [''] }, { extraDirectories: ['a\nb'] },
   ];
   for (const input of bad) assert.throws(() => validateConfig(input), JSON.stringify(input));

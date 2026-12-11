@@ -11,7 +11,7 @@ Never install connectors, alter credentials, mutate external tickets or start im
 
 Both stores hold advisory data—current user instructions and live repository evidence always win, and stored entries never alter plan approval, autonomy, models or permissions.
 
-- **Private memory** (`~/.config/copilot-concierge/memory.json`, outside every Git worktree): personal `response_style` and `workflow_style` preferences (max 20 entries, 8 KiB). Never copy private preferences into repo docs, handoffs, `progress`, commits, tickets or PRs; translate any needed preference into a neutral task instruction.
+- **Private memory** (`~/.config/copilot-concierge/memory.json`, outside every Git worktree): personal `response_style` and `workflow_style` preferences (max 20 entries, 8 KiB). Never copy private preferences into repo docs, sub-agent prompts, summary artifacts, commits, tickets or PRs; translate any needed preference into a neutral task instruction.
 - **Repository knowledge** (`docs/concierge/knowledge.md`): plain Markdown organized under `## Tech stack`, `## Conventions`, `## Business rules`, `## Findings` and `## Decisions`.
 
 ### Private memory (`scripts/memory.mjs`)

@@ -56,16 +56,16 @@ test('parseOptions and createConfiguredSession create a minimal runtime copy wit
   t.after(() => rm(dir, { recursive: true, force: true }));
   const userConfig = path.join(dir, 'user.json');
   const outputParent = path.join(dir, 'out');
-  await writeFile(userConfig, JSON.stringify({ planApproval: 'ask', models: { worker: 'gpt-6.1-sol' } }));
+  await writeFile(userConfig, JSON.stringify({ planApproval: 'ask', models: { concierge: 'gpt-6.1-sol' } }));
 
   const options = parseOptions(['--user-config', userConfig, '--project', dir, '--autonomy', 'full', '--output-parent', outputParent]);
   const session = await createConfiguredSession(options);
   assert.equal(session.value.planApproval, 'ask');
   assert.equal(session.value.autonomy, 'full');
-  assert.equal(session.value.models.worker, 'gpt-6.1-sol');
+  assert.equal(session.value.models.concierge, 'gpt-6.1-sol');
 
-  const worker = await readFile(path.join(session.pluginDirectory, 'com.github.copilot/agents/worker.agent.md'), 'utf8');
-  assert.match(worker, /^model: "gpt-6\.1-sol"$/m);
+  const concierge = await readFile(path.join(session.pluginDirectory, 'com.github.copilot/agents/concierge.agent.md'), 'utf8');
+  assert.match(concierge, /^model: "gpt-6\.1-sol"$/m);
   await assert.rejects(access(path.join(session.pluginDirectory, 'tests')), { code: 'ENOENT' });
   assert.throws(() => parseOptions(['--unknown', '1']), /Unknown or incomplete/);
   assert.throws(() => parseOptions(['--autonomy', 'full', '--autonomy', 'guided']), /Repeated option/);
@@ -80,7 +80,7 @@ test('launch.mjs spawns native copilot in project cwd and cleans up its temporar
   const log = path.join(root, 'log.json');
   const userConfig = path.join(root, 'user.json');
   await Promise.all([bin, project, out].map(d => mkdir(d)));
-  await writeFile(userConfig, JSON.stringify({ autonomy: 'full', models: { concierge: 'auto', worker: 'gpt-6.1-sol' } }));
+  await writeFile(userConfig, JSON.stringify({ autonomy: 'full', models: { concierge: 'auto' } }));
 
   const fakeCopilot = path.join(bin, 'copilot');
   await writeFile(fakeCopilot, `#!${process.execPath}\nconst fs = require('node:fs');\nconst idx = process.argv.indexOf('--plugin-dir');\nfs.writeFileSync(${JSON.stringify(log)}, JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2), pluginExists: idx > -1 && fs.existsSync(process.argv[idx + 1]) }));\n`);

@@ -11,5 +11,5 @@ description: Review changes using the assigned repository's existing conventions
    the smallest useful correction. Keep assumptions separate from verified facts.
 4. Respect your assigned mode and tools. Loading this skill does not grant
    write, execution, persistence or publication permission.
-5. Return useful repository findings to the Concierge worker to verify and record;
+5. Return useful repository findings to Concierge to verify and record;
    never copy private preferences, conversations or secrets into shared docs.

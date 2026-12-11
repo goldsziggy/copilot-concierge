@@ -35,7 +35,7 @@ for (const [label, eol] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     const dir = await fixture(t, eol);
     const result = runValidate(dir);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Package checks passed: 11 skills, 2 agents/);
+    assert.match(result.stdout, /Package checks passed: 10 skills, 1 agents/);
   });
 }
 
@@ -49,19 +49,19 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /marketplace\.json differs/);
   await writeFile(catalogFile, catalogOrig);
 
-  // Narrowed worker tools
-  const workerFile = path.join(dir, 'com.github.copilot/agents/worker.agent.md');
-  const workerOrig = await readFile(workerFile, 'utf8');
-  await writeFile(workerFile, workerOrig.replace('user-invocable: false', 'user-invocable: false\ntools: [view]'));
-  assert.match(runValidate(dir).stderr, /worker must not restrict tools/);
-  await writeFile(workerFile, workerOrig);
+  // Narrowed concierge tools
+  const conciergeFile = path.join(dir, 'com.github.copilot/agents/concierge.agent.md');
+  const conciergeOrig = await readFile(conciergeFile, 'utf8');
+  await writeFile(conciergeFile, conciergeOrig.replace('user-invocable: true', 'user-invocable: true\ntools: [view]'));
+  assert.match(runValidate(dir).stderr, /concierge must not restrict tools/);
+  await writeFile(conciergeFile, conciergeOrig);
 
-  // Third shipped agent
+  // Second shipped agent
   const extraAgent = path.join(dir, 'com.github.copilot/agents/reviewer.agent.md');
-  await writeFile(extraAgent, workerOrig.replace('name: worker', 'name: reviewer'));
-  const third = runValidate(dir).stderr;
-  assert.match(third, /Concierge ships two agents/);
-  assert.match(third, /Expected 2 agents; found 3/);
+  await writeFile(extraAgent, conciergeOrig.replace('name: concierge', 'name: reviewer'));
+  const second = runValidate(dir).stderr;
+  assert.match(second, /Concierge ships one agent/);
+  assert.match(second, /Expected 1 agent; found 2/);
   await rm(extraAgent);
 
   // Malformed bundled SOP & unknown Article citation
@@ -80,17 +80,12 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /Expected 11 Articles in skills\/constitution\/articles\.md; found 10/);
   await writeFile(articlesFile, articlesOrig);
 
-  // Missing bundled SOP in Copilot concierge profile and OS-specific skill leak
-  const conciergeFile = path.join(dir, 'com.github.copilot/agents/concierge.agent.md');
-  const conciergeOrig = await readFile(conciergeFile, 'utf8');
-  await writeFile(conciergeFile, conciergeOrig.replace('`change-review`, ', ''));
-  assert.match(runValidate(dir).stderr, /com\.github\.copilot\/agents\/concierge\.agent\.md: missing bundled SOP "change-review"/);
-  await writeFile(conciergeFile, conciergeOrig);
-  const frontFile = path.join(dir, 'skills/concierge-front/SKILL.md');
-  const frontOrig = await readFile(frontFile, 'utf8');
-  await writeFile(frontFile, frontOrig + '\nUse PowerShell here.\n');
+  // OS-specific skill leak
+  const devFile = path.join(dir, 'skills/development/SKILL.md');
+  const devOrig = await readFile(devFile, 'utf8');
+  await writeFile(devFile, devOrig + '\nUse PowerShell here.\n');
   assert.match(runValidate(dir).stderr, /must stay OS\/vendor-neutral/);
-  await writeFile(frontFile, frontOrig);
+  await writeFile(devFile, devOrig);
 
   // Broken Markdown section anchor
   const readmeFile = path.join(dir, 'README.md');

@@ -4,14 +4,14 @@
     "name": "goldsziggy"
   },
   "metadata": {
-    "description": "Concierge: native agents and skills for GitHub Copilot."
+    "description": "Concierge: one native agent and task-specific skills for GitHub Copilot."
   },
   "plugins": [
     {
       "name": "copilot-concierge",
       "source": "./",
-      "version": "0.15.2",
-      "description": "Concierge: plan, challenge and execute work with native agents and task-specific skills.",
+      "version": "1.0.0",
+      "description": "Concierge: plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
       "repository": "https://github.com/goldsziggy/copilot-concierge",
       "strict": true
     }

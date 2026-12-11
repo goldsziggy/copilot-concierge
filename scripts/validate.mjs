@@ -34,7 +34,7 @@ export function expectedCatalog(manifest) {
   return {
     name: 'copilot-concierge',
     owner: { name: 'goldsziggy' },
-    metadata: { description: 'Concierge: native agents and skills for GitHub Copilot.' },
+    metadata: { description: 'Concierge: one native agent and task-specific skills for GitHub Copilot.' },
     plugins: [{
       name: manifest.name,
       source: './',
@@ -186,51 +186,29 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
       agentBodies[name] = text;
 
       if (name === 'concierge') {
-        if (path.basename(file) !== 'concierge.md') fail(`${relative}: Concierge entry filename must be concierge.md`);
-        if (mainAgent !== 'true' || subagent !== 'false') fail(`${relative}: Concierge entry must set mainAgent: true and subagent: false`);
-        if (inheritMcp !== 'false') fail(`${relative}: Concierge entry must set inheritMcp: false`);
-        for (const forbidden of ['edit_file', 'write_file', 'run_command', 'search_web', 'call_mcp_tool']) {
-          if (tools?.includes(forbidden)) fail(`${relative}: Concierge entry must not declare work tool "${forbidden}"`);
+        if (path.basename(file) !== 'concierge.md') fail(`${relative}: Concierge agent filename must be concierge.md`);
+        if (mainAgent !== 'true' || subagent !== 'false') fail(`${relative}: Concierge agent must set mainAgent: true and subagent: false`);
+        if (inheritMcp !== 'true') fail(`${relative}: Concierge agent must set inheritMcp: true`);
+        for (const required of ['read_file', 'edit_file', 'write_file', 'run_command', 'ask_question', 'invoke_subagent', 'send_message', 'update_steps']) {
+          if (!tools?.includes(required)) fail(`${relative}: Concierge agent needs ${required}`);
         }
-        for (const required of ['read_file', 'invoke_subagent', 'send_message', 'manage_subagents', 'ask_question', 'update_steps']) {
-          if (!tools?.includes(required)) fail(`${relative}: Concierge entry needs ${required}`);
-        }
-        if (Buffer.byteLength(text) >= 5000) fail(`${relative}: Concierge entry must stay under 5 KB`);
-      } else if (name === 'concierge-worker') {
-        if (path.basename(file) !== 'concierge-worker.md') fail(`${relative}: Concierge worker filename must be concierge-worker.md`);
-        if (mainAgent !== 'false' || subagent !== 'true') fail(`${relative}: Concierge worker must set mainAgent: false and subagent: true`);
-        if (model !== 'inherit') fail(`${relative}: Concierge worker must set model: inherit`);
-        if (inheritMcp !== 'true') fail(`${relative}: Concierge worker must set inheritMcp: true`);
-        if (tools?.includes('ask_question')) fail(`${relative}: Concierge worker must not call ask_question directly`);
-        for (const required of ['read_file', 'edit_file', 'write_file', 'run_command', 'invoke_subagent', 'send_message']) {
-          if (!tools?.includes(required)) fail(`${relative}: Concierge worker needs ${required}`);
-        }
-        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge worker must stay under 16 KB`);
+        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge agent must stay under 16 KB`);
       } else {
-        fail(`${relative}: Antigravity Concierge ships two agents, concierge and concierge-worker`);
+        fail(`${relative}: Antigravity Concierge ships one agent, concierge`);
       }
     }
 
     await validateMarkdownLinks(file, text, relative, fail);
   }
 
-  if (agents !== 2) fail(`antigravity: Expected 2 agents; found ${agents}`);
-  if (agentBodies.concierge && agentBodies['concierge-worker']) {
-    const front = [...new Set(tableSkills(agentBodies.concierge))];
-    const back = [...new Set(tableSkills(agentBodies['concierge-worker']))];
-    for (const name of front) if (back.includes(name)) fail(`antigravity: Skill "${name}" listed in both concierge and concierge-worker tables`);
-    const listed = [...front, ...back].sort();
+  if (agents !== 1) fail(`antigravity: Expected 1 agent; found ${agents}`);
+  if (agentBodies.concierge) {
+    const listed = [...new Set(tableSkills(agentBodies.concierge))].sort();
     const sorted = [...shippedSkills].sort();
-    if (listed.join() !== sorted.join()) fail(`antigravity: Agent skill tables (${listed.join(', ')}) differ from shipped skills (${sorted.join(', ')})`);
+    if (listed.join() !== sorted.join()) fail(`antigravity: Agent skill table (${listed.join(', ')}) differs from shipped skills (${sorted.join(', ')})`);
   }
   if (copilotSkills && [...shippedSkills].sort().join() !== [...copilotSkills].sort().join()) {
     fail(`antigravity: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from Copilot skills (${[...copilotSkills].sort().join(', ')})`);
-  }
-
-  if (agentBodies.concierge) {
-    for (const title of BUNDLED_SOPS) {
-      if (!agentBodies.concierge.includes(`\`${title}\``)) fail(`antigravity/agents/concierge.md: missing bundled SOP "${title}"`);
-    }
   }
 
   for (const problem of await compareSharedAntigravity(root)) fail(problem);
@@ -301,21 +279,12 @@ export async function validateRoot(root) {
         if (model !== 'auto') fail(`${relative}: shipped agents prefer Copilot Fusion (model: auto)`);
         if (name === 'concierge') {
           entryAgents++;
-          if (path.basename(file) !== 'concierge.agent.md') fail(`${relative}: Concierge entry filename must be concierge.agent.md`);
-          if (userInvocable !== 'true') fail(`${relative}: Concierge entry must be user-invocable`);
-          if (!tools || /\b(view|rg|grep|glob|bash|powershell|apply_patch|edit|create|web_fetch)\b/.test(tools)) {
-            fail(`${relative}: Concierge entry must list only control tools`);
-          }
-          for (const control of ['skill', 'task', 'read_agent', 'write_agent', 'ask_user', 'update_todo']) {
-            if (!new RegExp(`\\b${control}\\b`).test(tools ?? '')) fail(`${relative}: Concierge entry needs ${control}`);
-          }
-          if (Buffer.byteLength(text) >= 5000) fail(`${relative}: Concierge entry must stay under 5 KB`);
-        } else if (name === 'worker') {
-          if (userInvocable !== 'false') fail(`${relative}: only Concierge may be user-invocable`);
-          if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: worker must not restrict tools; its sub-agents inherit through it`);
-          if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge worker must stay under 16 KB`);
+          if (path.basename(file) !== 'concierge.agent.md') fail(`${relative}: Concierge agent filename must be concierge.agent.md`);
+          if (userInvocable !== 'true') fail(`${relative}: Concierge agent must be user-invocable`);
+          if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: concierge must not restrict tools; its sub-agents inherit through it`);
+          if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge agent must stay under 16 KB`);
         } else {
-          fail(`${relative}: Concierge ships two agents, concierge and worker`);
+          fail(`${relative}: Concierge ships one agent, concierge`);
         }
       } else if (tools && /\b(task|list_agents|read_agent|write_agent|update_todo|exit_plan_mode|ask_user)\b/.test(tools)) {
         fail(`${relative}: example agent has agent-control tools`);
@@ -326,17 +295,14 @@ export async function validateRoot(root) {
     await validateMarkdownLinks(file, text, relative, fail);
   }
 
-  if (agents !== 2) fail(`Expected 2 agents; found ${agents}`);
-  if (entryAgents !== 1) fail(`Expected one Concierge entry agent; found ${entryAgents}`);
+  if (agents !== 1) fail(`Expected 1 agent; found ${agents}`);
+  if (entryAgents !== 1) fail(`Expected one Concierge agent; found ${entryAgents}`);
 
-  // Every shipped skill must be reachable from exactly one agent's skill table.
-  if (agentBodies.concierge && agentBodies.worker) {
-    const front = [...new Set(tableSkills(agentBodies.concierge))];
-    const back = [...new Set(tableSkills(agentBodies.worker))];
-    for (const name of front) if (back.includes(name)) fail(`Skill "${name}" listed in both concierge and worker tables`);
-    const listed = [...front, ...back].sort();
+  // Every shipped skill must be reachable from concierge's skill table.
+  if (agentBodies.concierge) {
+    const listed = [...new Set(tableSkills(agentBodies.concierge))].sort();
     const sorted = [...shippedSkills].sort();
-    if (listed.join() !== sorted.join()) fail(`Agent skill tables (${listed.join(', ')}) differ from shipped skills (${sorted.join(', ')})`);
+    if (listed.join() !== sorted.join()) fail(`Agent skill table (${listed.join(', ')}) differs from shipped skills (${sorted.join(', ')})`);
   }
 
   // Bundled SOPs under skills/sops/procedures/.
@@ -348,7 +314,6 @@ export async function validateRoot(root) {
     const text = await readFile(path.join(bundledDir, `${title}.md`), 'utf8');
     for (const problem of sopProblems(text)) fail(`skills/sops/procedures/${title}.md: ${problem}`);
     if (!sopsSkill.includes(`\`procedures/${title}.md\``)) fail(`skills/sops/SKILL.md: table does not list procedures/${title}.md`);
-    if (agentBodies.concierge && !agentBodies.concierge.includes(`\`${title}\``)) fail(`com.github.copilot/agents/concierge.agent.md: missing bundled SOP "${title}"`);
     for (const [, number] of text.matchAll(/Article (\d+)/g)) {
       if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) fail(`skills/sops/procedures/${title}.md: cites unknown Article ${number}`);
     }

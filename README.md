@@ -2,20 +2,20 @@
 
 <img src="assets/concierge-copilot.png" alt="Concierge robot receptionist in navy, white and teal" width="128" align="right">
 
-Tell Concierge what you want done. It answers simple questions itself, briefs a worker for everything else, keeps you informed in one conversation, and comes back with a result you can check.
+Tell Concierge what you want done. One native agent answers simple questions directly, takes a fast path for small changes, loads task-specific skills on demand for larger work, and finishes with a proof-backed Markdown summary you can review.
 
-Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships two agent profiles and 11 skills running on the host's own agents, tools and permissions.
+Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships **one agent** and **10 skills** running directly on the host's own tools and permissions.
 
-The main branch tracks **0.15.2**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
+The main branch tracks **1.0.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
 ## Why choose Concierge
 
-- **One conversation, not a crowd.** Concierge answers simple questions directly and hands project work to its worker, relaying plans and verified results in plain language.
-- **Small work stays small.** Clear, bounded changes take a fast path in one pass with no extra skills or sub-agents. Larger work gets a plan, the needed skills, and sub-agents only when a separate context earns its cost.
-- **Results you can check.** Every result states what changed, which checks ran, concrete evidence proofs (such as before/after screenshots for frontend changes), and what remains uncertain. Risky changes get independent review (or explicit disclosure when none is available). Hard stops report `blocked` instead of guessing.
-- **Guided or hands-off.** Default `guided` mode asks when needed and pauses between phases. Say `"just handle it"` (or set `autonomy: "full"`) for unattended runs with every assumption listed under **Decided for you**. Copilot's own tool permissions always apply.
-- **Learns how you and your team work.** Personal preferences stay private in `~/.config/copilot-concierge/memory.json`; verified project facts live in plain Markdown at `docs/concierge/knowledge.md`; recurring rules and ordered SOPs become ordinary Copilot skills.
-- **Fits your team and CI.** Add custom agents, skills, SOPs and routing rules in standard `.github/` or `~/.copilot/` folders, or drive the same plugin unattended via the Copilot SDK.
+- **One agent, zero relay tax.** No front-to-worker hops or protocol wrappers—Concierge works directly on the root session (so Copilot Fusion and Antigravity's native Artifacts work out of the box), spawning generic sub-agents only when a separate context earns its cost.
+- **Small work stays small.** Clear, bounded changes take a fast path in one pass with no extra skills or sub-agents. Larger work loads the needed skills on demand.
+- **Proof-backed summaries you can check.** Verified project work finishes with a clean Markdown summary artifact (outside Git) stating what changed, which checks ran, concrete evidence proofs (such as matching before/after screenshots for UI changes), and what remains uncertain. Risky changes get independent review (or explicit disclosure when none is available).
+- **Guided or hands-off.** Default `guided` mode asks when needed. Say `"just handle it"` (or set `autonomy: "full"`) for unattended runs with every assumption listed under **Decided for you**. Host tool permissions always apply.
+- **Learns how you and your team work.** Personal preferences stay private in `~/.config/copilot-concierge/memory.json`; verified project facts live in plain Markdown at `docs/concierge/knowledge.md`; recurring rules and ordered SOPs become ordinary skills.
+- **Fits your team and CI.** Add custom agents, skills, SOPs and routing rules in standard `.github/`, `.agents/`, `~/.copilot/`, or `~/.gemini/config/` folders, or drive the plugin unattended via the Copilot SDK or Antigravity CLI.
 
 ## Get started
 
@@ -31,7 +31,7 @@ copilot --agent copilot-concierge:concierge
 
 ### Google Antigravity
 
-Clone this repository (or extract `concierge-antigravity-0.15.2.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
+Clone this repository (or extract `concierge-antigravity-1.0.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
 
 ```sh
 agy plugin install /path/to/copilot-concierge/antigravity
@@ -42,12 +42,9 @@ In the Antigravity app or CLI (`/agents`), select **concierge** as your session 
 
 ## How it works
 
-![Concierge two-agent architecture: Concierge handles simple questions directly and briefs the worker for project work, which takes a fast path for small work or loads skills and optional sub-agents for larger work.](assets/orchestration.svg)
+![Concierge single-agent architecture: Concierge handles simple questions directly, takes a fast path for small work, or loads task-specific skills and optional generic sub-agents for larger work, finishing with a proof-backed Markdown summary artifact.](assets/orchestration.svg)
 
-Concierge ships **two agents** and **11 skills** on each platform (`copilot-concierge:concierge` / `copilot-concierge:worker` for GitHub Copilot; `concierge` / `concierge-worker` in `antigravity/` for Google Antigravity, sharing 8 platform-neutral skills byte-for-byte plus 3 host-adapted skills):
-
-- **Concierge** (`copilot-concierge:concierge` or `concierge`) is the front agent you talk to. It answers simple questions directly and uses its `concierge-front` skill to brief the worker and relay reports in plain language, ending terminal relays with `CONCIERGE-RESULT: <done|blocked|cancelled|needs_approval> <objective-id>`.
-- **The worker** (`copilot-concierge:worker` or `concierge-worker`) owns each objective directly, taking the fast path for small work and loading skills on demand for everything else:
+Concierge ships **one agent** (`copilot-concierge:concierge` for GitHub Copilot; `concierge` in `antigravity/` for Google Antigravity) and **10 skills** on each platform (8 platform-neutral skills synced byte-for-byte plus 2 host-adapted skills, `orchestrate` and `skill-builder`):
 
 | Skill | Used for |
 | --- | --- |
@@ -59,21 +56,21 @@ Concierge ships **two agents** and **11 skills** on each platform (`copilot-conc
 | `debugging` | Reproducing faults, testing competing hypotheses and verifying minimal fixes |
 | `review` | Evidence-based review of plans and code changes |
 | `escalate` | Settling blockers in fixed order and running under `full` autonomy |
-| `orchestrate` | Sub-agent handoffs, customer routing charters and follow-up suggestions |
-| `skill-builder` | Saving recurring team/personal workflows and SOPs as Copilot skills |
+| `orchestrate` | Optional generic sub-agents, customer routing tables, independent review and surfacing proofs |
+| `skill-builder` | Saving recurring team/personal workflows and SOPs as reusable skills |
 
-Skills supply procedures, never tools or permissions. [Handoff contract →](references/handoff.md)
+Skills supply procedures, never tools or permissions. [Workflow & delegation guide →](references/handoff.md)
 
 ## Control, learning and customization
 
 - **Configuration & autonomy:** Optional `.copilot-concierge/config.json` and `~/.config/copilot-concierge/config.json` configure `planApproval` (`auto` | `ask`) and `autonomy` (`guided` | `full`). [Configuration, approval and autonomy →](references/configuration.md)
 - **Memory, knowledge & workflows:** Plain-Markdown `docs/concierge/knowledge.md`, cross-platform Node `memory.json` outside Git, and saved skills/SOPs. [Memory and knowledge →](references/memory-and-knowledge.md)
-- **Make it yours:** Add custom agents, skills, SOPs and `copilot-concierge-routing` charters, and check them with `npm run check:custom`. [Customizing Concierge →](references/customizing.md)
-- **SDK automation:** Drive the same plugin unattended from a Copilot SDK client. [SDK automation →](references/sdk-automation.md)
+- **Make it yours:** Add custom agents, skills, SOPs and `copilot-concierge-routing` / `concierge-routing` charters, and check them with `npm run check:custom`. [Customizing Concierge →](references/customizing.md)
+- **SDK automation:** Drive the plugin unattended from a Copilot SDK client or `agy -p`. [SDK automation →](references/sdk-automation.md)
 
 ## Verification status
 
-Static source checks, packaging checks and live model trials are kept separate. The current two-agent layout (`0.15.2`) has passed static checks and unit tests on Linux, macOS and Windows (Node 20 and 22) only—it has not yet been run against live models. Earlier live trials on releases `0.10.0`–`0.11.1` (three-tier layout) are summarized in [runtime verification](references/runtime-verification.md).
+Static source checks, packaging checks and live model trials are kept separate. The `1.0.0` single-agent layout has passed static checks and unit tests on Linux, macOS and Windows (Node 20 and 22) and `agy plugin validate --strict` only—it has not yet been run against live models. Earlier historical trials on `0.10.0`–`0.11.1` are summarized in [runtime verification](references/runtime-verification.md).
 
 ## Working on Concierge
 
@@ -87,7 +84,7 @@ npm run check:custom -- examples/custom
 npm run package
 ```
 
-[Install](references/install.md) · [Configuration](references/configuration.md) · [Customizing](references/customizing.md) · [Memory & knowledge](references/memory-and-knowledge.md) · [Handoff](references/handoff.md) · [SDK automation](references/sdk-automation.md) · [Releasing](references/releasing.md) · [Runtime verification](references/runtime-verification.md) · [Sample prompts](examples/requests.md)
+[Install](references/install.md) · [Configuration](references/configuration.md) · [Customizing](references/customizing.md) · [Memory & knowledge](references/memory-and-knowledge.md) · [Workflow](references/handoff.md) · [SDK automation](references/sdk-automation.md) · [Releasing](references/releasing.md) · [Runtime verification](references/runtime-verification.md) · [Sample prompts](examples/requests.md)
 
 ## License
 

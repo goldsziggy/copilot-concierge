@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { agentId, checkRoots, CONCIERGE_ROLES, CONCIERGE_SKILLS, CONCIERGE_WORKERS, routingRows, sopProblems } from '../scripts/check-custom.mjs';
+import { agentId, checkRoots, CONCIERGE_AGENTS, CONCIERGE_ROLES, CONCIERGE_SKILLS, routingRows, sopProblems } from '../scripts/check-custom.mjs';
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const agent = (description, extra = '') => `---\nname: x\ndescription: ${description}\nmodel: gpt-6-luna\n${extra}---\n\nCharter.\n`;
@@ -45,24 +45,24 @@ test('examples/custom starter passes checkRoots with zero errors and warnings', 
 test('checkRoots catches invalid YAML, reserved name collisions, duplicates, missing routes and bundled SOP overrides', async t => {
   const root = await project(t, {
     '.github/agents/bad.agent.md': agent('Internal: unquoted colon'),
-    '.github/agents/worker.agent.md': agent('"Collision with worker."'),
+    '.github/agents/concierge.agent.md': agent('"Collision with concierge."'),
     '.github/skills/review/SKILL.md': skill('review'),
     '.github/skills/mismatch/SKILL.md': skill('other-name'),
     '.github/skills/sop-change-review/SKILL.md': `---\nname: sop-change-review\ndescription: "SOP: custom change review."\n---\n\n${validSop}`,
-    '.github/skills/copilot-concierge-routing/SKILL.md': `${skill('copilot-concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| worker | copilot-concierge:worker | development, missing-skill | |\n| payments | acme-pay | | |\n`,
+    '.github/skills/copilot-concierge-routing/SKILL.md': `${skill('copilot-concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| worker | copilot-concierge:concierge | development, missing-skill | |\n| payments | acme-pay | | |\n`,
   });
   const result = await checkRoots([root]);
   const errors = result.errors.join('\n');
   const warnings = result.warnings.join('\n');
   assert.match(errors, /quote the value of "description"/);
-  assert.match(errors, /agent ID "worker" is a Concierge agent name/);
+  assert.match(errors, /agent ID "concierge" is a Concierge agent name/);
   assert.match(errors, /"review" is a Concierge skill name/);
   assert.match(errors, /name must match its folder/);
   assert.match(warnings, /replaces Concierge's bundled "change-review" SOP/);
   assert.match(warnings, /skill "missing-skill" was not found/);
   assert.match(warnings, /agent "acme-pay" was not found/);
   assert.match(warnings, /new role "payments" needs a "Use when"/);
-  assert.deepEqual(CONCIERGE_WORKERS, ['worker']);
+  assert.deepEqual(CONCIERGE_AGENTS, ['concierge']);
   assert.ok(CONCIERGE_ROLES.includes('reviewer'));
   assert.ok(CONCIERGE_SKILLS.includes('development'));
 });
@@ -80,18 +80,18 @@ test('plugin namespaces resolve cleanly for team plugins', async t => {
   assert.deepEqual(result.agents, ['team-tools:auditor']);
 });
 
-test('checkRoots supports Antigravity roots, concierge-routing, concierge-worker and YAML block-list tools', async t => {
+test('checkRoots supports Antigravity roots, concierge-routing and YAML block-list tools', async t => {
   const root = await project(t, {
     '.agents/agents/security-reviewer.md': `---\nname: security-reviewer\ndescription: "Read-only security reviewer."\nmodel: inherit\ntools:\n  - read_file\n---\n\nCharter.\n`,
     '.agents/agents/bad-subagent.md': `---\nname: bad-subagent\ndescription: "Over-privileged subagent."\nmodel: inherit\ntools:\n  - read_file\n  - invoke_subagent\n---\n\nCharter.\n`,
-    '.agents/agents/concierge-worker.md': agent('"Reserved collision."'),
+    '.agents/agents/concierge.md': agent('"Reserved collision."'),
     '.agents/skills/sec-rules/SKILL.md': skill('sec-rules'),
-    '.agents/skills/concierge-routing/SKILL.md': `${skill('concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | security-reviewer | sec-rules | Security checks |\n| worker | concierge-worker | development | Default implementation |\n`,
+    '.agents/skills/concierge-routing/SKILL.md': `${skill('concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | security-reviewer | sec-rules | Security checks |\n| worker | concierge | development | Default implementation |\n`,
   });
   const result = await checkRoots([root]);
-  assert.match(result.errors.join('\n'), /agent ID "concierge-worker" is a Concierge agent name/);
-  assert.match(result.warnings.join('\n'), /bad-subagent\.md: sub-agents should report to the worker/);
-  assert.doesNotMatch(result.warnings.join('\n'), /concierge-worker.*was not found/);
+  assert.match(result.errors.join('\n'), /agent ID "concierge" is a Concierge agent name/);
+  assert.match(result.warnings.join('\n'), /bad-subagent\.md: sub-agents should report to Concierge/);
+  assert.doesNotMatch(result.warnings.join('\n'), /concierge.*was not found/);
   assert.doesNotMatch(result.warnings.join('\n'), /security-reviewer.*was not found/);
   assert.equal(result.routing.length, 1);
 });

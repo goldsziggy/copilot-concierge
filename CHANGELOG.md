@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 - 2026-12-11
+
+- Breaking: simplify Concierge to **one native agent (`concierge`) and 10 on-demand skills** on both GitHub Copilot and Google Antigravity, retiring `worker.agent.md`, `concierge-worker.md`, `concierge-front`, `CONCIERGE-BRIEF`, `CONCIERGE-REPORT`, `CONCIERGE-RESULT`, `models.worker`, and the front-to-worker relay/rollover layer. Because `concierge` now runs directly on the root session, Copilot Fusion (`model: auto`) routes execution natively and Antigravity's native Artifacts and `browser` screenshots work without double-hop stranding.
+- Replace `CONCIERGE-RESULT` with a **proof-backed Markdown summary artifact** for substantial/verified project work (user-facing Artifact on Antigravity; untracked `summary.md` outside Git on Copilot) covering Changes, Proof (commands/outputs and inline `before`/`after` UI screenshots), Decided for you, Gaps & uncertainty, and Next steps.
+- Simplify `orchestrate` for lightweight, optional delegation to generic host sub-agents (and customer-routed custom agents via `copilot-concierge-routing` / `concierge-routing`, with `concierge` / `copilot-concierge:concierge` keeping execution direct) while keeping independent review and proof/screenshot surfacing guardrails intact.
+- Update `scripts/validate.mjs`, `scripts/check-custom.mjs`, `scripts/lib/config.mjs`, `scripts/lib/package.mjs`, all test suites, `assets/orchestration.svg`, `AGENTS.md`, `README.md`, `references/`, and `examples/` for `1.0.0`. Static checks, unit tests, pure-Node packaging, and `agy plugin validate --strict` pass; not run against a live model.
+
 ## 0.15.2 - 2026-12-10
 
 - Guarantee evidence packs and UI screenshots surface out of sub-agents to Concierge and render in a quick Markdown view on both GitHub Copilot and Google Antigravity: require sub-agents (`orchestrate`) to return exact proof/screenshot file paths and require the worker (`development`) to verify them on disk, copy them into one stable proof directory outside Git, write a plain `evidence.md` alongside visual/multi-item proofs, and report exact verified paths under a dedicated `evidence:` block in `CONCIERGE-REPORT`; update `concierge-front` on both platforms to render a short inline `### Evidence` Markdown block (checks, before/after image embeds, and links/paths) whenever `evidence:` is present. Static checks, unit tests and pure-Node packaging pass; not run against a live model.

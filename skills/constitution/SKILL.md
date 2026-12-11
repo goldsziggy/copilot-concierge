@@ -1,6 +1,6 @@
 ---
 name: constitution
-description: Concierge's constitution - eleven Articles of engineering judgment that apply to all work beyond the fast path and that SOPs and saved skills cite by number. Use as the Concierge worker before designing, changing or reviewing code, and whenever a step or skill cites an Article.
+description: Concierge's constitution - eleven Articles of engineering judgment that apply to all work beyond the fast path and that SOPs and saved skills cite by number. Use before designing, changing or reviewing code, and whenever a step or skill cites an Article.
 ---
 
 # Constitution
@@ -25,5 +25,5 @@ Eleven numbered Articles guide engineering judgment beyond the fast path. Use th
 
 - **Fast-path baseline:** Articles 1, 6, 7 and 11 apply to all work—finish one unit at a time, make the smallest change that works, test business logic rather than framework glue, and stop once verified.
 - **Resolving tension:** Prefer the simpler design (Article 1), and never trade away real verification (Article 6).
-- **Reporting & handoffs:** In `message`, cite only Articles that actually changed a decision (`Title (Article N)`). Pass applicable Articles to sub-agents by number and rule in `CONCIERGE-HANDOFF` `scope`.
-- **Scope boundary:** Articles guide judgment, never widen scope or override user instructions, plan approval, autonomy, file-write restrictions or host tool permissions. Put out-of-scope improvements in `suggestions`.
+- **Reporting & delegation:** In replies and summary artifacts, cite only Articles that actually changed a decision (`Title (Article N)`). Pass applicable Articles to sub-agents by number and rule when delegating.
+- **Scope boundary:** Articles guide judgment, never widen scope or override user instructions, plan approval, autonomy, file-write restrictions or host tool permissions. Put out-of-scope improvements under **Next steps**.

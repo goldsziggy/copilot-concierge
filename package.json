@@ -1,10 +1,10 @@
 {
   "name": "copilot-concierge",
-  "version": "0.15.2",
+  "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Concierge: plan, challenge and execute work with native agents and task-specific skills.",
+  "description": "Concierge: plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
   "engines": {
     "node": ">=20"
   },

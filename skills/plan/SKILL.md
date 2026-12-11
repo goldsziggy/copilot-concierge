@@ -5,7 +5,7 @@ description: Produce a short, source-grounded plan with measurable acceptance, c
 
 # Plan
 
-Planning never authorizes implementation or external writes. Read the brief and inspect only enough repository evidence to write a sound plan.
+Planning never authorizes implementation or external writes. Read the user's request and inspect only enough repository evidence to write a sound plan.
 
 ## Build the smallest useful plan
 
@@ -17,7 +17,7 @@ Planning never authorizes implementation or external writes. Read the brief and 
 
 ## Plan format
 
-Use one plain-text layout for `needs_approval`, `auto` checkpoints and working context (no Markdown tables, ~120 words, 3–5 steps where helpful, omit `Watch-outs` when empty):
+Use one plain-text layout for plan approval and working context (no Markdown tables, ~120 words, 3–5 steps where helpful, omit `Watch-outs` when empty):
 
 ```text
 Plan: <concrete user-visible outcome>
@@ -35,5 +35,5 @@ Watch-outs: <material risks, open assumptions, or consequential actions such as 
 ```
 
 - Settle blocking questions before requesting plan approval.
-- On `PLAN DECISION: Change something` or scope expansion, state what changed in `Scope`, keep unchanged decisions, and request fresh approval when `planApproval` is `ask`.
-- Save outcome, acceptance-to-check mapping and constraints in `progress.outcome`. Question-only and plan-only requests stop after presenting the plan.
+- Under `planApproval: ask`, present this plan verbatim and ask `"Approve this plan?"` with choices `"Approve"`, `"Change something"`, and `"Cancel"` (only `"Approve"` authorizes execution). On revisions or scope expansion, state what changed in `Scope`, keep unchanged decisions, and request fresh approval.
+- Keep outcome, acceptance-to-check mapping and constraints clear throughout execution. Question-only and plan-only requests stop after presenting the plan.

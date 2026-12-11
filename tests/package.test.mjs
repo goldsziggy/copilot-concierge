@@ -41,14 +41,12 @@ function readZipEntries(buffer) {
 }
 
 test('configureProfile pins role model, injects effective config idempotently and quotes YAML', () => {
-  const config = resolveConfig([{ source: 'session', value: { models: { concierge: 'm-front', worker: 'm-back' }, planApproval: 'ask', autonomy: 'full' } }]);
-  for (const [file, model] of [['concierge.agent.md', 'm-front'], ['worker.agent.md', 'm-back']]) {
-    const out = configureProfile(sampleProfile, file, config);
-    assert.ok(out.includes(`model: "${model}"\n`));
-    assert.ok(out.includes('"planApproval": "ask"'));
-    assert.ok(out.includes('"autonomy": "full"'));
-    assert.equal(configureProfile(out, file, config), out, 'idempotent');
-  }
+  const config = resolveConfig([{ source: 'session', value: { models: { concierge: 'm-concierge' }, planApproval: 'ask', autonomy: 'full' } }]);
+  const out = configureProfile(sampleProfile, 'concierge.agent.md', config);
+  assert.ok(out.includes('model: "m-concierge"\n'));
+  assert.ok(out.includes('"planApproval": "ask"'));
+  assert.ok(out.includes('"autonomy": "full"'));
+  assert.equal(configureProfile(out, 'concierge.agent.md', config), out, 'idempotent');
   assert.throws(() => configureProfile(sampleProfile.replace('model: authored-model', 'model: a\nmodel: b'), 'concierge.agent.md', config), /one authored model/);
 });
 
@@ -62,7 +60,7 @@ test('copyRuntime copies only runtime plugin files; copyPackage excludes tests, 
 
   await access(path.join(runtime, 'plugin.json'));
   await access(path.join(runtime, 'com.github.copilot/agents/concierge.agent.md'));
-  await access(path.join(runtime, 'skills/concierge-front/SKILL.md'));
+  await access(path.join(runtime, 'skills/development/SKILL.md'));
   await access(path.join(runtime, 'skills/sops/procedures/informatica-assess.md'));
   await access(path.join(runtime, 'skills/sops/procedures/informatica-migrate.md'));
   await access(path.join(runtime, 'skills/sops/assets/informatica-report-template.html'));
@@ -108,5 +106,5 @@ test('createZip builds a deterministic valid ZIP archive and refuses to overwrit
 
   const entries = readZipEntries(bytesA);
   assert.deepEqual(entries.get('copilot-concierge/plugin.json'), await readFile(path.join(root, 'plugin.json')));
-  assert.deepEqual(entries.get('copilot-concierge/com.github.copilot/agents/worker.agent.md'), await readFile(path.join(root, 'com.github.copilot/agents/worker.agent.md')));
+  assert.deepEqual(entries.get('copilot-concierge/com.github.copilot/agents/concierge.agent.md'), await readFile(path.join(root, 'com.github.copilot/agents/concierge.agent.md')));
 });

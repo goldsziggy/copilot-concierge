@@ -6,7 +6,7 @@ Concierge separates personal preferences, shared repository facts, and reusable 
 | --- | --- | --- |
 | **Private memory** | `~/.config/copilot-concierge/memory.json` (outside Git) | Bundled pure-Node helper [memory.mjs](../skills/scout/scripts/memory.mjs) via [scout](../skills/scout/SKILL.md) |
 | **Repository knowledge** | `docs/concierge/knowledge.md` | Ordinary Markdown edited with normal file tools via [scout](../skills/scout/SKILL.md) |
-| **Workflows & SOPs** | `.github/skills/<name>/SKILL.md` or `~/.copilot/skills/<name>/SKILL.md` | Saved via [skill-builder](../skills/skill-builder/SKILL.md) |
+| **Workflows & SOPs** | `.github/skills/<name>/SKILL.md` or `~/.copilot/skills/<name>/SKILL.md` (Copilot); `.agents/skills/<name>/SKILL.md` or `~/.gemini/config/skills/<name>/SKILL.md` (Antigravity) | Saved via [skill-builder](../skills/skill-builder/SKILL.md) |
 
 Current instructions and current repository evidence always override saved data. None of these stores can grant tools, set plan approval, set autonomy, or alter permissions.
 
@@ -17,7 +17,7 @@ Say `"Remember that I prefer short summaries before details"`, `"What do you rem
 - Stores only concise `response_style` and `workflow_style` preferences (max 20 entries, 8 KiB) with checked dates and short provenance.
 - Never stores transcripts, secrets, personal identifiers, or unconfirmed inferences (Concierge asks before saving inferred patterns).
 - Managed by [skills/scout/scripts/memory.mjs](../skills/scout/scripts/memory.mjs) (cross-platform Node.js 20+, works on macOS, Linux, and Windows): enforces being outside every Git working tree, rejects symlinks, uses SHA-256 optimistic concurrency (`expected_revision`) with atomic temp-file rename, and applies `0700`/`0600` permissions on POSIX.
-- Never copied into repository docs, commits, handoffs, or `progress`.
+- Never copied into repository docs, commits, sub-agent prompts, or summary artifacts.
 
 ## Repository knowledge (`docs/concierge/knowledge.md`)
 
@@ -31,9 +31,9 @@ Plain, human- and agent-editable Markdown organized under `Tech stack`, `Convent
 
 Tell Concierge standing team rules (`"Remember how we review merge requests: ..."`) or ordered steps (`"Make this an SOP called release: ..."`).
 
-- Saved via [skill-builder](../skills/skill-builder/SKILL.md) as ordinary Copilot skills in `.github/skills/` (team) or `~/.copilot/skills/` (personal).
+- Saved via [skill-builder](../skills/skill-builder/SKILL.md) as ordinary skills in `.github/skills/` or `~/.copilot/skills/` (Copilot), or `.agents/skills/` or `~/.gemini/config/skills/` (Antigravity).
 - Recommendations made in passing are followed now and offered once under **Next steps**; nothing is saved until you accept.
-- Copilot discovers new skills on the next session; Concierge follows them directly for the rest of the current session.
+- The host discovers new skills on the next session; Concierge follows them directly for the rest of the current session.
 
 ## Write restrictions
 

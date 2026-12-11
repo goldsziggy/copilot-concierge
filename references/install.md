@@ -1,6 +1,6 @@
 # Install, start and remove Concierge
 
-You need GitHub Copilot CLI 1.0.93 or later (1.0.104+ for Copilot Fusion) and/or the GitHub Copilot app, signed in. Concierge adds no services, hooks or credentials.
+You need GitHub Copilot CLI 1.0.93 or later (1.0.104+ for Copilot Fusion) and/or the GitHub Copilot app, or Google Antigravity (`agy` CLI / Antigravity app), signed in. Concierge adds no services, hooks or credentials.
 
 ## Install
 
@@ -15,11 +15,11 @@ copilot plugin install copilot-concierge@copilot-concierge
 
 App: open **Customize → Plugins**, add `goldsziggy/copilot-concierge` as a marketplace, and install **copilot-concierge**. Restart the app if a CLI installation does not appear.
 
-Pin a specific release with `goldsziggy/copilot-concierge#v0.15.2`.
+Pin a specific release with `goldsziggy/copilot-concierge#v1.0.0`.
 
 ### From a local copy or release ZIP
 
-Extract `copilot-concierge-0.15.2.zip` or clone the repository, then register the folder:
+Extract `copilot-concierge-1.0.0.zip` or clone the repository, then register the folder:
 
 ```sh
 copilot plugin marketplace add /path/to/copilot-concierge
@@ -44,19 +44,17 @@ Or select **concierge** via `/agent` (CLI) or the agent picker (app). In the app
 
 ### Models
 
-Both shipped profiles prefer **Copilot Fusion** (`model: auto`). In the CLI, start with `--model fusion` and set effort with `copilot config fusionTier standard|high|max`.
+Concierge's Copilot profile prefers **Copilot Fusion** (`model: auto`). Because Concierge runs directly as the root session agent, Fusion routes it natively without needing a separate worker model pin. In the CLI, start with `--model fusion` and set effort with `copilot config fusionTier standard|high|max`.
 
-In an earlier live trial (0.10.0), a sub-agent on `auto` was not Fusion-routed—it ran on a single host-chosen model. To pin the worker to an explicit model, set `models.worker` in a configuration file and launch through the session-local launcher below:
+To pin `concierge` to a specific model, set `models.concierge` in a configuration file and launch through the session-local launcher below (a plain plugin install does not read `models`):
 
 ```json
-{ "models": { "worker": "gpt-6.1-sol" } }
+{ "models": { "concierge": "gpt-6.1-sol" } }
 ```
-
-A plain plugin install does not read `models`.
 
 ## Session-local launcher
 
-To apply custom `models`, `extraDirectories`, or CLI flags (`--plan-approval`, `--autonomy`, `--session-config`) without installing globally:
+To apply custom `models.concierge`, `extraDirectories`, or CLI flags (`--plan-approval`, `--autonomy`, `--session-config`) without installing globally:
 
 ```sh
 node scripts/launch.mjs --project /path/to/project
@@ -68,7 +66,7 @@ node scripts/launch.mjs --project /path/to/project
 node scripts/configure.mjs --print-only --project /path/to/project
 ```
 
-Requires Node.js 20+. Unattended automation uses a [Copilot SDK client](sdk-automation.md) directly rather than this interactive launcher.
+Requires Node.js 20+. Unattended automation uses a [Copilot SDK client](sdk-automation.md) or headless CLI directly rather than this interactive launcher.
 
 ## Update and remove
 
@@ -82,7 +80,7 @@ Start a fresh session after updating because open sessions retain previously loa
 
 ## Google Antigravity
 
-Concierge also ships as a self-contained native plugin in `antigravity/` (`plugin.json` manifest name `concierge`, agents `concierge` and `concierge-worker`, and all 11 skills).
+Concierge also ships as a self-contained native plugin in `antigravity/` (`plugin.json` manifest name `concierge`, one agent `concierge`, and all 10 skills).
 
 ### Install in Antigravity
 
@@ -93,7 +91,7 @@ agy plugin validate --strict /path/to/copilot-concierge/antigravity
 agy plugin install /path/to/copilot-concierge/antigravity
 ```
 
-Or extract `concierge-antigravity-0.15.2.zip` from a GitHub Release and install the extracted `concierge/` directory:
+Or extract `concierge-antigravity-1.0.0.zip` from a GitHub Release and install the extracted `concierge/` directory:
 
 ```sh
 agy plugin install /path/to/concierge

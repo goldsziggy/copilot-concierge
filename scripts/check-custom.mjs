@@ -8,7 +8,6 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const CONCIERGE_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
-export const CONCIERGE_WORKERS = Object.freeze(['worker']);
 export const BUNDLED_SOPS = Object.freeze(['change-review', 'informatica-assess', 'informatica-migrate']);
 export const ARTICLE_COUNT = 11;
 
@@ -22,8 +21,7 @@ export function shippedSkills(skillsDir = new URL('../skills/', import.meta.url)
 }
 
 export const CONCIERGE_SKILLS = shippedSkills();
-const ANTIGRAVITY_WORKERS = Object.freeze(['concierge-worker']);
-const CONCIERGE_AGENTS = ['concierge', ...CONCIERGE_WORKERS, ...ANTIGRAVITY_WORKERS];
+export const CONCIERGE_AGENTS = Object.freeze(['concierge']);
 const CONCIERGE_PLUGINS = new Set(['copilot-concierge', 'concierge']);
 const BUILTIN_PREFIX = 'copilot-concierge:';
 const SUBAGENT_CONTROL_TOOLS = new Set([
@@ -159,7 +157,7 @@ export async function checkRoots(roots) {
         else if (parsed.fields.model.startsWith('[')) warnings.push(`${where}: a model list falls back silently when the first model is unavailable`);
         const tools = yamlList(parsed.raw, 'tools') ?? [];
         if (tools.some(tool => SUBAGENT_CONTROL_TOOLS.has(tool))) {
-          warnings.push(`${where}: sub-agents should report to the worker, not dispatch agents, ask the user or own the task list`);
+          warnings.push(`${where}: sub-agents should report to Concierge, not dispatch agents, ask the user or own the task list`);
         }
         const localId = agentId(agentsDir, file);
         const id = rootLocations.pluginName && !rootLocations.isAntigravityPlugin && dir !== '.github/agents'
@@ -205,8 +203,8 @@ export async function checkRoots(roots) {
     }
   }
   const knownAgent = id => agents.has(id)
-    || (id.startsWith(BUILTIN_PREFIX) && CONCIERGE_WORKERS.includes(id.slice(BUILTIN_PREFIX.length)))
-    || ANTIGRAVITY_WORKERS.includes(id);
+    || id === 'concierge'
+    || id === `${BUILTIN_PREFIX}concierge`;
   for (const { where, rows } of routing) {
     if (!rows.length) warnings.push(`${where}: no routing rows found; use a table with Role | Agent | Skills | Use when`);
     for (const row of rows) {

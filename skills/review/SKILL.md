@@ -5,7 +5,7 @@ description: Independently review a proposed plan, code change or technical arti
 
 # Evidence-based review
 
-Independent review requires a reviewer distinct from the author—self-checking is never independent review. Stay read-only during review; sub-agents report only to the worker and never recruit agents, approve work or edit checklists.
+Independent review requires a reviewer distinct from the author—self-checking is never independent review. Stay read-only during review; sub-agents report only to Concierge and never recruit agents, approve work or edit checklists.
 
 ## Baseline
 

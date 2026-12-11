@@ -6,7 +6,7 @@ import path from 'node:path';
 import { copyEntry } from './lib/package.mjs';
 
 // Shared skills copied byte-for-byte from root skills/ into antigravity/skills/.
-// Host-specific skills (concierge-front, orchestrate, skill-builder) live directly
+// Host-specific skills (orchestrate, skill-builder) live directly
 // in each platform's skills directory.
 export const SHARED_ANTIGRAVITY_SKILLS = Object.freeze([
   'constitution',

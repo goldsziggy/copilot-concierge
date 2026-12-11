@@ -44,4 +44,4 @@ You own the findings and evidence pack. Keep them concrete, brief and grounded: 
 
 ## Reply
 
-Present the small evidence pack directly (Summary & Verdict first, then numbered Findings `F1`..`Fn` or `No material findings`, Verification & Coverage, and Risk & Scope Notes if any). For a PR/MR, offer in `suggestions` to post all or selected parts as a comment (e.g. `"post all"` or `"post Summary, F1, and Verification"`), plus up to two other concrete next steps.
+Present the small evidence pack directly (Summary & Verdict first, then numbered Findings `F1`..`Fn` or `No material findings`, Verification & Coverage, and Risk & Scope Notes if any). For a PR/MR, offer under **Next steps** to post all or selected parts as a comment (e.g. `"post all"` or `"post Summary, F1, and Verification"`), plus up to two other concrete next steps.

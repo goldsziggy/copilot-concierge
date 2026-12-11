@@ -66,7 +66,7 @@ export function configureProfile(content, filename, config) {
     }
     content = content.slice(0, at).trimEnd() + '\n';
   }
-  const role = filename === 'concierge.agent.md' ? 'concierge' : 'worker';
+  const role = 'concierge';
   const header = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!header) throw new Error(`${filename}: missing profile frontmatter`);
   if ((header[1].match(/^model:.*$/gm) ?? []).length !== 1) throw new Error(`${filename}: expected one authored model`);

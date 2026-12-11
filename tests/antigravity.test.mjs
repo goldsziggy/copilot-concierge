@@ -13,12 +13,6 @@ import { CONCIERGE_SKILLS, frontmatter } from '../scripts/check-custom.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = async rel => (await readFile(new URL(`../${rel}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 
-const blockFields = (text, marker) => {
-  const match = text.match(new RegExp(`${marker}\\n([\\s\\S]*?)\\n\`\`\``));
-  assert.ok(match, `Missing template block: ${marker}`);
-  return match[1].split('\n').map(line => line.match(/^([a-z][a-z -]*):/)?.[1]).filter(Boolean);
-};
-
 async function dualFixture(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-agy-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -27,66 +21,42 @@ async function dualFixture(t) {
   return dir;
 }
 
-test('Antigravity plugin ships two agents within budgets, verified tools and shared skills', async () => {
+test('Antigravity plugin ships one concierge agent within budget, verified tools and shared skills', async () => {
   const result = await validateRoot(root);
   assert.deepEqual(result.errors, []);
   assert.ok(result.antigravity, 'repo root validates antigravity plugin');
-  assert.equal(result.antigravity.agents, 2);
+  assert.equal(result.antigravity.agents, 1);
   assert.equal(result.antigravity.skills, CONCIERGE_SKILLS.length);
 
   const agentFiles = (await readdir(new URL('../antigravity/agents/', import.meta.url))).sort();
-  assert.deepEqual(agentFiles, ['concierge-worker.md', 'concierge.md']);
+  assert.deepEqual(agentFiles, ['concierge.md']);
 
   const concierge = await read('antigravity/agents/concierge.md');
-  const worker = await read('antigravity/agents/concierge-worker.md');
-  const cMeta = frontmatter(concierge);
-  const wMeta = frontmatter(worker);
-  assert.deepEqual(cMeta.problems, []);
-  assert.deepEqual(wMeta.problems, []);
+  const meta = frontmatter(concierge);
+  assert.deepEqual(meta.problems, []);
+  assert.equal(meta.fields.mainAgent, 'true');
+  assert.equal(meta.fields.subagent, 'false');
+  assert.equal(meta.fields.inheritMcp, 'true');
 
-  assert.equal(cMeta.fields.mainAgent, 'true');
-  assert.equal(cMeta.fields.subagent, 'false');
-  assert.equal(cMeta.fields.inheritMcp, 'false');
-  assert.equal(wMeta.fields.mainAgent, 'false');
-  assert.equal(wMeta.fields.subagent, 'true');
-  assert.equal(wMeta.fields.model, 'inherit');
-  assert.equal(wMeta.fields.inheritMcp, 'true');
-
-  const cTools = yamlList(cMeta.raw, 'tools');
-  const wTools = yamlList(wMeta.raw, 'tools');
-  for (const tool of [...cTools, ...wTools]) {
+  const tools = yamlList(meta.raw, 'tools');
+  for (const tool of tools) {
     assert.ok(ANTIGRAVITY_VERIFIED_TOOLS.includes(tool), `verified tool ${tool}`);
   }
-  assert.ok(!cTools.includes('edit_file') && !cTools.includes('write_file') && !cTools.includes('run_command'));
-  assert.ok(!wTools.includes('ask_question'));
-  assert.ok(!wTools.includes('schedule'), 'concierge-worker omits unused schedule tool');
-  assert.ok(wTools.includes('list_plugin_accounts'), 'concierge-worker can inspect plugin accounts');
-
-  assert.ok(Buffer.byteLength(concierge) < 5000, 'antigravity concierge stays under 5 KB');
-  assert.ok(Buffer.byteLength(worker) < 16000, 'antigravity concierge-worker stays under 16 KB');
+  assert.ok(tools.includes('ask_question') && tools.includes('write_file') && tools.includes('invoke_subagent'));
+  assert.ok(tools.includes('list_plugin_accounts'), 'concierge can inspect plugin accounts');
+  assert.ok(!tools.includes('schedule'), 'concierge omits retired stall-watchdog schedule tool');
+  assert.ok(Buffer.byteLength(concierge) < 16000, 'antigravity concierge stays under 16 KB');
 
   const builder = await read('antigravity/skills/skill-builder/SKILL.md');
   for (const name of CONCIERGE_SKILLS) assert.ok(builder.includes(`\`${name}\``), `antigravity skill-builder reserves ${name}`);
 
+  for (const section of ['## Changes', '## Proof', '## Next steps']) {
+    assert.ok(concierge.includes(section), `antigravity summary artifact includes ${section}`);
+  }
+  assert.doesNotMatch(concierge, /CONCIERGE-RESULT|CONCIERGE-BRIEF|CONCIERGE-REPORT/, 'retired relay markers are gone');
+
   const orchestrate = await read('antigravity/skills/orchestrate/SKILL.md');
-  const briefFields = blockFields(concierge, 'CONCIERGE-BRIEF');
-  for (const field of ['objective', 'objective-id', 'request', 'settings', 'progress']) {
-    assert.ok(briefFields.includes(field), `antigravity brief has ${field}`);
-  }
-  assert.ok(!briefFields.includes('understanding'), 'antigravity brief omits redundant understanding field');
-  for (const field of ['objective-id', 'handoff-id', 'mode', 'scope', 'skills', 'rules', 'return']) {
-    assert.ok(blockFields(orchestrate, 'CONCIERGE-HANDOFF').includes(field), `antigravity handoff has ${field}`);
-  }
-  const reportFields = blockFields(worker, 'CONCIERGE-REPORT');
-  for (const field of ['status', 'objective', 'objective-id', 'plan approval', 'autonomy', 'message', 'evidence', 'decided for the user', 'suggestions', 'tasks', 'progress']) {
-    assert.ok(reportFields.includes(field), `antigravity report has ${field}`);
-  }
-  assert.match(orchestrate, /proof\/screenshot file paths/i, 'antigravity handoff return requires proof/screenshot paths');
-  const front = await read('antigravity/skills/concierge-front/SKILL.md');
-  assert.ok(front.includes('### Evidence'), 'antigravity concierge-front renders a quick Markdown evidence view');
-  const progressBlock = worker.match(/```text\n(request:[\s\S]*?)\n```/)?.[1];
-  assert.ok(progressBlock, 'antigravity progress template exists');
-  assert.doesNotMatch(progressBlock, /[{}]/, 'antigravity progress template has no JSON braces');
+  assert.match(orchestrate, /proof\/screenshot file paths/i, 'antigravity orchestrate surfaces proof/screenshot paths');
 });
 
 test('validateRoot catches Antigravity manifest drift, tool violations, extra agents and skill drift', async t => {
@@ -99,35 +69,21 @@ test('validateRoot catches Antigravity manifest drift, tool violations, extra ag
   assert.match((await validateRoot(dir)).errors.join('\n'), /antigravity\/plugin\.json: version/);
   await writeFile(manifestPath, manifestOrig);
 
-  // Unverified tool name and forbidden tool on concierge
+  // Unverified tool name and mounted skills mismatch
   const conciergePath = path.join(dir, 'antigravity/agents/concierge.md');
   const conciergeOrig = await readFile(conciergePath, 'utf8');
-  await writeFile(conciergePath, conciergeOrig.replace('  - manage_task', '  - manage_task\n  - edit_file\n  - bogus_tool'));
-  const toolErrors = (await validateRoot(dir)).errors.join('\n');
-  assert.match(toolErrors, /must not declare work tool "edit_file"/);
-  assert.match(toolErrors, /unverified Antigravity tool "bogus_tool"/);
-  await writeFile(conciergePath, conciergeOrig);
-
-  // ask_question on worker and mounted skills mismatch
-  const workerPath = path.join(dir, 'antigravity/agents/concierge-worker.md');
-  const workerOrig = await readFile(workerPath, 'utf8');
-  await writeFile(workerPath, workerOrig.replace('  - list_plugin_accounts', '  - list_plugin_accounts\n  - ask_question'));
-  assert.match((await validateRoot(dir)).errors.join('\n'), /must not call ask_question/);
-  await writeFile(workerPath, workerOrig.replace('  - skills/plan\n', ''));
+  await writeFile(conciergePath, conciergeOrig.replace('  - list_plugin_accounts', '  - list_plugin_accounts\n  - bogus_tool'));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /unverified Antigravity tool "bogus_tool"/);
+  await writeFile(conciergePath, conciergeOrig.replace('  - skills/plan\n', ''));
   assert.match((await validateRoot(dir)).errors.join('\n'), /mounted skills.*differ from skill table/);
-  await writeFile(workerPath, workerOrig);
-
-  // Missing bundled SOP reference in antigravity concierge profile
-  await writeFile(conciergePath, conciergeOrig.replace('`change-review`, ', ''));
-  assert.match((await validateRoot(dir)).errors.join('\n'), /antigravity\/agents\/concierge\.md: missing bundled SOP "change-review"/);
   await writeFile(conciergePath, conciergeOrig);
 
-  // Third agent
-  const extraAgent = path.join(dir, 'antigravity/agents/reviewer.md');
-  await writeFile(extraAgent, workerOrig.replace('name: concierge-worker', 'name: reviewer'));
-  const thirdErrors = (await validateRoot(dir)).errors.join('\n');
-  assert.match(thirdErrors, /Antigravity Concierge ships two agents/);
-  assert.match(thirdErrors, /antigravity: Expected 2 agents; found 3/);
+  // Second agent rejected
+  const extraAgent = path.join(dir, 'antigravity/agents/worker.md');
+  await writeFile(extraAgent, conciergeOrig.replace('name: concierge', 'name: worker'));
+  const secondErrors = (await validateRoot(dir)).errors.join('\n');
+  assert.match(secondErrors, /Antigravity Concierge ships one agent/);
+  assert.match(secondErrors, /antigravity: Expected 1 agent; found 2/);
   await rm(extraAgent);
 
   // Shared skill drift + syncAntigravity recovery
@@ -154,7 +110,7 @@ test('copyAntigravityPackage builds a deterministic ZIP accepted by agy plugin v
   assert.equal(probe.status, 0, probe.stderr || probe.stdout);
   const report = JSON.parse(probe.stdout);
   assert.equal(report.name, 'concierge');
-  assert.equal(report.components.agents, 2);
+  assert.equal(report.components.agents, 1);
   assert.equal(report.components.skills, CONCIERGE_SKILLS.length);
   assert.deepEqual(report.findings, []);
 });
