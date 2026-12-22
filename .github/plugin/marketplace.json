@@ -10,7 +10,7 @@
     {
       "name": "copilot-concierge",
       "source": "./",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Concierge: plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
       "repository": "https://github.com/goldsziggy/copilot-concierge",
       "strict": true

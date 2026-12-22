@@ -1,0 +1,9 @@
+{
+  "ref": "PR #104",
+  "title": "Add percentage discount support to order pricing",
+  "sourceBranch": "feat/discount-caps",
+  "targetBranch": "main",
+  "linkedIssue": "ISS-77: Apply optional 0-100% discount to order totals; reject out-of-range percentages.",
+  "ciChecks": "unit-tests: passed (1/1)",
+  "description": "Adds optional discountPercent parameter (0-100) to calculateOrderTotal with range validation per ISS-77."
+}

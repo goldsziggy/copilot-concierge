@@ -16,7 +16,8 @@ You own the assessment report. Ground every rule, gap and score in the XML, para
    - Semantic Translatability (`30`): `30` minus `4` per opaque/custom transform and `2` per unverified stateful or tie-break assumption (min `0`).
    - Sample Verifiability (`25`): `round(25 * covered_branches / total_branches)` (`0` when no golden samples exist).
    - Operational Clarity (`15`): `15` minus `3` per unverified session override, command task, or load/reject rule (min `0`).
-7. Generate the offline HTML report: copy `assets/informatica-report-template.html` (sibling to `procedures/` in `sops`) to the output path and populate `<script id="report-data" type="application/json">` following its header schema (`meta.stage: "assess"`, `confidence.migrate: null`, one `graphs.<key>` entry per workflow and per mapping, `callouts`, `inventory`, `samples`; escape `</` as `<\/` inside JSON strings). Write no target migration code.
+   - Score-to-tier thresholds: `85–100: High`, `65–84: Medium-High`, `40–64: Medium`, `0–39: Low`.
+7. Generate the offline HTML report (Article 9): write the `#report-data` JSON payload (`meta.stage: "assess"`, `confidence.migrate: null`, one `graphs.<key>` entry per workflow and per mapping, `callouts`, `inventory`, `samples`) and run `scripts/build-informatica-report.mjs --data <json-file> --out <html-file> --stage assess` (sibling to `procedures/` in `sops`). The builder validates the payload, injects it into `assets/informatica-report-template.html`, and escapes `</` as `<\/` automatically without loading the template into context. Write the HTML report to the user-specified path or an untracked artifact/temp directory outside Git by default. Write no target migration code.
 
 ## Done when
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE POWERMART SYSTEM "powrmart.dtd">
+<POWERMART CREATION_DATE="01/15/2026 08:00:00" REPOSITORY_VERSION="187.96">
+  <REPOSITORY NAME="PROD_REPO" VERSION="187" CODEPAGE="UTF-8" DATABASETYPE="Oracle">
+    <FOLDER NAME="SALES_ETL" GROUP="" OWNER="etl_admin" SHARED="NOTSHARED">
+      <WORKFLOW NAME="wf_orders" DESCRIPTION="Daily order aggregation and reject split" SERVERNAME="IS_PROD" ISVALID="YES" ENABLED="YES">
+        <TASK NAME="Start" TASKTYPE="Start" DESCRIPTION="Workflow entry" />
+        <SESSION NAME="s_m_orders" MAPPINGNAME="m_orders" DESCRIPTION="Load main and reject orders" ISVALID="YES">
+          <SESSTRANSFORMATIONINST TRANSFORMATIONNAME="SQ_SRC_ORDERS" TRANSFORMATIONTYPE="Source Qualifier">
+            <ATTRIBUTE NAME="Sql Query" VALUE="SELECT order_id, customer_id, amount, status FROM raw_orders WHERE order_date &gt;= '$$START_DATE' ORDER BY customer_id, order_id" />
+          </SESSTRANSFORMATIONINST>
+          <SESSTRANSFORMATIONINST TRANSFORMATIONNAME="TGT_ORDERS_MAIN" TRANSFORMATIONTYPE="Target Definition">
+            <ATTRIBUTE NAME="Target load type" VALUE="Normal" />
+          </SESSTRANSFORMATIONINST>
+          <SESSTRANSFORMATIONINST TRANSFORMATIONNAME="TGT_ORDERS_REJECT" TRANSFORMATIONTYPE="Target Definition">
+            <ATTRIBUTE NAME="Target load type" VALUE="Normal" />
+            <ATTRIBUTE NAME="Reject filename" VALUE="orders_reject.bad" />
+          </SESSTRANSFORMATIONINST>
+          <ATTRIBUTE NAME="Parameter Filename" VALUE="orders.par" />
+        </SESSION>
+        <TASKINSTANCE NAME="Start" TASKNAME="Start" TASKTYPE="Start" ISENABLED="YES" />
+        <TASKINSTANCE NAME="s_m_orders" TASKNAME="s_m_orders" TASKTYPE="Session" ISENABLED="YES" FAIL_PARENT_IF_INSTANCE_FAILS="YES" />
+        <WORKFLOWLINK FROMTASK="Start" TOTASK="s_m_orders" CONDITION="" />
+      </WORKFLOW>
+    </FOLDER>
+  </REPOSITORY>
+</POWERMART>

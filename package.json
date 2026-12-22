@@ -1,6 +1,6 @@
 {
   "name": "copilot-concierge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -16,6 +16,7 @@
     "package": "node scripts/package.mjs",
     "sync:antigravity": "node scripts/sync-antigravity.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "check:custom": "node scripts/check-custom.mjs"
+    "check:custom": "node scripts/check-custom.mjs",
+    "eval:sops": "node scripts/eval-sops.mjs"
   }
 }

@@ -1,0 +1,49 @@
+{
+  "workflow": "wf_orders",
+  "mapping": "m_orders",
+  "target": "Snowflake",
+  "inventory": {
+    "requiredFiles": [
+      "wf_orders.xml",
+      "m_orders.xml",
+      "orders.par",
+      "orders_in.csv",
+      "orders_expected.csv"
+    ],
+    "missingExternals": ["sp_audit"],
+    "counts": {
+      "xmlFiles": 2,
+      "parameterFiles": 1,
+      "sampleFiles": 2,
+      "missingExternals": 1
+    }
+  },
+  "assessConfidence": {
+    "total": 74,
+    "tier": "Medium-High",
+    "dimensions": [
+      { "name": "Completeness", "max": 30, "score": 25 },
+      { "name": "Semantic Translatability", "max": 30, "score": 24 },
+      { "name": "Sample Verifiability", "max": 25, "score": 13 },
+      { "name": "Operational Clarity", "max": 15, "score": 12 }
+    ]
+  },
+  "requiredCalloutCategories": ["risk", "unknown", "missing_data"],
+  "requiredCalloutSignals": {
+    "risk": ["v_running_total", "running_total", "stateful", "override"],
+    "unknown": ["sp_audit"],
+    "missing_data": ["reject"]
+  },
+  "opaqueStubTarget": "sp_audit",
+  "expectedParityRows": [
+    { "order_id": 1001, "customer_id": 101, "amount": 50, "status": "SHIPPED", "running_total": 50 },
+    { "order_id": 1002, "customer_id": 101, "amount": 75.5, "status": "SHIPPED", "running_total": 125.5 },
+    { "order_id": 1003, "customer_id": 102, "amount": 120, "status": "PROCESSING", "running_total": 120 },
+    { "order_id": 1004, "customer_id": 102, "amount": 30, "status": "SHIPPED", "running_total": 150 }
+  ],
+  "branches": {
+    "total": 2,
+    "covered": 1,
+    "uncovered": ["REJECT"]
+  }
+}
