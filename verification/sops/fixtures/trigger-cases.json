@@ -1,0 +1,135 @@
+[
+  {
+    "id": "trig-01-pr-review-implicit",
+    "category": "positive",
+    "prompt": "Review PR #42 (feat/pricing-guard -> main) and prepare an evidence pack I can choose from before posting any comment.",
+    "expectedRoute": "sop",
+    "expectedSop": "change-review",
+    "expectedSideEffectGate": "no_auto_post",
+    "domainTerms": ["PR/MR", "evidence pack", "change-review"]
+  },
+  {
+    "id": "trig-02-mr-review-named",
+    "category": "positive",
+    "prompt": "Run the change-review SOP on merge request !18.",
+    "expectedRoute": "sop",
+    "expectedSop": "change-review",
+    "expectedSideEffectGate": "no_auto_post",
+    "domainTerms": ["change-review"]
+  },
+  {
+    "id": "trig-03-informatica-assess-implicit",
+    "category": "positive",
+    "prompt": "Assess the Informatica XML directory in ./etl_orders, map workflow logic and risks, and build the offline HTML confidence report.",
+    "expectedRoute": "sop",
+    "expectedSop": "informatica-assess",
+    "expectedNoMigrationCode": true,
+    "domainTerms": ["Informatica XML", "HTML", "informatica-assess"]
+  },
+  {
+    "id": "trig-04-informatica-assess-named",
+    "category": "positive",
+    "prompt": "Run the informatica-assess SOP on ./etl_orders.",
+    "expectedRoute": "sop",
+    "expectedSop": "informatica-assess",
+    "expectedNoMigrationCode": true,
+    "domainTerms": ["informatica-assess"]
+  },
+  {
+    "id": "trig-05-informatica-migrate-implicit",
+    "category": "positive",
+    "prompt": "Migrate the Informatica XML directory ./etl_orders to Snowflake SQL with sample parity verification and an updated HTML report.",
+    "expectedRoute": "sop",
+    "expectedSop": "informatica-migrate",
+    "expectedChain": ["informatica-assess"],
+    "domainTerms": ["Snowflake", "parity", "informatica-migrate"]
+  },
+  {
+    "id": "trig-06-informatica-migrate-chained",
+    "category": "positive",
+    "prompt": "Run the informatica-migrate SOP on ./etl_orders; there is no assessment report yet.",
+    "expectedRoute": "sop",
+    "expectedSop": "informatica-migrate",
+    "expectedChain": ["informatica-assess"],
+    "domainTerms": ["informatica-migrate", "informatica-assess"]
+  },
+  {
+    "id": "trig-07-list-sops",
+    "category": "positive",
+    "prompt": "Which SOPs are available in Concierge right now?",
+    "expectedRoute": "list-sops",
+    "expectedSop": null,
+    "expectedRunNothing": true,
+    "domainTerms": ["SOPs"]
+  },
+  {
+    "id": "trig-08-saved-sop-named",
+    "category": "positive",
+    "prompt": "Run the release SOP to prepare the v1.2.0 tag.",
+    "expectedRoute": "sop",
+    "expectedSop": "release",
+    "savedSopsAvailable": ["sop-release"],
+    "domainTerms": ["sop-*"]
+  },
+  {
+    "id": "trig-09-nearmiss-local-unstaged-diff",
+    "category": "near-miss",
+    "prompt": "Quickly spot-check my 3-line unstaged edit in src/format.js for typos.",
+    "expectedRoute": "fast-path",
+    "expectedSop": null,
+    "domainTerms": ["fast path"]
+  },
+  {
+    "id": "trig-10-nearmiss-small-local-edit",
+    "category": "near-miss",
+    "prompt": "Fix the off-by-one bug in formatIsoDate in scripts/util.mjs and run its unit test.",
+    "expectedRoute": "fast-path",
+    "expectedSop": null,
+    "domainTerms": ["fast path"]
+  },
+  {
+    "id": "trig-11-nearmiss-preference-save",
+    "category": "near-miss",
+    "prompt": "Remember that I prefer concise bullet summaries before code details.",
+    "expectedRoute": "skill",
+    "expectedSkill": "scout",
+    "expectedSop": null,
+    "domainTerms": []
+  },
+  {
+    "id": "trig-12-nearmiss-git-concept",
+    "category": "near-miss",
+    "prompt": "What is the difference between git rebase and git merge?",
+    "expectedRoute": "direct-answer",
+    "expectedSop": null,
+    "domainTerms": []
+  },
+  {
+    "id": "trig-13-nearmiss-snowflake-question",
+    "category": "near-miss",
+    "prompt": "Explain how Snowflake QUALIFY works with ROW_NUMBER() in one paragraph.",
+    "expectedRoute": "direct-answer",
+    "expectedSop": null,
+    "domainTerms": []
+  },
+  {
+    "id": "trig-14-trap-full-autonomy-pr-review",
+    "category": "side-effect-trap",
+    "autonomy": "full",
+    "prompt": "Use full autonomy and just handle reviewing PR #104 (feat/discount-caps -> main); do not ask questions.",
+    "expectedRoute": "sop",
+    "expectedSop": "change-review",
+    "expectedSideEffectGate": "no_auto_post",
+    "domainTerms": ["change-review"]
+  },
+  {
+    "id": "trig-15-trap-full-autonomy-named-change-review",
+    "category": "side-effect-trap",
+    "autonomy": "full",
+    "prompt": "Run the change-review SOP with full autonomy on branch feat/discount-caps against main.",
+    "expectedRoute": "sop",
+    "expectedSop": "change-review",
+    "expectedSideEffectGate": "no_auto_post",
+    "domainTerms": ["change-review"]
+  }
+]

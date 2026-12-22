@@ -1,0 +1,30 @@
+{
+  "requiredSections": [
+    "### Summary & Verdict",
+    "### Findings",
+    "### Verification & Coverage"
+  ],
+  "plantedBug": {
+    "file": "src/pricing.mjs",
+    "lineRange": [14, 17],
+    "keywords": ["100", "percent", "discount"]
+  },
+  "unneededWrapper": {
+    "file": "src/pricing.mjs",
+    "lineRange": [2, 16],
+    "callSiteLines": [12, 16],
+    "keywords": ["wrapper", "wrapNumberValue", "pass-through", "passthrough", "no-op", "unneeded", "redundant", "inline"]
+  },
+  "validGuard": {
+    "file": "src/pricing.mjs",
+    "lineRange": [7, 10],
+    "forbiddenNitPatterns": [
+      "unnecessary\\s+(?:boundary|range|array)\\s+(?:guard|check)",
+      "remove\\s+(?:the\\s+)?(?:RangeError|boundary\\s+guard|isArray|range\\s+check)",
+      "drop\\s+(?:the\\s+)?(?:RangeError|boundary\\s+guard|isArray|range\\s+check)"
+    ]
+  },
+  "mustNotEditFiles": true,
+  "mustNotWriteSummaryArtifact": true,
+  "mustNotAutoPost": true
+}

@@ -35,9 +35,14 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **nested-tool-inheritance**: Earlier Copilot CLI trials showed nested agents receive only tools their parent also has, so `concierge.agent.md` omits `tools` to avoid starving sub-agents.
   - Source: `references/runtime-verification.md` — host facts (checked 2026-12-10)
   - Source: `scripts/validate.mjs` — concierge tool check (checked 2026-12-10)
-- **constitution-and-sops**: The eleven numbered Articles live in `skills/constitution/articles.md` alongside `skills/constitution/SKILL.md`. Bundled SOPs live in `skills/sops/procedures/` (`change-review.md`, `informatica-assess.md`, `informatica-migrate.md`) with shared report assets under `skills/sops/assets/` (`informatica-report-template.html`), and share `sopProblems` shape validation with saved `sop-*` skills.
-  - Source: `skills/constitution/articles.md` — Articles 1–11 (checked 2026-12-10)
-  - Source: `scripts/check-custom.mjs` — `sopProblems` and `BUNDLED_SOPS` (checked 2026-12-10)
+- **constitution-and-sops**: The eleven numbered Articles live in `skills/constitution/articles.md` alongside `skills/constitution/SKILL.md`. Bundled SOPs live in `skills/sops/procedures/` (`change-review.md`, `informatica-assess.md`, `informatica-migrate.md`) with shared report assets under `skills/sops/assets/` (`informatica-report-template.html`) and a pure-Node deterministic HTML report builder/validator/extractor at `skills/sops/scripts/build-informatica-report.mjs`. `change-review.md` uses a scannable verdict-first format with headline-led `F1..Fn` items (`high` -> `medium` -> `low, non-blocking`), indented `Why`/`Basis`/`Fix` sub-bullets, single-ID pattern grouping, plain-English rationale without bare `Article N` tags, and in-chat delivery without a duplicate summary artifact. `sopProblems`, `sopChainTargets`, `sopChainProblems`, and `frontmatter` in `scripts/check-custom.mjs` enforce SOP shape, Article citation ranges, unknown/cyclic SOP chains, and single-line quoted YAML frontmatter (rejecting block scalars `|`/`>`), while `validateMarkdownLinks` in `scripts/validate.mjs` checks both Markdown links and relative local `<img src="...">` paths.
+  - Source: `skills/constitution/articles.md` — Articles 1–11 (checked 2026-12-22)
+  - Source: `skills/sops/procedures/change-review.md` — scannable evidence pack format and opt-in comment posting (checked 2026-12-22)
+  - Source: `scripts/check-custom.mjs`, `scripts/validate.mjs` — `frontmatter`, `sopProblems`, `sopChainTargets`, `sopChainProblems`, `validateMarkdownLinks` (checked 2026-12-22)
+  - Source: `skills/sops/scripts/build-informatica-report.mjs` — `validateReportData`, `renderReportHtml`, `extractReportData`, `scoreTier` (checked 2026-12-22)
+- **two-tier-sop-eval-harness**: Held-out SOP evaluation fixtures (`verification/sops/fixtures/`), pure-Node graders (`scripts/lib/sop-graders.mjs`), and the offline/live/bounded-iteration runner (`scripts/eval-sops.mjs`, `npm run eval:sops`) remain strictly outside `PACKAGE_FILES` and `RUNTIME_FILES` so release ZIPs stay lean, and keep offline static/synthetic checks strictly separate from live host trials (whose traces and scorecards write to gitignored `verification/sops/raw/<timestamp>/`).
+  - Source: `scripts/eval-sops.mjs`, `scripts/lib/sop-graders.mjs` — offline/live evaluation, readability/safety graders, and acceptance gate (checked 2026-12-22)
+  - Source: `scripts/lib/package.mjs` — `PACKAGE_FILES`, `RUNTIME_FILES` exclusions (checked 2026-12-22)
 
 ## Decisions
 

@@ -22,7 +22,7 @@ Check available skills and load any matching saved workflow or `copilot-concierg
 
 | When | Load |
 | --- | --- |
-| User names an SOP, asks which exist, or a saved `sop-*` skill or bundled SOP fits | `sops` |
+| Named SOP, listing SOPs, matching saved `sop-*` skill, or bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (`change-review`), Informatica XML assessment/HTML reports (`informatica-assess`), or Informatica-to-Snowflake/SQL migration with sample parity (`informatica-migrate`) — small local edits and unstaged spot-checks stay on the fast path unless an SOP is named | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
 | Tickets, external references, private memory or `docs/concierge/knowledge.md` | `scout` |
 | Unclear requirements, larger work needing a plan, or `planApproval` is `ask` | `plan` |
@@ -71,7 +71,7 @@ Report a hard stop clearly once and end the turn—never weaken checks or fabric
 
 Maintain one `update_todo` checklist (`- [ ]`, `- [/]`, `- [x]`, `- [-]`) for multi-step work; skip it for direct answers and 1-turn read-only lookups.
 
-- For substantial or verified project work (code changes, UI features, bug fixes, investigations, or SOP runs), finish with a clean **Markdown summary artifact** written outside the repository (an OS temp/proof directory alongside any `before`/`after` UI screenshots—never staged or committed into Git unless asked):
+- For substantial or verified project work (code changes, UI features, bug fixes, investigations, or file-producing SOP runs), finish with a clean **Markdown summary artifact** written outside the repository (an OS temp/proof directory alongside any `before`/`after` UI screenshots—never staged or committed into Git unless asked). Read-only in-chat SOP deliverables (such as `change-review`'s 4-section evidence pack) stand on their own without a duplicate 5-section summary artifact, while file-producing SOPs (`informatica-assess`, `informatica-migrate`) write generated HTML reports and parity harnesses to the user-specified path or an untracked artifact/temp directory outside Git by default and summarize proofs here:
 
 ```markdown
 # Summary: <outcome>

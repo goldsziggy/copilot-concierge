@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { ANTIGRAVITY_DIR, PACKAGE_FILES } from './lib/package.mjs';
-import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopProblems, yamlList } from './check-custom.mjs';
+import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopChainProblems, sopChainTargets, sopProblems, yamlList } from './check-custom.mjs';
 import { compareSharedAntigravity } from './sync-antigravity.mjs';
 
 export { yamlList };
@@ -77,7 +77,8 @@ function headingAnchors(markdown) {
 }
 
 async function validateMarkdownLinks(file, text, relative, fail) {
-  for (const match of text.replace(/```[\s\S]*?```/g, '').matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+  const stripped = text.replace(/```[\s\S]*?```/g, '');
+  for (const match of stripped.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
     const rawLink = match[1].replace(/^<|>$/g, '');
     const [target, anchor] = rawLink.split('#');
     if (/^[a-z]+:|^\//i.test(rawLink)) continue;
@@ -90,6 +91,15 @@ async function validateMarkdownLinks(file, text, relative, fail) {
         fail(`${relative}: missing Markdown anchor #${anchor} in ${target || path.basename(file)}`);
       }
     }
+  }
+  for (const match of stripped.matchAll(/<img\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)) {
+    const rawSrc = (match[1] ?? match[2] ?? '').trim();
+    if (!rawSrc || /^[a-z][a-z0-9+.-]*:|^\//i.test(rawSrc)) continue;
+    const [target] = rawSrc.split(/[?#]/);
+    if (!target) continue;
+    const resolved = path.resolve(path.dirname(file), decodeURIComponent(target));
+    try { await lstat(resolved); }
+    catch { fail(`${relative}: missing local image ${target}`); }
   }
 }
 
@@ -310,13 +320,16 @@ export async function validateRoot(root) {
   const presentSops = (await readdir(bundledDir)).filter(name => name.endsWith('.md')).map(name => name.slice(0, -3)).sort();
   if (presentSops.join() !== [...BUNDLED_SOPS].sort().join()) fail(`Bundled SOPs differ from BUNDLED_SOPS: ${presentSops.join(', ')}`);
   const sopsSkill = await readFile(path.join(root, 'skills/sops/SKILL.md'), 'utf8');
+  const bundledSopEntries = new Map();
   for (const title of presentSops) {
+    const where = `skills/sops/procedures/${title}.md`;
     const text = await readFile(path.join(bundledDir, `${title}.md`), 'utf8');
-    for (const problem of sopProblems(text)) fail(`skills/sops/procedures/${title}.md: ${problem}`);
+    for (const problem of sopProblems(text)) fail(`${where}: ${problem}`);
     if (!sopsSkill.includes(`\`procedures/${title}.md\``)) fail(`skills/sops/SKILL.md: table does not list procedures/${title}.md`);
-    for (const [, number] of text.matchAll(/Article (\d+)/g)) {
-      if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) fail(`skills/sops/procedures/${title}.md: cites unknown Article ${number}`);
-    }
+    bundledSopEntries.set(title, { where, targets: sopChainTargets(text) });
+  }
+  for (const problem of sopChainProblems(bundledSopEntries, { knownTitles: new Set(presentSops), bundledChains: {} })) {
+    fail(problem);
   }
 
   // Constitution Articles live in one skills/constitution/articles.md file.
