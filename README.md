@@ -6,7 +6,7 @@ Tell Concierge what you want done. One native agent answers simple questions dir
 
 Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships **one agent** and **10 skills** running directly on the host's own tools and permissions.
 
-The main branch tracks **1.1.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
+The main branch tracks **1.1.1**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
 ## Why choose Concierge
 
@@ -31,7 +31,7 @@ copilot --agent copilot-concierge:concierge
 
 ### Google Antigravity
 
-Clone this repository (or extract `concierge-antigravity-1.1.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
+Clone this repository (or extract `concierge-antigravity-1.1.1.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
 
 ```sh
 agy plugin install /path/to/copilot-concierge/antigravity
