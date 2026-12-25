@@ -81,6 +81,19 @@ test('constitution articles, bundled SOPs and development evidence proofs stay c
       assert.ok(Number(num) >= 1 && Number(num) <= ARTICLE_COUNT);
     }
   }
+  const sopDomainSignals = {
+    'change-review': /PR\/MR|change review/i,
+    'informatica-assess': /Informatica/i,
+    'informatica-migrate': /Informatica/i,
+  };
+  assert.deepEqual(Object.keys(sopDomainSignals).sort(), [...BUNDLED_SOPS].sort(), 'update sopDomainSignals and agent sops rows when BUNDLED_SOPS changes');
+  for (const agentPath of ['com.github.copilot/agents/concierge.agent.md', 'antigravity/agents/concierge.md']) {
+    const row = (await read(agentPath)).match(/^\| ([^|\n]+) \| `sops` \|$/m)?.[1];
+    assert.ok(row, `${agentPath} lists sops trigger row`);
+    for (const [sop, pattern] of Object.entries(sopDomainSignals)) {
+      assert.match(row, pattern, `${agentPath} sops trigger row covers bundled SOP ${sop}`);
+    }
+  }
   const changeReview = await read('skills/sops/procedures/change-review.md');
   for (const heading of ['### Summary & Verdict', '### Findings', '### Verification & Coverage']) {
     assert.ok(changeReview.includes(heading), `change-review evidence pack includes ${heading}`);

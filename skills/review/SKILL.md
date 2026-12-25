@@ -5,25 +5,25 @@ description: Independently review a proposed plan, code change or technical arti
 
 # Evidence-based review
 
-Independent review requires a reviewer distinct from the author—self-checking is never independent review. Stay read-only during review; sub-agents report only to Concierge and never recruit agents, approve work or edit checklists.
+Review independently—self-checking is never independent review. Stay read-only; sub-agents report only to Concierge and never recruit, approve work or edit checklists.
 
 ## Baseline
 
-Read the original request, follow-ups, decisions, restrictions and acceptance criteria. Inspect the actual diff or proposed plan and surrounding callers directly—treat the author's summary as a claim to verify, not the verdict. Keep ceremony proportional to risk; "No material findings" (with coverage and unverified gaps noted) is a valid outcome.
+Read the request, decisions, restrictions and acceptance criteria. Inspect the diff/plan and callers directly—treat summaries as claims to verify. Use `constitution`'s summary table unless contested. Keep ceremony proportional; "No material findings" (with coverage and gaps) is valid.
 
 ## What to check
 
-- **Correctness & risk:** Wrong behavior, missed acceptance criteria, regressions, auth/data exposure, broken compatibility, faulty error/cancellation handling, and unrequested scope. Trace callers to confirm reachability; skip linter-enforced style nits.
-- **AI-isms & bloat (Article 1):** Extra validation gates or fallbacks for impossible inputs, abstractions/flags/wrappers with one or zero callers, code solving unasked problems, and comments restating the code.
-- **Plans:** Whether the plan solves the root problem, reuses existing seams, respects shared boundaries, and names checks capable of disproving success. Offer concrete failure cases and smaller alternatives.
+- **Correctness & risk:** Wrong behavior, missed acceptance criteria, regressions, auth/data exposure, broken compatibility, error/cancellation bugs, and scope outside the request/plan. Trace callers; skip style nits.
+- **AI-isms & bloat (Article 1):** Guards/fallbacks for impossible internal inputs (keep external boundary validation; note missing tests under verification rather than flagging planned steps as out of scope), single-caller wrappers/flags, unasked code, and restating comments.
+- **Plans:** Root-cause fit, existing seams, shared boundaries, checks able to disprove success, concrete failure cases and smaller alternatives.
 
 ## Findings format
 
 Order material findings by impact:
 
-- **Severity:** `high` (breaks outcome, restriction, security or costly-to-reverse choice), `medium` (rework or verification gap), or `low` (bounded cleanup).
-- **Location & trigger:** Exact file/line or plan step plus a reachable failure scenario (or why the code is unneeded).
-- **Evidence:** Observed code/check output vs. explicit inference.
+- **Severity:** `high` (breaks outcome, restriction, security or costly choice), `medium` (rework or test gap), `low` (bounded cleanup).
+- **Location & trigger:** File/line or plan step and reachable failure (or why unneeded).
+- **Evidence:** Observed code/check output vs. inference.
 - **Resolution:** Smallest fix, removal, plan edit or user decision.
 
-Record checks actually inspected or run without inventing passes or confidence scores. On revisions, re-check changed scope and prior findings rather than repeating unchanged work.
+List checks run and unavailable external checks/tickets as unverified gaps—never invent passes or load `escalate` just for review gaps. Keep output compact (Article 10): no duplicate summary tables; when writing an artifact, reply with verdict, artifact link, one-line headlines and next steps (unless an SOP requires inline output). On revisions, re-check changed scope and prior findings only.

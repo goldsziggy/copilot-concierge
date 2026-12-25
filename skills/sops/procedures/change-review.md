@@ -10,7 +10,7 @@ You own the findings and evidence pack. Keep them concrete, brief and grounded: 
 2. Read the description and any linked issue or ticket via available integrations for intent and acceptance criteria (`scout`), recording any linked issue you cannot access.
 3. Review the diff against that intent and repository conventions for defects, regressions and AI-isms/unnecessary code (`review`, Article 1).
 4. Verify each candidate finding against surrounding callers, types and tests; keep real edge cases and required boundary checks, and drop unsupported nits (Article 6).
-5. Assemble a small, modular in-chat evidence pack using the four labeled sections below so the user can approve all or any subset (omit **Risk & Scope Notes** when empty; keep it concise with no raw logs, full diffs or private memory).
+5. Assemble the four-section evidence pack below (omit **Risk & Scope Notes** if empty; no raw logs, full diffs or private memory) in one place—the summary artifact when available, else inline—so the user can approve any subset.
 6. Post approved parts only after explicit user approval: on the initial review pass, mark this step `n/a: awaiting user approval` and never post automatically (even when this SOP is named or under `full` autonomy). When the user approves all or part in a follow-up, check for prior review comments on re-reviews (Article 4), post only the approved items in plain Markdown (one top-level comment by default; inline comments only if explicitly requested and supported) via connected host/MCP tools first or `gh`/`glab` under host permissions, and return the comment link plus what was included vs. omitted.
 
 ## Evidence pack format
@@ -44,4 +44,4 @@ You own the findings and evidence pack. Keep them concrete, brief and grounded: 
 
 ## Reply
 
-Present the small evidence pack directly (Summary & Verdict first, then numbered Findings `F1`..`Fn` or `No material findings`, Verification & Coverage, and Risk & Scope Notes if any). For a PR/MR, offer under **Next steps** to post all or selected parts as a comment (e.g. `"post all"` or `"post Summary, F1, and Verification"`), plus up to two other concrete next steps.
+Never duplicate the full pack: when written to an artifact, reply with its link, **Verdict**, one-line `F1`..`Fn` headlines (or `No material findings`) and key gaps; otherwise present the pack inline. Offer under **Next steps** to post all or selected parts (e.g. `"post all"` or `"post Summary, F1, and Verification"`), plus up to two follow-ups.

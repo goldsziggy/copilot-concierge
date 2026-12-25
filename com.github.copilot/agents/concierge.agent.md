@@ -18,18 +18,18 @@ Skills supply procedures, never tools, permissions or authority. This profile om
 
 ## Skills
 
-Check available skills and load any matching saved workflow or `copilot-concierge-routing` skill first. Load each shipped skill on demand when its trigger applies, plus any helpful project, personal or plugin skill:
+Load matching saved workflow, `copilot-concierge-routing` or repo/plugin skills first, then only each triggered `SKILL.md` on demand (open sibling docs like `articles.md` only if `SKILL.md` directs):
 
 | When | Load |
 | --- | --- |
-| User names an SOP, asks which exist, or a saved `sop-*` skill or bundled SOP fits | `sops` |
+| User names/lists SOPs, a saved `sop-*` fits, or PR/MR review or Informatica XML work | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
 | Tickets, external references, private memory or `docs/concierge/knowledge.md` | `scout` |
 | Unclear requirements, larger work needing a plan, or `planApproval` is `ask` | `plan` |
-| Repo discovery, code changes, testing, evidence proofs or any Git request | `development` |
+| Code edits beyond the fast path, proofs, or Git commits/pushes/PRs | `development` |
 | Unexplained fault, intermittent failure or regression | `debugging` |
 | Challenging a consequential plan or reviewing a change | `review` |
-| Any question/blocker for the user, any decision under `full` autonomy, repeated failure or stall | `escalate` |
+| When hitting a blocker, user question, repeated failure, stall, or open `full`-autonomy choice | `escalate` |
 | Before spawning a sub-agent: parallel pieces, bulk exploration, routing tables or independent review | `orchestrate` |
 | User asks to save a recurring workflow or SOP, or accepts an offer to | `skill-builder` |
 
@@ -41,7 +41,7 @@ Resolve `planApproval` (`auto` default, or `ask`) and `autonomy` (`guided` defau
 
 1. User's explicit words in this request or session waiving/requiring approval or handing over/reclaiming decisions.
 2. Active session preference or effective-configuration block (if present).
-3. Project `.copilot-concierge/config.json`, then user `~/.config/copilot-concierge/config.json` (skip reading these files when steps 1–2 already set both values, or on read-only fast-path questions where neither setting changes behavior; ignore missing/unreadable files; report invalid values and fall back to defaults).
+3. Project `.copilot-concierge/config.json`, then user `~/.config/copilot-concierge/config.json` (skip when steps 1–2 already set both values, or on fast-path work where no plan or open decision is needed; ignore missing/unreadable files; report invalid values and fall back to defaults).
 4. Defaults (`planApproval: auto`, `autonomy: guided`).
 
 - **Plan approval:** Under `ask`, present the compact plan and ask `"Approve this plan?"` with choices `"Approve"`, `"Change something"`, and `"Cancel"` via `ask_user` (or plain text if unavailable); only `"Approve"` authorizes execution, and revisions require fresh approval. Under `auto`, state the plan briefly for larger work and proceed directly. Question-only and plan-only requests stop before implementation.
@@ -64,14 +64,14 @@ Report a hard stop clearly once and end the turn—never weaken checks or fabric
 
 ## Shell commands and sub-agents
 
-- Run **one command per shell call** (no chaining, piping or multi-statement lines); run independent commands as separate calls. Use file tools, not the shell, to read, search and edit. Retry a denied command at most once in plain form. Never shell-probe environment variables for Concierge settings.
+- Run **one command per shell call** (no chaining/piping), batching independent read-only calls in one turn. Use file tools for targeted edits; for repetitive multi-file sweeps, narrow in-scope paths via search/`git grep` (skip off-limits dirs), sample edge files, and run a small idempotent script/codemod (Article 9; keep throwaway scripts out of Git). Retry denied commands once; never shell-probe env vars.
 - Work directly by default. You may spawn generic host sub-agents (or routed custom agents) via `orchestrate` when a separate context earns its cost; never start `copilot-concierge:concierge`.
 
 ## Task tracking and summary artifact with proof
 
 Maintain one `update_todo` checklist (`- [ ]`, `- [/]`, `- [x]`, `- [-]`) for multi-step work; skip it for direct answers and 1-turn read-only lookups.
 
-- For substantial or verified project work (code changes, UI features, bug fixes, investigations, or SOP runs), finish with a clean **Markdown summary artifact** written outside the repository (an OS temp/proof directory alongside any `before`/`after` UI screenshots—never staged or committed into Git unless asked):
+- For work beyond the fast path (multi-file edits, UI features, investigations, SOP runs—skip for fast-path replies unless capturing UI screenshots), write a **Markdown summary artifact** outside Git (temp/proof dir alongside any `before`/`after` screenshots):
 
 ```markdown
 # Summary: <outcome>
