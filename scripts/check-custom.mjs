@@ -9,6 +9,9 @@ import path from 'node:path';
 
 export const CONCIERGE_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
 export const BUNDLED_SOPS = Object.freeze(['change-review', 'informatica-assess', 'informatica-migrate']);
+export const BUNDLED_SOP_CHAINS = Object.freeze({
+  'informatica-migrate': Object.freeze(['informatica-assess']),
+});
 export const ARTICLE_COUNT = 11;
 
 export function shippedSkills(skillsDir = new URL('../skills/', import.meta.url)) {
@@ -71,8 +74,13 @@ export function frontmatter(text) {
     const [, key, value] = field;
     if (Object.hasOwn(fields, key)) problems.push(`duplicate frontmatter field "${key}"`);
     fields[key] = value.replace(/^(["'])(.*)\1$/, '$2');
-    if (value && !/^["'[]/.test(value) && /: | #/.test(value)) {
-      problems.push(`quote the value of "${key}"; Copilot drops files whose frontmatter is not valid YAML`);
+    const trimmed = value.trim();
+    if (trimmed && !/^["'[]/.test(trimmed)) {
+      if (/^[|>](?:[+-]?\d?|\d[+-]?)(?:\s*(?:#.*)?)?$/.test(trimmed)) {
+        problems.push(`avoid YAML block scalar (${trimmed.split(/\s/)[0]}) for "${key}"; use a single-line quoted string`);
+      } else if (/: | #/.test(value)) {
+        problems.push(`quote the value of "${key}"; Copilot drops files whose frontmatter is not valid YAML`);
+      }
     }
   }
   return { fields, problems, raw: match[1] };
@@ -120,7 +128,82 @@ export function sopProblems(text) {
   if (reply === undefined) problems.push('add a "## Reply" section');
   else if (!reply) problems.push('"## Reply" must say what the result message contains');
   if (/^allowed-tools:/m.test(text)) problems.push('remove allowed-tools; an SOP cannot grant tools');
+  for (const [, number] of body.matchAll(/Article (\d+)/g)) {
+    if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) {
+      problems.push(`cites unknown Article ${number}`);
+    }
+  }
   return problems;
+}
+
+export function sopChainTargets(text) {
+  const body = text
+    .replace(/\r\n/g, '\n')
+    .replace(/^---\n[\s\S]*?\n---\n/, '')
+    .replace(/```[\s\S]*?```/g, '');
+  const targets = [];
+  for (const match of body.matchAll(/\bRun the `?([A-Za-z0-9_-]+)`? SOP\b/g)) {
+    const title = match[1];
+    if (!targets.includes(title)) targets.push(title);
+  }
+  return targets;
+}
+
+export function sopChainProblems(sopEntries, {
+  knownTitles = new Set([...BUNDLED_SOPS, ...sopEntries.keys()]),
+  bundledChains = BUNDLED_SOP_CHAINS,
+} = {}) {
+  const errors = [];
+  for (const [title, { where, targets }] of sopEntries) {
+    for (const target of targets) {
+      if (!knownTitles.has(target)) {
+        errors.push(`${where}: SOP "${title}" chains unknown SOP "${target}"`);
+      }
+    }
+  }
+
+  const adj = new Map();
+  for (const [title, targets] of Object.entries(bundledChains ?? {})) {
+    adj.set(title, [...targets]);
+  }
+  for (const [title, { targets }] of sopEntries) {
+    adj.set(title, [...targets]);
+  }
+
+  const state = new Map(); // 0/undefined=unvisited, 1=visiting, 2=done
+  const stack = [];
+  const reportedCycles = new Set();
+
+  function visit(node) {
+    state.set(node, 1);
+    stack.push(node);
+    for (const next of adj.get(node) ?? []) {
+      if (!adj.has(next) && !knownTitles.has(next)) continue;
+      const nextState = state.get(next);
+      if (nextState === 1) {
+        const idx = stack.indexOf(next);
+        const loop = stack.slice(idx);
+        const minNode = [...loop].sort()[0];
+        const minIdx = loop.indexOf(minNode);
+        const canonical = [...loop.slice(minIdx), ...loop.slice(0, minIdx)].join(' -> ');
+        if (!reportedCycles.has(canonical)) {
+          reportedCycles.add(canonical);
+          const owner = loop.find(item => sopEntries.has(item));
+          const where = owner ? sopEntries.get(owner).where : next;
+          errors.push(`${where}: SOP chain cycle detected (${[...loop, next].join(' -> ')})`);
+        }
+      } else if (!nextState) {
+        visit(next);
+      }
+    }
+    stack.pop();
+    state.set(node, 2);
+  }
+
+  for (const title of sopEntries.keys()) {
+    if (!state.get(title)) visit(title);
+  }
+  return errors;
 }
 
 export function routingRows(text) {
@@ -142,6 +225,7 @@ export async function checkRoots(roots) {
   const skills = new Map();
   const routing = [];
   const sops = [];
+  const sopEntries = new Map();
   for (const root of roots) {
     const rootLocations = await locations(root);
     for (const dir of rootLocations.agents) {
@@ -195,6 +279,7 @@ export async function checkRoots(roots) {
           for (const problem of sopProblems(text)) errors.push(`${where}: SOP: ${problem}`);
           if (!/^SOP:/.test(parsed.fields.description ?? '')) warnings.push(`${where}: start the description with "SOP:" so it is listed and matched as one`);
           const title = entry.name.slice('sop-'.length);
+          if (!sopEntries.has(title)) sopEntries.set(title, { where, targets: sopChainTargets(text) });
           if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && BUNDLED_SOPS.includes(title)) {
             warnings.push(`${where}: replaces Concierge's bundled "${title}" SOP wherever this skill loads`);
           }
@@ -202,6 +287,7 @@ export async function checkRoots(roots) {
       }
     }
   }
+  for (const problem of sopChainProblems(sopEntries)) errors.push(problem);
   const knownAgent = id => agents.has(id)
     || id === 'concierge'
     || id === `${BUILTIN_PREFIX}concierge`;

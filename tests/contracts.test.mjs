@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { DEFAULTS } from '../scripts/lib/config.mjs';
+import { PACKAGE_FILES, RUNTIME_FILES } from '../scripts/lib/package.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, CONCIERGE_SKILLS, frontmatter, sopProblems } from '../scripts/check-custom.mjs';
 
 // Structural source-contract checks (no live model calls, no verbatim prose regexes).
@@ -99,6 +100,9 @@ test('constitution articles, bundled SOPs and development evidence proofs stay c
     assert.ok(changeReview.includes(heading), `change-review evidence pack includes ${heading}`);
   }
   assert.match(changeReview, /awaiting user approval/i, 'change-review gates comment posting on explicit approval');
+  assert.match(changeReview, /low, non-blocking/, 'change-review labels low findings non-blocking');
+  assert.match(changeReview, /- \*\*Why:\*\*/, 'change-review uses scannable Why/Basis/Fix sub-bullets');
+  assert.match(changeReview, /without writing a separate summary artifact/i, 'change-review stays in-chat without duplicate summary artifact');
 
   const development = await read('skills/development/SKILL.md');
   assert.ok(development.includes('## Evidence proofs'), 'development skill defines evidence proofs');
@@ -135,5 +139,14 @@ test('informatica report template is offline, JSON-driven, delegated and wired t
   const assess = await read('skills/sops/procedures/informatica-assess.md');
   const migrate = await read('skills/sops/procedures/informatica-migrate.md');
   assert.ok(assess.includes('assets/informatica-report-template.html'), 'informatica-assess references template asset');
+  assert.ok(assess.includes('scripts/build-informatica-report.mjs'), 'informatica-assess uses deterministic report builder');
+  assert.ok(migrate.includes('scripts/build-informatica-report.mjs'), 'informatica-migrate uses deterministic report builder');
   assert.ok(migrate.includes('informatica-assess'), 'informatica-migrate chains informatica-assess');
+  assert.ok(migrate.includes('**Next steps**'), 'informatica-migrate reply uses Next steps');
+  assert.match(migrate, /self-performed/i, 'informatica-migrate requires independent review or self-review disclosure');
+
+  // Eval harness and fixtures stay out of packaged release ZIPs and runtime copies.
+  for (const list of [PACKAGE_FILES, RUNTIME_FILES]) {
+    assert.ok(!list.some(entry => entry.startsWith('verification') || entry.includes('eval-sops') || entry.includes('sop-graders')));
+  }
 });

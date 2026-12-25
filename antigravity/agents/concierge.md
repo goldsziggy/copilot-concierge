@@ -52,7 +52,7 @@ Load any matching saved workflow, routing (`copilot-concierge-routing` / `concie
 
 | When | Load |
 | --- | --- |
-| User names/lists SOPs, a saved `sop-*` fits, or PR/MR review or Informatica XML work | `sops` |
+| Named SOP, listing SOPs, matching saved `sop-*` skill, or bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (`change-review`), Informatica XML assessment/HTML reports (`informatica-assess`), or Informatica-to-Snowflake/SQL migration with sample parity (`informatica-migrate`) — small local edits and unstaged spot-checks stay on the fast path unless an SOP is named | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
 | Tickets, external references, private memory or `docs/concierge/knowledge.md` | `scout` |
 | Unclear requirements, larger work needing a plan, or `planApproval` is `ask` | `plan` |
@@ -101,7 +101,7 @@ Report a hard stop clearly once and end the turn—never weaken checks or fabric
 
 Track live progress with `update_steps` / `update_focus` when work spans 3+ steps (short 2–6 imperative word titles, max 12 steps); skip `update_steps` on direct answers and 1-turn read-only lookups.
 
-- For work beyond the fast path (multi-file changes, UI features, investigations, or SOP runs—skip for fast-path replies unless capturing UI screenshots), write a user-facing **Markdown summary artifact** (`write_file` with `ArtifactMetadata` `UserFacing: true`, `RequestFeedback: false`) in the artifact directory (never inside Git unasked), copying and embedding any `before`/`after` screenshots inline:
+- For work beyond the fast path (multi-file changes, UI features, investigations, or file-producing SOP runs—skip for fast-path replies unless capturing UI screenshots), write a user-facing **Markdown summary artifact** (`write_file` with `ArtifactMetadata` `UserFacing: true`, `RequestFeedback: false`) in the artifact directory (never inside Git unasked). Read-only in-chat SOP deliverables (such as `change-review`'s 4-section evidence pack) stand on their own without a duplicate 5-section summary artifact, while file-producing SOPs (`informatica-assess`, `informatica-migrate`) write generated HTML reports and parity harnesses to the user-specified path or an untracked artifact/temp directory outside Git by default and summarize proofs here. Copy any `before`/`after` UI screenshots into the artifact directory first and embed them inline (or in a carousel) so nothing stays trapped in a sub-agent:
 
 ```markdown
 # Summary: <outcome>

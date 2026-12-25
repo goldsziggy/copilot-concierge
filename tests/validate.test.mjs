@@ -71,7 +71,16 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /add a "## Done when" section/);
   await writeFile(sopFile, sopOrig.replace('Article 1', 'Article 12'));
   assert.match(runValidate(dir).stderr, /cites unknown Article 12/);
+  await writeFile(sopFile, sopOrig.replace('1. Locate', '1. Run the `nonexistent` SOP and locate'));
+  assert.match(runValidate(dir).stderr, /chains unknown SOP "nonexistent"/);
   await writeFile(sopFile, sopOrig);
+
+  // Mutual cycle between bundled SOPs
+  const assessSopFile = path.join(dir, 'skills/sops/procedures/informatica-assess.md');
+  const assessOrig = await readFile(assessSopFile, 'utf8');
+  await writeFile(assessSopFile, assessOrig.replace('1. Inventory', '1. Run the `informatica-migrate` SOP and inventory'));
+  assert.match(runValidate(dir).stderr, /SOP chain cycle detected/);
+  await writeFile(assessSopFile, assessOrig);
 
   // Missing Article in collapsed articles.md
   const articlesFile = path.join(dir, 'skills/constitution/articles.md');
@@ -87,10 +96,14 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /must stay OS\/vendor-neutral/);
   await writeFile(devFile, devOrig);
 
-  // Broken Markdown section anchor
+  // Broken Markdown section anchor and broken local HTML <img src="...">
   const readmeFile = path.join(dir, 'README.md');
   const readmeOrig = await readFile(readmeFile, 'utf8');
   await writeFile(readmeFile, readmeOrig.replace('references/install.md', 'references/install.md#nonexistent-section'));
   assert.match(runValidate(dir).stderr, /missing Markdown anchor #nonexistent-section/);
+  await writeFile(readmeFile, readmeOrig.replace('assets/concierge-copilot.png', 'assets/missing-logo.png'));
+  assert.match(runValidate(dir).stderr, /missing local image assets\/missing-logo\.png/);
+  await writeFile(readmeFile, readmeOrig + '\n<img src="https://example.com/ok.png" alt="ext">\n');
+  assert.equal(runValidate(dir).status, 0);
   await writeFile(readmeFile, readmeOrig);
 });

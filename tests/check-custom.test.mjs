@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { agentId, checkRoots, CONCIERGE_AGENTS, CONCIERGE_ROLES, CONCIERGE_SKILLS, routingRows, sopProblems } from '../scripts/check-custom.mjs';
+import { agentId, checkRoots, CONCIERGE_AGENTS, CONCIERGE_ROLES, CONCIERGE_SKILLS, frontmatter, routingRows, sopChainProblems, sopChainTargets, sopProblems } from '../scripts/check-custom.mjs';
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const agent = (description, extra = '') => `---\nname: x\ndescription: ${description}\nmodel: gpt-6-luna\n${extra}---\n\nCharter.\n`;
@@ -31,6 +31,43 @@ test('agentId, routingRows and sopProblems validate structure accurately', () =>
   assert.match(sopProblems(validSop.replace('2. Tag.', '3. Tag.')).join('\n'), /1, 2, 3 in order/);
   assert.match(sopProblems(validSop.replace('- The tag exists.', 'The tag exists.')).join('\n'), /"- " line/);
   assert.match(sopProblems(`---\nname: sop-x\nallowed-tools: bash\n---\n\n${validSop}`).join('\n'), /cannot grant tools/);
+  assert.deepEqual(sopProblems(validSop.replace('1. Test.', '1. Test (Article 1, Article 11).')), []);
+  assert.match(sopProblems(validSop.replace('1. Test.', '1. Test (Article 0).')).join('\n'), /cites unknown Article 0/);
+  assert.match(sopProblems(validSop.replace('1. Test.', '1. Test (Article 12).')).join('\n'), /cites unknown Article 12/);
+
+  // YAML block scalar rejection on unquoted frontmatter fields
+  for (const scalar of ['|', '>', '|-', '|+', '>-', '>+', '|2', '>2-']) {
+    const parsed = frontmatter(`---\nname: x\ndescription: ${scalar}\n  folded line\n---\n\nBody.\n`);
+    assert.match(parsed.problems.join('\n'), /single-line quoted string/, `rejects ${scalar}`);
+  }
+  assert.deepEqual(frontmatter('---\nname: x\ndescription: "| quoted literal"\n---\n').problems, []);
+});
+
+test('sopChainTargets, sopChainProblems and checkRoots flag unknown SOP chains and cycles', async t => {
+  assert.deepEqual(sopChainTargets('1. Run the `informatica-assess` SOP.\n2. Run the release SOP.\n'), ['informatica-assess', 'release']);
+
+  const validRoot = await project(t, {
+    '.github/skills/sop-custom/SKILL.md': `---\nname: sop-custom\ndescription: "SOP: custom wrapper."\n---\n\n# Custom\n\n## Steps\n\n1. Run the \`informatica-assess\` SOP.\n2. Summarize.\n\n## Done when\n\n- Summary exists.\n\n## Reply\n\nSummary.\n`,
+  });
+  assert.deepEqual((await checkRoots([validRoot])).errors, []);
+
+  const badRoot = await project(t, {
+    '.github/skills/sop-unknown/SKILL.md': `---\nname: sop-unknown\ndescription: "SOP: calls missing."\n---\n\n# Unknown\n\n## Steps\n\n1. Run the \`does-not-exist\` SOP.\n2. Finish (Article 99).\n\n## Done when\n\n- Done.\n\n## Reply\n\nDone.\n`,
+    '.github/skills/sop-self/SKILL.md': `---\nname: sop-self\ndescription: "SOP: direct cycle."\n---\n\n# Self\n\n## Steps\n\n1. Run the self SOP.\n2. Finish.\n\n## Done when\n\n- Done.\n\n## Reply\n\nDone.\n`,
+    '.github/skills/sop-alpha/SKILL.md': `---\nname: sop-alpha\ndescription: "SOP: mutual cycle A."\n---\n\n# Alpha\n\n## Steps\n\n1. Run the \`beta\` SOP.\n2. Finish.\n\n## Done when\n\n- Done.\n\n## Reply\n\nDone.\n`,
+    '.github/skills/sop-beta/SKILL.md': `---\nname: sop-beta\ndescription: "SOP: mutual cycle B."\n---\n\n# Beta\n\n## Steps\n\n1. Run the \`alpha\` SOP.\n2. Finish.\n\n## Done when\n\n- Done.\n\n## Reply\n\nDone.\n`,
+  });
+  const errors = (await checkRoots([badRoot])).errors.join('\n');
+  assert.match(errors, /cites unknown Article 99/);
+  assert.match(errors, /chains unknown SOP "does-not-exist"/);
+  assert.match(errors, /SOP chain cycle detected \(self -> self\)/);
+  assert.match(errors, /SOP chain cycle detected \((?:alpha -> beta -> alpha|beta -> alpha -> beta)\)/);
+
+  // Mutual cycle between overridden bundled SOP and bundled informatica-migrate
+  const cycleProblems = sopChainProblems(new Map([
+    ['informatica-assess', { where: 'sop-informatica-assess/SKILL.md', targets: ['informatica-migrate'] }],
+  ]));
+  assert.match(cycleProblems.join('\n'), /SOP chain cycle detected/);
 });
 
 test('examples/custom starter passes checkRoots with zero errors and warnings', async () => {
