@@ -1,0 +1,23 @@
+{
+  "concierge-gdrive-sync": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ../scripts/sync-gdrive.mjs --hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../scripts/sync-gdrive.mjs --hook",
+        "timeout": 15
+      }
+    ]
+  }
+}

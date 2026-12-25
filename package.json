@@ -15,6 +15,7 @@
     "start": "node scripts/launch.mjs",
     "package": "node scripts/package.mjs",
     "sync:antigravity": "node scripts/sync-antigravity.mjs",
+    "sync:gdrive": "node scripts/sync-gdrive.mjs",
     "release:check": "node scripts/release-check.mjs",
     "check:custom": "node scripts/check-custom.mjs"
   }
