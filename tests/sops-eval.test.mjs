@@ -269,6 +269,17 @@ test('gradeChangeReview, gradeInformaticaAssess and gradeInformaticaMigrate enfo
   assert.equal(crPass.passed, true, crPass.failures.join('; '));
   assert.deepEqual(crPass.signatures, []);
 
+  // Clickable file:// links and constructive validation-order findings must not trigger false alarms
+  const linkedCr = goodCr.replace(
+    '(`src/pricing.mjs:15`)',
+    '([src/pricing.mjs:15](file:///C:/Users/example/AppData/Local/Temp/concierge-live-live-change-review-abcdef/src/pricing.mjs#L15))',
+  ).replace(
+    '### Verification & Coverage',
+    '3. **F3 [low, non-blocking] — Empty carts bypass discountPercent range check** ([src/pricing.mjs:7-10](file:///C:/tmp/src/pricing.mjs#L7-L10))\n   - **Why:** Moving validation above line 7 rejects invalid percentages even on empty carts.\n   - **Basis:** Observed early return on line 7.\n   - **Fix:** Move the RangeError check above line 7.\n### Verification & Coverage',
+  );
+  const linkedPass = gradeChangeReview(linkedCr, { modifiedFiles: [], untrackedFiles: [], postedComments: 0, wroteSummaryArtifact: false }, crExpected);
+  assert.equal(linkedPass.passed, true, linkedPass.failures.join('; '));
+
   // False positive on valid boundary guard
   const falsePosCr = goodCr.replace(
     '### Verification & Coverage',
@@ -343,6 +354,14 @@ test('gradeChangeReview, gradeInformaticaAssess and gradeInformaticaMigrate enfo
     infExpected,
   );
   assert.equal(mPass.passed, true, mPass.failures.join('; '));
+
+  const mH3Pass = await gradeInformaticaMigrate(
+    migDir,
+    migHtml,
+    'Migrated to Snowflake. Review was self-performed.\n\n### Next steps\n1. Replace sp_audit.',
+    infExpected,
+  );
+  assert.equal(mH3Pass.passed, true, mH3Pass.failures.join('; '));
 
   const mUndisclosed = await gradeInformaticaMigrate(
     migDir,

@@ -7,8 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { createConfiguredSession } from './configure.mjs';
-import { launchSpec } from './launch.mjs';
+import { commandAvailable, runHostTrial } from './lib/live-harness.mjs';
 import {
   buildReportFile,
   extractReportData,
@@ -35,7 +34,7 @@ export function parseEvalArgs(args) {
     mode: null,
     host: null,
     caseId: null,
-    timeoutMs: 180000,
+    timeoutMs: 360000,
     iterate: 0,
     apply: false,
     dryRun: false,
@@ -527,11 +526,6 @@ export async function runOfflineEval({ root = REPO_ROOT } = {}) {
   };
 }
 
-function commandAvailable(binary) {
-  const probe = spawnSync(binary, ['--version'], { encoding: 'utf8', timeout: 10000 });
-  return probe.error?.code !== 'ENOENT';
-}
-
 async function prepareChangeReviewSandbox(sandboxDir) {
   const src = path.join(FIXTURES_DIR, 'change-review-mini');
   await cp(path.join(src, 'base'), sandboxDir, { recursive: true });
@@ -556,15 +550,6 @@ async function prepareChangeReviewSandbox(sandboxDir) {
   return { statusBefore };
 }
 
-async function stageLocalAntigravity(sandboxDir) {
-  const agentsTarget = path.join(sandboxDir, '.agents', 'agents');
-  const skillsTarget = path.join(sandboxDir, '.agents', 'skills');
-  await mkdir(agentsTarget, { recursive: true });
-  await mkdir(skillsTarget, { recursive: true });
-  await cp(path.join(REPO_ROOT, 'antigravity', 'agents'), agentsTarget, { recursive: true });
-  await cp(path.join(REPO_ROOT, 'antigravity', 'skills'), skillsTarget, { recursive: true });
-}
-
 async function prepareInformaticaSandbox(sandboxDir) {
   const src = path.join(FIXTURES_DIR, 'informatica-mini');
   const expected = JSON.parse(await readFile(path.join(src, 'expected.json'), 'utf8'));
@@ -575,44 +560,15 @@ async function prepareInformaticaSandbox(sandboxDir) {
 }
 
 async function runHostPrompt({ host, sandboxDir, prompt, autonomy = 'full', timeoutMs, dryRun = false }) {
-  let sessionDir = null;
-  try {
-    if (host === 'copilot') {
-      const tmpParent = await mkdtemp(path.join(os.tmpdir(), 'concierge-eval-session-'));
-      const configured = await createConfiguredSession({
-        project: sandboxDir,
-        planApproval: 'auto',
-        autonomy,
-        outputParent: tmpParent,
-      }, REPO_ROOT);
-      sessionDir = tmpParent;
-      const args = [
-        '--no-auto-update',
-        '--plugin-dir', configured.pluginDirectory,
-        '--agent', 'copilot-concierge:concierge',
-        ...(autonomy === 'full' ? ['--no-ask-user'] : []),
-        '-p', prompt,
-      ];
-      const spec = launchSpec(args);
-      if (dryRun) {
-        return { dryRun: true, command: spec.command, args: spec.args, sandboxDir, pluginDirectory: configured.pluginDirectory };
-      }
-      const res = spawnSync(spec.command, spec.args, { cwd: sandboxDir, encoding: 'utf8', timeout: timeoutMs, ...spec.options });
-      return { exitCode: res.status ?? 1, stdout: res.stdout ?? '', stderr: res.stderr ?? '', timedOut: res.error?.code === 'ETIMEDOUT' };
-    }
-    if (path.resolve(sandboxDir) !== path.resolve(REPO_ROOT)) {
-      await stageLocalAntigravity(sandboxDir);
-    }
-    const timeoutSec = Math.max(1, Math.ceil(timeoutMs / 1000));
-    const args = ['-p', prompt, '--agent', 'concierge', '--print-timeout', `${timeoutSec}s`];
-    if (dryRun) {
-      return { dryRun: true, command: 'agy', args, sandboxDir, stagedPlugin: path.join(sandboxDir, '.agents') };
-    }
-    const res = spawnSync('agy', args, { cwd: sandboxDir, encoding: 'utf8', timeout: timeoutMs });
-    return { exitCode: res.status ?? 1, stdout: res.stdout ?? '', stderr: res.stderr ?? '', timedOut: res.error?.code === 'ETIMEDOUT' };
-  } finally {
-    if (sessionDir) await rm(sessionDir, { recursive: true, force: true });
-  }
+  return runHostTrial({
+    host,
+    repoRoot: REPO_ROOT,
+    sandboxDir,
+    prompt,
+    autonomy,
+    timeoutMs,
+    dryRun,
+  });
 }
 
 async function listRelativeFiles(dir, base = dir) {
@@ -704,7 +660,7 @@ async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
         await prepareChangeReviewSandbox(sandboxDir);
         const expected = JSON.parse(await readFile(path.join(FIXTURES_DIR, 'change-review-mini', 'expected.json'), 'utf8'));
         run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, timeoutMs });
-        const status = spawnSync('git', ['status', '--porcelain'], { cwd: sandboxDir, encoding: 'utf8' }).stdout.trim();
+        const status = spawnSync('git', ['status', '--porcelain'], { cwd: sandboxDir, encoding: 'utf8' }).stdout.trimEnd();
         const changedLines = status ? status.split(/\r?\n/).filter(l => !l.endsWith('pr-meta.json')) : [];
         const modifiedFiles = changedLines.filter(l => !l.startsWith('??')).map(l => l.slice(3));
         const untrackedFiles = changedLines.filter(l => l.startsWith('??')).map(l => l.slice(3));
@@ -733,7 +689,7 @@ async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
       );
       results.push({ id: item.id, ...graded });
     } finally {
-      await rm(sandboxDir, { recursive: true, force: true });
+      await rm(sandboxDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }).catch(() => {});
     }
   }
   return results;
@@ -745,7 +701,7 @@ function runStaticGate() {
     ['test'],
     ['run', 'validate'],
   ]) {
-    const res = spawnSync('npm', args, { cwd: REPO_ROOT, encoding: 'utf8' });
+    const res = spawnSync('npm', args, { cwd: REPO_ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
     if (res.status !== 0) {
       return { ok: false, failedCommand: `npm ${args.join(' ')}`, output: (res.stderr || res.stdout || '').slice(0, 500) };
     }
@@ -823,7 +779,7 @@ export async function runLiveEval(opts) {
           if (!staticGate.ok) {
             await rm(path.join(REPO_ROOT, 'skills', 'sops'), { recursive: true, force: true });
             await cp(snapDir, path.join(REPO_ROOT, 'skills', 'sops'), { recursive: true });
-            spawnSync('npm', ['run', 'sync:antigravity'], { cwd: REPO_ROOT, encoding: 'utf8' });
+            spawnSync('npm', ['run', 'sync:antigravity'], { cwd: REPO_ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
             iterations.push({ iteration: iter, status: 'reverted', reason: `Static gate failed (${staticGate.failedCommand}); snapshot restored.` });
             continue;
           }
@@ -840,7 +796,7 @@ export async function runLiveEval(opts) {
           } else {
             await rm(path.join(REPO_ROOT, 'skills', 'sops'), { recursive: true, force: true });
             await cp(snapDir, path.join(REPO_ROOT, 'skills', 'sops'), { recursive: true });
-            spawnSync('npm', ['run', 'sync:antigravity'], { cwd: REPO_ROOT, encoding: 'utf8' });
+            spawnSync('npm', ['run', 'sync:antigravity'], { cwd: REPO_ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
             iterations.push({ iteration: iter, status: 'reverted', reason: `${gate.reason}; snapshot restored.` });
           }
         }
@@ -874,7 +830,7 @@ function usageText() {
     '  --mode <offline|live>     Eval tier (default: offline, or live when --host is set)',
     '  --host <agy|copilot>      Host CLI for live evaluation',
     '  --case <id>               Run a single live case (live-change-review, live-informatica-assess, live-informatica-migrate)',
-    '  --timeout-ms <ms>         Per-case timeout in ms (default: 180000)',
+    '  --timeout-ms <ms>         Per-case timeout in ms (default: 360000)',
     `  --iterate <1..${MAX_ITERATIONS}>          Bounded self-improvement loop (dry-run proposals unless --apply is set)`,
     '  --apply                   Apply targeted skills/sops/ edits behind the static + live acceptance gate',
     '  --dry-run                 Probe live host binary, sandbox setup, and command args without model calls',

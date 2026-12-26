@@ -18,6 +18,7 @@
     "sync:gdrive": "node scripts/sync-gdrive.mjs",
     "release:check": "node scripts/release-check.mjs",
     "check:custom": "node scripts/check-custom.mjs",
-    "eval:sops": "node scripts/eval-sops.mjs"
+    "eval:sops": "node scripts/eval-sops.mjs",
+    "eval:live": "node scripts/eval-live.mjs"
   }
 }

@@ -10,11 +10,15 @@ import { compareSharedAntigravity } from './sync-antigravity.mjs';
 
 export { yamlList };
 
+// Verified built-in Antigravity agent tools accepted by `agy` executor resolution.
+// Do NOT list MCP bridge pseudo-tools (`call_mcp_tool`, `list_resources`, `read_resource`)
+// statically under `tools:`: `inheritMcp: true` injects them dynamically, whereas listing them
+// statically crashes `agy --agent concierge` at executor construction (exit code 3).
 export const ANTIGRAVITY_VERIFIED_TOOLS = Object.freeze([
   'read_file', 'edit_file', 'write_file', 'run_command', 'manage_task',
   'search_web', 'ask_question', 'invoke_subagent', 'define_subagent',
   'send_message', 'manage_subagents', 'update_focus', 'update_steps',
-  'schedule', 'list_plugin_accounts', 'call_mcp_tool', 'list_resources', 'read_resource',
+  'schedule', 'list_plugin_accounts',
 ]);
 
 const ANTIGRAVITY_MANIFEST_KEYS = [

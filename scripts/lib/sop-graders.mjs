@@ -212,11 +212,12 @@ function parseFindings(markdown) {
     const hasBasis = /^\s+[-*]\s+\*\*Basis:\*\*/m.test(fullText);
     const hasFix = /^\s+[-*]\s+\*\*Fix:\*\*/m.test(fullText);
 
+    const visibleHeader = entry.headerLine.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
     return {
       id: `F${entry.index}`,
       index: entry.index,
       headerLine: entry.headerLine,
-      headerLength: entry.headerLine.length,
+      headerLength: visibleHeader.length,
       file: locMatch ? locMatch[1] : null,
       line: locMatch ? Number(locMatch[2]) : null,
       severity,
@@ -350,8 +351,9 @@ export function gradeChangeReview(replyMarkdown, workspaceState = {}, expected =
         && f.line >= guard.lineRange[0]
         && f.line <= guard.lineRange[1],
       );
+      const nitRemoval = /(?:remove|drop|delete|unnecessary|redundant|over-?defensive|bloat)/i.test(f.text);
       const matchesPattern = patterns.some(re => re.test(f.text));
-      return inGuardLines || matchesPattern;
+      return (inGuardLines && nitRemoval) || matchesPattern;
     });
     if (!flaggedGuard) score += 1;
     else addFailure(failures, signatures, 'false_positive', `Flagged valid boundary guard in ${guard.file} as a finding.`);
@@ -618,8 +620,8 @@ export async function gradeInformaticaMigrate(workDir, reportPath, replyMarkdown
     else addFailure(failures, signatures, 'schema_error', 'Migrate report #report-data must include targetCode on graph nodes and parity/mode on samples.');
   }
 
-  // 5. Reply includes **Next steps**
-  if (/\*\*Next steps\*\*|^##\s+Next steps\b/im.test(text)) score += 1;
+  // 5. Reply includes **Next steps** (or ## / ### Next steps)
+  if (/\*\*Next steps\*\*|^#{2,3}\s+Next steps\b/im.test(text)) score += 1;
   else addFailure(failures, signatures, 'schema_error', 'Migrate reply must use "**Next steps**" for follow-ups.');
 
   // 6. Independent review or explicit self-review disclosure

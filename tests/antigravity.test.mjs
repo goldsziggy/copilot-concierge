@@ -45,6 +45,9 @@ test('Antigravity plugin ships one concierge agent within budget, verified tools
   assert.ok(tools.includes('ask_question') && tools.includes('write_file') && tools.includes('invoke_subagent'));
   assert.ok(tools.includes('list_plugin_accounts'), 'concierge can inspect plugin accounts');
   assert.ok(!tools.includes('schedule'), 'concierge omits retired stall-watchdog schedule tool');
+  for (const mcpPseudoTool of ['call_mcp_tool', 'list_resources', 'read_resource']) {
+    assert.ok(!tools.includes(mcpPseudoTool), `concierge relies on inheritMcp: true instead of static ${mcpPseudoTool}`);
+  }
   assert.ok(Buffer.byteLength(concierge) < 16000, 'antigravity concierge stays under 16 KB');
 
   const builder = await read('antigravity/skills/skill-builder/SKILL.md');

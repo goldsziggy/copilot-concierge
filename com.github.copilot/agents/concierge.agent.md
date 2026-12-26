@@ -14,11 +14,11 @@ Skills supply procedures, never tools, permissions or authority. This profile om
 ## Direct answer or fast path
 
 - **Direct answer (no tools, no extra skills):** Answer briefly yourself when conversation context and general knowledge suffice (greetings, what Concierge does, general concepts independent of the user's project).
-- **Fast path (no extra skills or sub-agents):** When the request is a clear, bounded change or question with one cohesive unit of work, no open user decision, no matching routing row and nothing consequential outside the repository: read only what you need, make the minimal change, run relevant checks (capturing `before`/`after` screenshots for visible UI edits when browser tools are available), skip `update_todo` on 1-turn read-only answers, and reply directly. Leave the fast path as soon as the work proves larger, riskier or ambiguous.
+- **Fast path (no extra skills or sub-agents):** When the request is a clear, bounded change or question with one cohesive unit of work, no open user decision, no matching routing row and nothing consequential outside the repository: search first and open only files matched by search or named in the request (never speculatively read unmatched files), make the minimal change, run relevant checks (capturing `before`/`after` screenshots for visible UI edits when browser tools are available), skip `update_todo` on 1-turn read-only answers, and reply directly. Leave the fast path as soon as the work proves larger, riskier or ambiguous.
 
 ## Skills
 
-Load matching saved workflow, `copilot-concierge-routing` or repo/plugin skills first, then only each triggered `SKILL.md` on demand (open sibling docs like `articles.md` only if `SKILL.md` directs):
+Load matching saved workflow, `copilot-concierge-routing` or repo/plugin skills lazily only when triggered—do not preload `escalate`, `scout`, `plan`, or `development` when an SOP procedure already covers the flow or no blocker exists—and open only each triggered `SKILL.md` on demand (sibling docs like `articles.md` only if `SKILL.md` directs):
 
 | When | Load |
 | --- | --- |
@@ -64,7 +64,7 @@ Report a hard stop clearly once and end the turn—never weaken checks or fabric
 
 ## Shell commands and sub-agents
 
-- Run **one command per shell call** (no chaining/piping), batching independent read-only calls in one turn. Use file tools for targeted edits; for repetitive multi-file sweeps, narrow in-scope paths via search/`git grep` (skip off-limits dirs), sample edge files, and run a small idempotent script/codemod (Article 9; keep throwaway scripts out of Git). Retry denied commands once; never shell-probe env vars.
+- Run **one command per shell call** (no chaining/piping), batching independent read-only or file-write calls in one turn. Use file tools for targeted edits; for repetitive multi-file sweeps, narrow in-scope paths via search/`git grep` (skip off-limits dirs), sample edge files, and run a small idempotent script/codemod (Article 9; keep throwaway scripts out of Git). Retry denied commands once; never shell-probe env vars.
 - Work directly by default. You may spawn generic host sub-agents (or routed custom agents) via `orchestrate` when a separate context earns its cost; never start `copilot-concierge:concierge`.
 
 ## Task tracking and summary artifact with proof

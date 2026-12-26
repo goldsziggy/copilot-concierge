@@ -147,6 +147,13 @@ test('informatica report template is offline, JSON-driven, delegated and wired t
 
   // Eval harness and fixtures stay out of packaged release ZIPs and runtime copies.
   for (const list of [PACKAGE_FILES, RUNTIME_FILES]) {
-    assert.ok(!list.some(entry => entry.startsWith('verification') || entry.includes('eval-sops') || entry.includes('sop-graders')));
+    assert.ok(!list.some(entry => (
+      entry.startsWith('verification')
+      || entry.includes('eval-sops')
+      || entry.includes('sop-graders')
+      || entry.includes('eval-live')
+      || entry.includes('live-harness')
+      || entry.includes('live-graders')
+    )));
   }
 });
