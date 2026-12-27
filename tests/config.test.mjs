@@ -7,14 +7,14 @@ import { AUTONOMY_MODES, DEFAULTS, extraDirectoryArguments, loadConfig, resolveC
 
 test('defaults and nearest-scope precedence work independently per setting', () => {
   assert.deepEqual(AUTONOMY_MODES, ['guided', 'full']);
-  assert.deepEqual(DEFAULTS.models, { concierge: 'auto' });
+  assert.deepEqual(DEFAULTS.models, { ziggy: 'auto' });
   const base = resolveConfig();
   assert.equal(base.value.planApproval, 'auto');
   assert.equal(base.value.autonomy, 'guided');
   assert.deepEqual(base.value.extraDirectories, []);
 
   const result = resolveConfig([
-    { source: 'user', value: { planApproval: 'auto', autonomy: 'full', models: { concierge: 'front-m' } } },
+    { source: 'user', value: { planApproval: 'auto', autonomy: 'full', models: { ziggy: 'front-m' } } },
     { source: 'project', value: { planApproval: 'ask', autonomy: 'guided' } },
     { source: 'session', value: {} },
   ]);
@@ -22,7 +22,7 @@ test('defaults and nearest-scope precedence work independently per setting', () 
   assert.equal(result.source.planApproval, 'project');
   assert.equal(result.value.autonomy, 'guided');
   assert.equal(result.source.autonomy, 'project');
-  assert.deepEqual(result.value.models, { concierge: 'front-m' });
+  assert.deepEqual(result.value.models, { ziggy: 'front-m' });
 });
 
 test('invalid settings and retired/unknown keys are rejected', () => {
@@ -31,24 +31,24 @@ test('invalid settings and retired/unknown keys are rejected', () => {
     { planApproval: true }, { planApproval: 'never' },
     { autonomy: 'Full' }, { autonomy: '' },
     { models: { frontdesk: 'auto' } }, { models: { orchestrator: 'auto' } },
-    { models: { worker: 'auto' } }, { models: { specialist: 'auto' } }, { models: { concierge: 'x\nInjected' } },
+    { models: { worker: 'auto' } }, { models: { concierge: 'auto' } }, { models: { ziggy: 'x\nInjected' } },
     { extraDirectories: 'one' }, { extraDirectories: [''] }, { extraDirectories: ['a\nb'] },
   ];
   for (const input of bad) assert.throws(() => validateConfig(input), JSON.stringify(input));
 });
 
-test('loadConfig resolves user -> project -> session -> CLI flags and ignores legacy .zilot', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-config-'));
+test('loadConfig resolves user -> project -> session -> CLI flags and ignores legacy .copilot-concierge', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-config-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const userConfig = path.join(dir, 'user.json');
   const sessionConfig = path.join(dir, 'session.json');
-  await mkdir(path.join(dir, '.zilot'));
-  await writeFile(path.join(dir, '.zilot/config.json'), JSON.stringify({ planApproval: 'ask' }));
+  await mkdir(path.join(dir, '.copilot-concierge'));
+  await writeFile(path.join(dir, '.copilot-concierge/config.json'), JSON.stringify({ planApproval: 'ask' }));
   await writeFile(userConfig, JSON.stringify({ planApproval: 'auto', autonomy: 'guided' }));
   assert.equal((await loadConfig({ project: dir, userConfig })).value.planApproval, 'auto');
 
-  await mkdir(path.join(dir, '.copilot-concierge'));
-  await writeFile(path.join(dir, '.copilot-concierge/config.json'), JSON.stringify({ planApproval: 'ask', autonomy: 'full' }));
+  await mkdir(path.join(dir, '.zstack'));
+  await writeFile(path.join(dir, '.zstack/config.json'), JSON.stringify({ planApproval: 'ask', autonomy: 'full' }));
   await writeFile(sessionConfig, JSON.stringify({ planApproval: 'auto' }));
 
   const loaded = await loadConfig({ project: dir, userConfig, sessionConfig, autonomy: 'guided' });
@@ -63,7 +63,7 @@ test('loadConfig resolves user -> project -> session -> CLI flags and ignores le
 });
 
 test('extraDirectories accumulate, deduplicate and choose --plugin-dir vs --add-dir', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-extra-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-extra-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const pluginDir = path.join(dir, 'team-plugin');
   const plainDir = path.join(dir, 'team-rules');

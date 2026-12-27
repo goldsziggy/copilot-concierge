@@ -1,16 +1,17 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "copilot-concierge",
-  "version": "1.3.0",
-  "description": "Concierge: plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
+  "name": "ziggy",
+  "version": "2.0.0",
+  "description": "Ziggy (zstack): plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
   "author": {
     "name": "goldsziggy"
   },
   "license": "Apache-2.0",
-  "homepage": "https://github.com/goldsziggy/copilot-concierge",
-  "repository": "https://github.com/goldsziggy/copilot-concierge",
+  "homepage": "https://github.com/goldsziggy/zstack",
+  "repository": "https://github.com/goldsziggy/zstack",
   "keywords": [
-    "concierge",
+    "zstack",
+    "ziggy",
     "planning",
     "orchestration",
     "code-review"

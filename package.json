@@ -1,10 +1,10 @@
 {
-  "name": "copilot-concierge",
-  "version": "1.3.0",
+  "name": "zstack",
+  "version": "2.0.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Concierge: plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
+  "description": "zstack: Ziggy and companion plugins (including Game Director) built on one Constitution, task-specific skills and proof-backed summaries.",
   "engines": {
     "node": ">=20"
   },

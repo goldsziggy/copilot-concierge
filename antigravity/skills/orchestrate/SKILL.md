@@ -1,11 +1,11 @@
 ---
 name: orchestrate
-description: Optional sub-agent delegation for Concierge - when generic sub-agents or routed custom agents earn their cost, customer routing tables, lightweight delegation essentials, independent review and surfacing proofs. Load before calling invoke_subagent.
+description: Optional sub-agent delegation for zstack - when generic sub-agents or routed custom agents earn their cost, customer routing tables, lightweight delegation essentials, independent review and surfacing proofs. Load before calling invoke_subagent.
 ---
 
 # Orchestrate
 
-Work directly by default. Sub-agents report only to Concierge, never ask the user directly, never recruit further agents, and never own the user's task list.
+Work directly by default. Sub-agents report only to the root agent (Ziggy / Game Director), never ask the user directly, never recruit further agents, and never own the user's task list.
 
 ## When delegation earns its cost
 
@@ -15,13 +15,13 @@ Start a generic sub-agent (at most **three** concurrent) only when a separate co
 2. **Bulk exploration:** Broad codebase reading whose findings compress cleanly.
 3. **Live UI proofs:** Capturing `before`/`after` screenshots or inspecting rendered pages via `browser`.
 4. **Independent review:** Requested review, or a meaningful/risky change (self-checking is never independent review). For high-risk changes or adversarial stress-tests, you may split across distinct angles (e.g. runtime/tests, blast-radius/callers, diff/edge-cases) within the 3-subagent cap, keeping only findings backed by a concrete failure path or failing run.
-5. **Explicit route:** A routing skill (`copilot-concierge-routing` or `concierge-routing`) row names an available custom agent.
+5. **Explicit route:** A routing skill (`zstack-routing`) row names an available custom agent.
 
 ## Agent selection and routing
 
-- **Customer routing skills:** Read `copilot-concierge-routing` or `concierge-routing` (and any `-<suffix>` variants; unsuffixed wins on conflict) first if present. Honor any row naming an available custom agent rather than bypassing it; naming `concierge` (or `copilot-concierge:concierge`) keeps execution direct with the row's skills.
+- **Customer routing skills:** Read `zstack-routing` (and any `zstack-routing-<suffix>` variants; unsuffixed wins on conflict) first if present. Honor any row naming an available custom agent rather than bypassing it; naming `ziggy` / `ziggy:ziggy` (or `game-director` / `game-director:game-director`) keeps execution direct with the row's skills.
 - **Generic sub-agents:** Use `research` for read-only codebase exploration or review (no network/MCP access), `browser` for live UI inspection and before/after screenshots (start any needed local dev server first and stop it after capture; default `Model: "flash"`, stage uploads/references under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`), `self` for an isolated full-tool slice, or `define_subagent` when a transient custom agent genuinely helps (e.g. `enable_write_tools: false`, `enable_subagent_tools: false`, `enable_mcp_tools: true` for a read-only reviewer needing MCP).
-- **Direct fallback:** If no separate sub-agent exists, work directly (and if reviewing, state plainly that the review was not independent). Never start `concierge`, and never edit routing files unasked.
+- **Direct fallback:** If no separate sub-agent exists, work directly (and if reviewing, state plainly that the review was not independent). Never start `ziggy` or `game-director`, and never edit routing files unasked.
 
 ## What to pass and verify
 

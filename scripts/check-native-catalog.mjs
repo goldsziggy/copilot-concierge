@@ -8,7 +8,7 @@ import { validateCatalog } from './validate.mjs';
 // Optional metadata-only check against an already installed Copilot CLI.
 // No model session, plugin installation, extension activation, or network access.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const fixture = await mkdtemp(join(tmpdir(), 'copilot-concierge-catalog-'));
+const fixture = await mkdtemp(join(tmpdir(), 'zstack-catalog-'));
 const env = {
   ...process.env,
   COPILOT_HOME: join(fixture, 'state'),
@@ -39,11 +39,11 @@ try {
   await copyFile(join(root, '.github/plugin/marketplace.json'), join(repo, '.github/plugin/marketplace.json'));
   const cliVersion = run(['--version']);
   run(['plugin', 'marketplace', 'add', repo]);
-  const plugins = JSON.parse(run(['plugin', 'marketplace', 'browse', 'copilot-concierge', '--json']));
+  const plugins = JSON.parse(run(['plugin', 'marketplace', 'browse', 'zstack', '--json']));
   const entries = Array.isArray(plugins) ? plugins : plugins.plugins;
-  const entry = entries?.find(item => item.name === 'copilot-concierge');
-  if (!entry || entry.marketplace !== 'copilot-concierge' || entry.description !== manifest.description) {
-    throw new Error(`CLI catalog browse did not return the expected Concierge entry: ${JSON.stringify(plugins)}`);
+  const entry = entries?.find(item => item.name === 'ziggy');
+  if (!entry || entry.marketplace !== 'zstack' || entry.description !== manifest.description) {
+    throw new Error(`CLI catalog browse did not return the expected Ziggy entry: ${JSON.stringify(plugins)}`);
   }
   console.log(JSON.stringify({
     checkedAt: new Date().toISOString(),

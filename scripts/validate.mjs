@@ -4,9 +4,9 @@ import { access, mkdir, readFile, readdir, lstat, writeFile } from 'node:fs/prom
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
-import { ANTIGRAVITY_DIR, PACKAGE_FILES } from './lib/package.mjs';
+import { ANTIGRAVITY_DIR, GAME_DIRECTOR_DIR, PACKAGE_FILES } from './lib/package.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopChainProblems, sopChainTargets, sopProblems, yamlList } from './check-custom.mjs';
-import { compareSharedAntigravity } from './sync-antigravity.mjs';
+import { compareSharedAntigravity, GAME_DIRECTOR_SKILLS } from './sync-antigravity.mjs';
 
 export { yamlList };
 
@@ -29,36 +29,57 @@ const ANTIGRAVITY_MANIFEST_KEYS = [
   'license', 'keywords', 'extensions',
 ];
 
-export function expectedCatalog(manifest) {
-  if (manifest.name !== 'copilot-concierge') throw new Error('Expected plugin identity copilot-concierge.');
+export function expectedCatalog(manifest, companions = []) {
+  if (manifest.name !== 'ziggy') throw new Error('Expected plugin identity ziggy.');
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(manifest.version ?? '')) {
     throw new Error('plugin.json must declare a semantic version.');
   }
   if (typeof manifest.description !== 'string' || !manifest.description.trim() || manifest.description.length > 1024) {
     throw new Error('plugin.json must declare a nonempty description of at most 1024 characters.');
   }
-  return {
-    name: 'copilot-concierge',
-    owner: { name: 'goldsziggy' },
-    metadata: { description: 'Concierge: one native agent and task-specific skills for GitHub Copilot.' },
-    plugins: [{
-      name: manifest.name,
-      source: './',
-      version: manifest.version,
-      description: manifest.description,
-      repository: manifest.repository,
+  const plugins = [{
+    name: manifest.name,
+    source: './',
+    version: manifest.version,
+    description: manifest.description,
+    repository: manifest.repository,
+    strict: true,
+  }];
+  for (const companion of companions) {
+    plugins.push({
+      name: companion.manifest.name,
+      source: companion.source,
+      version: companion.manifest.version,
+      description: companion.manifest.description,
+      repository: companion.manifest.repository,
       strict: true,
-    }],
+    });
+  }
+  return {
+    name: 'zstack',
+    owner: { name: 'goldsziggy' },
+    metadata: { description: 'zstack: Ziggy and companion plugins for GitHub Copilot.' },
+    plugins,
   };
 }
 
-export function validateCatalog(catalog, manifest) {
-  if (!isDeepStrictEqual(catalog, expectedCatalog(manifest))) {
+export function validateCatalog(catalog, manifest, companions = []) {
+  if (!isDeepStrictEqual(catalog, expectedCatalog(manifest, companions))) {
     throw new Error('.github/plugin/marketplace.json differs from plugin.json. Run node scripts/validate.mjs --write-catalog.');
   }
 }
 
 async function exists(file) { try { await access(file); return true; } catch { return false; } }
+
+async function loadCompanionManifests(root) {
+  const companions = [];
+  const gdManifestPath = path.join(root, GAME_DIRECTOR_DIR, 'plugin.json');
+  if (await exists(gdManifestPath)) {
+    const manifest = JSON.parse(await readFile(gdManifestPath, 'utf8'));
+    companions.push({ source: `./${GAME_DIRECTOR_DIR}`, manifest });
+  }
+  return companions;
+}
 
 async function filesUnder(file, fail) {
   const info = await lstat(file);
@@ -126,8 +147,8 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   for (const key of Object.keys(manifest)) {
     if (!ANTIGRAVITY_MANIFEST_KEYS.includes(key)) fail(`antigravity/plugin.json: unsupported manifest key: ${key}`);
   }
-  if (manifest.name !== 'concierge' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.name)) {
-    fail('antigravity/plugin.json: expected name "concierge"');
+  if (manifest.name !== 'ziggy' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.name)) {
+    fail('antigravity/plugin.json: expected name "ziggy"');
   }
   if (/^(?:antigravity|gemini|claude|cursor)/i.test(manifest.name) || /^(?:antigravity|gemini|claude|cursor)/i.test(manifest.displayName ?? '')) {
     fail('antigravity/plugin.json: name/displayName must not lead with host brand names');
@@ -206,16 +227,16 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
       }
       agentBodies[name] = text;
 
-      if (name === 'concierge') {
-        if (path.basename(file) !== 'concierge.md') fail(`${relative}: Concierge agent filename must be concierge.md`);
-        if (mainAgent !== 'true' || subagent !== 'false') fail(`${relative}: Concierge agent must set mainAgent: true and subagent: false`);
-        if (inheritMcp !== 'true') fail(`${relative}: Concierge agent must set inheritMcp: true`);
+      if (name === 'ziggy') {
+        if (path.basename(file) !== 'ziggy.md') fail(`${relative}: Ziggy agent filename must be ziggy.md`);
+        if (mainAgent !== 'true' || subagent !== 'false') fail(`${relative}: Ziggy agent must set mainAgent: true and subagent: false`);
+        if (inheritMcp !== 'true') fail(`${relative}: Ziggy agent must set inheritMcp: true`);
         for (const required of ['read_file', 'edit_file', 'write_file', 'run_command', 'ask_question', 'invoke_subagent', 'send_message', 'update_steps']) {
-          if (!tools?.includes(required)) fail(`${relative}: Concierge agent needs ${required}`);
+          if (!tools?.includes(required)) fail(`${relative}: Ziggy agent needs ${required}`);
         }
-        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge agent must stay under 16 KB`);
+        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Ziggy agent must stay under 16 KB`);
       } else {
-        fail(`${relative}: Antigravity Concierge ships one agent, concierge`);
+        fail(`${relative}: Antigravity Ziggy ships one agent, ziggy`);
       }
     }
 
@@ -223,8 +244,8 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   }
 
   if (agents !== 1) fail(`antigravity: Expected 1 agent; found ${agents}`);
-  if (agentBodies.concierge) {
-    const listed = [...new Set(tableSkills(agentBodies.concierge))].sort();
+  if (agentBodies.ziggy) {
+    const listed = [...new Set(tableSkills(agentBodies.ziggy))].sort();
     const sorted = [...shippedSkills].sort();
     if (listed.join() !== sorted.join()) fail(`antigravity: Agent skill table (${listed.join(', ')}) differs from shipped skills (${sorted.join(', ')})`);
   }
@@ -236,6 +257,213 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   return { errors, skills: shippedSkills.length, agents, files: files.length };
 }
 
+export async function validateGameDirector(root, copilotManifest, copilotSkills) {
+  const errors = [];
+  const fail = message => errors.push(message);
+  const gdRoot = path.join(root, GAME_DIRECTOR_DIR);
+  const manifestFields = ['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'];
+
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(path.join(gdRoot, 'plugin.json'), 'utf8'));
+  } catch (error) {
+    fail(`${GAME_DIRECTOR_DIR}/plugin.json: ${error.message}`);
+    return { errors, skills: 0, agents: 0, antigravity: null };
+  }
+
+  if (manifest.$schema !== 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json') fail(`${GAME_DIRECTOR_DIR}/plugin.json: unexpected $schema`);
+  if (manifest.name !== 'game-director') fail(`${GAME_DIRECTOR_DIR}/plugin.json: expected name "game-director"`);
+  if (manifest.version !== copilotManifest.version) {
+    fail(`${GAME_DIRECTOR_DIR}/plugin.json: version ${manifest.version} differs from plugin.json ${copilotManifest.version}`);
+  }
+  if (typeof manifest.description !== 'string' || !manifest.description.trim() || manifest.description.length > 1024) {
+    fail(`${GAME_DIRECTOR_DIR}/plugin.json: invalid description`);
+  }
+  for (const key of Object.keys(manifest)) {
+    if (!manifestFields.includes(key)) fail(`${GAME_DIRECTOR_DIR}/plugin.json: unsupported manifest key: ${key}`);
+  }
+
+  const expectedSkills = [...new Set([...(copilotSkills ?? []), ...GAME_DIRECTOR_SKILLS])].sort();
+  const copilotFiles = [
+    ...(await filesUnder(path.join(gdRoot, 'com.github.copilot'), fail).catch(err => { fail(`${GAME_DIRECTOR_DIR}/com.github.copilot: ${err.message}`); return []; })),
+    ...(await filesUnder(path.join(gdRoot, 'skills'), fail).catch(err => { fail(`${GAME_DIRECTOR_DIR}/skills: ${err.message}`); return []; })),
+  ];
+
+  const shippedSkills = [];
+  let agentBody = null;
+  let agents = 0;
+
+  for (const file of copilotFiles) {
+    if (!file.endsWith('.md')) continue;
+    const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+    const relative = path.relative(root, file);
+    if (/\[TODO:|INSERT_(?:NAME|DESCRIPTION)|REPLACE_ME/.test(text)) fail(`${relative}: unfinished scaffold`);
+
+    if (path.basename(file) === 'SKILL.md') {
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description } = parsed.fields;
+      if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 64) fail(`${relative}: invalid skill name`);
+      if (name !== path.basename(path.dirname(file))) fail(`${relative}: directory/name mismatch`);
+      if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
+      if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
+      if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
+      const skillBytes = Buffer.byteLength(text);
+      if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B); trim prose or move detail to references/`);
+      if (name.startsWith('sop-')) {
+        if (!/^SOP:\s*\S/.test(description ?? '')) fail(`${relative}: SOP skill description must start with "SOP:"`);
+        for (const problem of sopProblems(text)) fail(`${relative}: ${problem}`);
+      }
+      shippedSkills.push(name);
+    }
+
+    if (file.endsWith('.agent.md')) {
+      agents++;
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description, model, tools } = parsed.fields;
+      const userInvocable = parsed.fields['user-invocable'];
+      if (!name || !description || !model) fail(`${relative}: Missing required frontmatter fields`);
+      if (model !== 'auto') fail(`${relative}: shipped agents prefer Copilot Fusion (model: auto)`);
+      if (name === 'game-director') {
+        agentBody = text;
+        if (path.basename(file) !== 'game-director.agent.md') fail(`${relative}: agent filename must be game-director.agent.md`);
+        if (userInvocable !== 'true') fail(`${relative}: game-director must be user-invocable`);
+        if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: game-director must not restrict tools; connected MCP servers and sub-agents inherit through it`);
+        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: game-director agent must stay under 16 KB`);
+      } else {
+        fail(`${relative}: game-director plugin ships one agent, game-director`);
+      }
+      if (tools?.includes('*')) fail(`${relative}: tool wildcard not allowed; omit tools instead`);
+    }
+
+    await validateMarkdownLinks(file, text, relative, fail);
+  }
+
+  if (agents !== 1) fail(`${GAME_DIRECTOR_DIR}: Expected 1 agent; found ${agents}`);
+  if ([...shippedSkills].sort().join() !== expectedSkills.join()) {
+    fail(`${GAME_DIRECTOR_DIR}: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from expected (${expectedSkills.join(', ')})`);
+  }
+  if (agentBody) {
+    const listed = [...new Set(tableSkills(agentBody))].sort();
+    if (listed.join() !== expectedSkills.join()) {
+      fail(`${GAME_DIRECTOR_DIR}: Agent skill table (${listed.join(', ')}) differs from shipped skills (${expectedSkills.join(', ')})`);
+    }
+  }
+
+  // Validate Antigravity companion under plugins/game-director/antigravity/
+  const agyRoot = path.join(gdRoot, ANTIGRAVITY_DIR);
+  let agyManifest;
+  try {
+    agyManifest = JSON.parse(await readFile(path.join(agyRoot, 'plugin.json'), 'utf8'));
+  } catch (error) {
+    fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: ${error.message}`);
+    return { errors, skills: shippedSkills.length, agents, antigravity: null };
+  }
+  if (agyManifest.$schema !== 'https://antigravity.google/schemas/v1/plugin.json') fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: unexpected $schema`);
+  for (const key of Object.keys(agyManifest)) {
+    if (!ANTIGRAVITY_MANIFEST_KEYS.includes(key)) fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: unsupported manifest key: ${key}`);
+  }
+  if (agyManifest.name !== 'game-director') fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: expected name "game-director"`);
+  if (agyManifest.version !== copilotManifest.version) {
+    fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: version ${agyManifest.version} differs from plugin.json ${copilotManifest.version}`);
+  }
+  if (!agyManifest.logo || !await exists(path.join(agyRoot, agyManifest.logo))) {
+    fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: missing logo file ${agyManifest.logo}`);
+  }
+  if (!Array.isArray(agyManifest.suggestedPrompts) || agyManifest.suggestedPrompts.length < 1 || agyManifest.suggestedPrompts.length > 3) {
+    fail(`${GAME_DIRECTOR_DIR}/antigravity/plugin.json: suggestedPrompts must contain 1 to 3 non-empty prompts`);
+  }
+
+  const agyFiles = await filesUnder(agyRoot, fail);
+  const agySkills = [];
+  let agyAgents = 0;
+  let agyAgentBody = null;
+
+  for (const file of agyFiles) {
+    if (!file.endsWith('.md')) continue;
+    const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+    const relative = path.relative(root, file);
+    const agyRel = path.relative(agyRoot, file).split(path.sep).join('/');
+    if (/\[TODO:|INSERT_(?:NAME|DESCRIPTION)|REPLACE_ME/.test(text)) fail(`${relative}: unfinished scaffold`);
+    if (/\bEnable(?:Write|Subagent|MCP)Tools\b/.test(text)) {
+      fail(`${relative}: use snake_case define_subagent parameters (enable_write_tools, enable_subagent_tools, enable_mcp_tools) instead of PascalCase`);
+    }
+
+    if (path.basename(file) === 'SKILL.md' && agyRel.startsWith('skills/')) {
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description } = parsed.fields;
+      if (!name || name !== path.basename(path.dirname(file))) fail(`${relative}: directory/name mismatch`);
+      if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
+      if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
+      if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
+      const skillBytes = Buffer.byteLength(text);
+      if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B)`);
+      agySkills.push(name);
+    }
+
+    if (agyRel.startsWith('agents/') && agyRel.endsWith('.md')) {
+      agyAgents++;
+      const parsed = frontmatter(text);
+      if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+      for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+      const { name, description, mainAgent, subagent, inheritMcp } = parsed.fields;
+      const tools = yamlList(parsed.raw, 'tools');
+      const mountedSkills = yamlList(parsed.raw, 'skills') ?? [];
+      if (!name || !description) fail(`${relative}: Missing required frontmatter fields`);
+      if (!tools?.length) fail(`${relative}: explicit verified tools list required`);
+      else {
+        for (const tool of tools) {
+          if (!ANTIGRAVITY_VERIFIED_TOOLS.includes(tool)) fail(`${relative}: unverified Antigravity tool "${tool}"`);
+        }
+      }
+      for (const skillRef of mountedSkills) {
+        if (!await exists(path.join(agyRoot, skillRef, 'SKILL.md'))) {
+          fail(`${relative}: mounted skill "${skillRef}" not found under ${GAME_DIRECTOR_DIR}/antigravity/`);
+        }
+      }
+      const mountedNames = [...new Set(mountedSkills.map(ref => ref.replace(/^skills\//, '')))].sort();
+      const listedNames = [...new Set(tableSkills(text))].sort();
+      if (mountedNames.join() !== listedNames.join()) {
+        fail(`${relative}: mounted skills (${mountedNames.join(', ')}) differ from skill table (${listedNames.join(', ')})`);
+      }
+      if (name === 'game-director') {
+        agyAgentBody = text;
+        if (path.basename(file) !== 'game-director.md') fail(`${relative}: agent filename must be game-director.md`);
+        if (mainAgent !== 'true' || subagent !== 'false') fail(`${relative}: game-director must set mainAgent: true and subagent: false`);
+        if (inheritMcp !== 'true') fail(`${relative}: game-director must set inheritMcp: true`);
+        if (Buffer.byteLength(text) >= 16000) fail(`${relative}: game-director agent must stay under 16 KB`);
+      } else {
+        fail(`${relative}: Antigravity game-director ships one agent, game-director`);
+      }
+    }
+
+    await validateMarkdownLinks(file, text, relative, fail);
+  }
+
+  if (agyAgents !== 1) fail(`${GAME_DIRECTOR_DIR}/antigravity: Expected 1 agent; found ${agyAgents}`);
+  if ([...agySkills].sort().join() !== expectedSkills.join()) {
+    fail(`${GAME_DIRECTOR_DIR}/antigravity: shipped skills (${[...agySkills].sort().join(', ')}) differ from expected (${expectedSkills.join(', ')})`);
+  }
+  if (agyAgentBody) {
+    const listed = [...new Set(tableSkills(agyAgentBody))].sort();
+    if (listed.join() !== expectedSkills.join()) {
+      fail(`${GAME_DIRECTOR_DIR}/antigravity: Agent skill table (${listed.join(', ')}) differs from shipped skills (${expectedSkills.join(', ')})`);
+    }
+  }
+
+  return {
+    errors,
+    skills: shippedSkills.length,
+    agents,
+    antigravity: { skills: agySkills.length, agents: agyAgents, files: agyFiles.length },
+  };
+}
+
 export async function validateRoot(root) {
   const errors = [];
   const fail = message => errors.push(message);
@@ -243,13 +471,14 @@ export async function validateRoot(root) {
   const manifest = JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8'));
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   if (manifest.$schema !== 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json') fail('Unexpected plugin schema');
-  if (manifest.name !== 'copilot-concierge' || pkg.name !== manifest.name || pkg.version !== manifest.version) fail('Package identity/version mismatch');
+  if (manifest.name !== 'ziggy' || pkg.name !== 'zstack' || pkg.version !== manifest.version) fail('Package identity/version mismatch');
   const manifestFields = ['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'];
   for (const key of Object.keys(manifest)) if (!manifestFields.includes(key)) fail(`Unsupported manifest key: ${key}`);
 
+  const companions = await loadCompanionManifests(root);
   try {
     const catalog = JSON.parse(await readFile(path.join(root, '.github/plugin/marketplace.json'), 'utf8'));
-    validateCatalog(catalog, manifest);
+    validateCatalog(catalog, manifest, companions);
   } catch (error) { fail(error.message); }
 
   const files = [];
@@ -300,14 +529,14 @@ export async function validateRoot(root) {
       if (shipped) {
         agentBodies[name] = text;
         if (model !== 'auto') fail(`${relative}: shipped agents prefer Copilot Fusion (model: auto)`);
-        if (name === 'concierge') {
+        if (name === 'ziggy') {
           entryAgents++;
-          if (path.basename(file) !== 'concierge.agent.md') fail(`${relative}: Concierge agent filename must be concierge.agent.md`);
-          if (userInvocable !== 'true') fail(`${relative}: Concierge agent must be user-invocable`);
-          if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: concierge must not restrict tools; its sub-agents inherit through it`);
-          if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Concierge agent must stay under 16 KB`);
+          if (path.basename(file) !== 'ziggy.agent.md') fail(`${relative}: Ziggy agent filename must be ziggy.agent.md`);
+          if (userInvocable !== 'true') fail(`${relative}: Ziggy agent must be user-invocable`);
+          if (Object.hasOwn(parsed.fields, 'tools')) fail(`${relative}: ziggy must not restrict tools; its sub-agents inherit through it`);
+          if (Buffer.byteLength(text) >= 16000) fail(`${relative}: Ziggy agent must stay under 16 KB`);
         } else {
-          fail(`${relative}: Concierge ships one agent, concierge`);
+          fail(`${relative}: Ziggy ships one agent, ziggy`);
         }
       } else if (tools && /\b(task|list_agents|read_agent|write_agent|update_todo|exit_plan_mode|ask_user)\b/.test(tools)) {
         fail(`${relative}: example agent has agent-control tools`);
@@ -319,11 +548,11 @@ export async function validateRoot(root) {
   }
 
   if (agents !== 1) fail(`Expected 1 agent; found ${agents}`);
-  if (entryAgents !== 1) fail(`Expected one Concierge agent; found ${entryAgents}`);
+  if (entryAgents !== 1) fail(`Expected one Ziggy agent; found ${entryAgents}`);
 
-  // Every shipped skill must be reachable from concierge's skill table.
-  if (agentBodies.concierge) {
-    const listed = [...new Set(tableSkills(agentBodies.concierge))].sort();
+  // Every shipped skill must be reachable from ziggy's skill table.
+  if (agentBodies.ziggy) {
+    const listed = [...new Set(tableSkills(agentBodies.ziggy))].sort();
     const sorted = [...shippedSkills].sort();
     if (listed.join() !== sorted.join()) fail(`Agent skill table (${listed.join(', ')}) differs from shipped skills (${sorted.join(', ')})`);
   }
@@ -367,7 +596,13 @@ export async function validateRoot(root) {
     errors.push(...antigravity.errors);
   }
 
-  return { errors, skills: shippedSkills.length, agents, files: files.length, antigravity };
+  let gameDirector = null;
+  if (await exists(path.join(root, GAME_DIRECTOR_DIR))) {
+    gameDirector = await validateGameDirector(root, manifest, shippedSkills);
+    errors.push(...gameDirector.errors);
+  }
+
+  return { errors, skills: shippedSkills.length, agents, files: files.length, antigravity, gameDirector };
 }
 
 function isEntrypoint(url, argv1 = process.argv[1]) {
@@ -384,17 +619,21 @@ if (isEntrypoint(import.meta.url)) {
   try {
     if (writeCatalog) {
       const manifest = JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8'));
+      const companions = await loadCompanionManifests(root);
       const catalogPath = path.join(root, '.github/plugin/marketplace.json');
       await mkdir(path.dirname(catalogPath), { recursive: true });
-      await writeFile(catalogPath, `${JSON.stringify(expectedCatalog(manifest), null, 2)}\n`);
-      console.log(`Wrote .github/plugin/marketplace.json for Concierge ${manifest.version}.`);
+      await writeFile(catalogPath, `${JSON.stringify(expectedCatalog(manifest, companions), null, 2)}\n`);
+      console.log(`Wrote .github/plugin/marketplace.json for zstack ${manifest.version} (${1 + companions.length} plugin(s)).`);
     } else {
       const result = await validateRoot(root);
       if (result.errors.length) throw new Error(result.errors.join('\n'));
       const agySummary = result.antigravity
         ? ` (+ Antigravity: ${result.antigravity.skills} skills, ${result.antigravity.agents} agents, ${result.antigravity.files} files)`
         : '';
-      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files${agySummary}. These are static checks, not runtime acceptance.`);
+      const gdSummary = result.gameDirector
+        ? ` (+ Game Director: ${result.gameDirector.skills} skills, ${result.gameDirector.agents} agent)`
+        : '';
+      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files${agySummary}${gdSummary}. These are static checks, not runtime acceptance.`);
     }
   } catch (error) {
     console.error(error.message);

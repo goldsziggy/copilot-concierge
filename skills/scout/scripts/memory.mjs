@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Minimal cross-platform storage helper for private user preferences at
-// ~/.config/copilot-concierge/memory.json (outside every Git working tree).
+// ~/.config/zstack/memory.json (outside every Git working tree).
 import fs from 'node:fs/promises';
 import { constants, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -145,7 +145,7 @@ export function createMemory({ home } = {}) {
       if (!ACTIONS.includes(action)) fail(`Unsupported action: ${action}`);
       if (action === 'read' && payload !== undefined) fail('read takes no payload.');
       const homeDir = await fs.realpath(path.resolve(home ?? os.userInfo().homedir));
-      const file = path.join(homeDir, '.config', 'copilot-concierge', 'memory.json');
+      const file = path.join(homeDir, '.config', 'zstack', 'memory.json');
       await assertOutsideGit(file);
 
       const original = await readMemoryFile(homeDir, file);

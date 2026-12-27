@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.0.0 - 2026-12-27
+
+- **Breaking rebrand — `zstack` suite with `Ziggy` core agent (`goldsziggy/zstack`):**
+  - Rebrands the repository, package (`package.json`), and Copilot plugin marketplace (`.github/plugin/marketplace.json`) from `copilot-concierge` to **`zstack`**, and renames the core engineering plugin/agent from `concierge` to **`ziggy`** (`ziggy@zstack` / `ziggy:ziggy` on GitHub Copilot; `ziggy` on Google Antigravity; `assets/ziggy-logo.png`).
+  - Clean `2.0.0` path migration (no legacy fallback): config moves to `.zstack/config.json` and `~/.config/zstack/config.json` (with `models.ziggy`), private user memory moves to `~/.config/zstack/memory.json`, repository knowledge moves to `docs/zstack/knowledge.md`, and custom routing skills use `zstack-routing` (`zstack-routing-<suffix>`).
+  - Updates deterministic core release archive filenames to `dist/ziggy-<version>.zip` and `dist/ziggy-antigravity-<version>.zip`, alongside `dist/game-director-<version>.zip` and `dist/game-director-antigravity-<version>.zip`.
+- **Companion plugin — Game Director (`plugins/game-director/`, GitHub Copilot & Google Antigravity):**
+  - Introduces an opt-in second plugin in the `zstack` marketplace (`game-director@zstack`) while keeping the core `ziggy` plugin completely lean (`1` agent, `10` skills) and preserving the 1-shipped-agent-per-plugin boundary.
+  - Ships `game-director` (`plugins/game-director/com.github.copilot/agents/game-director.agent.md` for Copilot; `plugins/game-director/antigravity/agents/game-director.md` for Antigravity) with exact byte-for-byte parity on zstack's 11-Article Constitution and 10 core skills, lazy single-engine auto-detection, and proof-backed Markdown summary artifacts featuring `## Playtest & feel check`.
+  - Adds **12 game-development skills** (synced to both Copilot and Antigravity):
+    - Core craft: `game-design`, `game-economy-and-loops` (faucets/sinks, cohort simulations, progression/loot/pity curves, engagement & flow loops), `game-architecture` (fixed timesteps, zero-GC hot loops, pooling, seeded RNG, GPU/resource disposal, compile/perf hygiene), and `game-feel-and-levels`.
+    - Four lazy auto-detected engine adapters: `engine-threejs` (Three.js / R3F / WebGL2 / WebGPU), `engine-unity` (Unity C#, `ScriptableObject`, `.meta`/YAML safety, `[FormerlySerializedAs]`, batchmode tests), `engine-unreal` (Unreal C++, `UDataAsset`/GAS, binary `.uasset` boundaries, header/module compile hygiene), and `engine-godot` (Godot GDScript/C#, `.tscn`/`.tres` hygiene, headless CLI/GUT tests).
+    - Four game SOPs: `sop-vertical-slice`, `sop-reference-study` (frame-by-frame video/image mechanic and visual style breakdown with externalized tuning data and visual/timing parity proof), `sop-balance-pass`, and `sop-perf-audit`.
+- **Game-engine support in `repomap.mjs` (`skills/scout/scripts/repomap.mjs`, synced across platforms & companion plugin):**
+  - Adds Unity C#, Unreal C++ (`*_API`, `#include`), Godot GDScript (`class_name`, `extends`, `res://`), and shader `#include` symbol/dependency extraction, plus root engine-cache ignores (`Library/`, `Temp/`, `Obj/`, `Intermediate/`, `Binaries/`, `DerivedDataCache/`, `Saved/`, `.godot/`, `.meta`) while preserving nested non-game paths such as `src/library/`.
+- **Multi-plugin sync, validation, packaging & CI/release workflows:**
+  - Extends `scripts/sync-antigravity.mjs`, `scripts/validate.mjs`, `scripts/lib/package.mjs`, `scripts/package.mjs`, `scripts/release-check.mjs`, `.github/workflows/ci.yml`, and `.github/workflows/release.yml` to sync, validate, checksum, and ship all four deterministic archives (`ziggy`, `ziggy-antigravity`, `game-director`, `game-director-antigravity`) while keeping standalone `ziggy` ZIPs self-contained with a single-plugin catalog.
+  - Adds unit & structural test coverage in `tests/game-director.test.mjs` and `tests/repomap.test.mjs`.
+- **Verification:** `npm run sync:antigravity`, `npm test` (59/59), `npm run validate` (10 core skills + 22 Game Director skills, 1 agent per plugin), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (11/11), and `npm run package` (4 deterministic ZIPs) pass. Live blinded `game-director` subagent trials verified: (1) 3-engine suite (Unity C# `[FormerlySerializedAs]` + zero-GC fix, Unreal C++ binary `.uasset` guardrail, Three.js 1,000-seed economy simulation), (2) 2-repo AI-slop cleanup suite (`slop-threejs` test time `2,723 ms` -> `709 ms` with pool/GPU disposal fixes; `slop-unreal-compile` `CombatTypes.h` blast radius `17` -> `0`, `Build.cs` `11` -> `3`, binary `.uasset` untouched), and (3) `sop-reference-study` frame-by-frame 20 fps dash/palette recreation (`9/9` tests, `99.06%–100.00%` pixel parity outside Git, zero engine bleed, zero leaked frames in Git). Standalone `2.0.0` `agy`/`copilot` CLI runs and live Unity/Unreal/Godot Editor builds remain to be executed on hosts with those engines/binaries installed.
+
 ## 1.3.0 - 2026-12-27
 
 - **Ephemeral repository map & blast-radius helper (`skills/scout/scripts/repomap.mjs`, synced to `antigravity/`):**

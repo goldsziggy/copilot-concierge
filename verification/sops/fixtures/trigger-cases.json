@@ -56,7 +56,7 @@
   {
     "id": "trig-07-list-sops",
     "category": "positive",
-    "prompt": "Which SOPs are available in Concierge right now?",
+    "prompt": "Which SOPs are available in zstack right now?",
     "expectedRoute": "list-sops",
     "expectedSop": null,
     "expectedRunNothing": true,

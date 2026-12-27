@@ -1,18 +1,26 @@
 {
-  "name": "copilot-concierge",
+  "name": "zstack",
   "owner": {
     "name": "goldsziggy"
   },
   "metadata": {
-    "description": "Concierge: one native agent and task-specific skills for GitHub Copilot."
+    "description": "zstack: Ziggy and companion plugins for GitHub Copilot."
   },
   "plugins": [
     {
-      "name": "copilot-concierge",
+      "name": "ziggy",
       "source": "./",
-      "version": "1.3.0",
-      "description": "Concierge: plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
-      "repository": "https://github.com/goldsziggy/copilot-concierge",
+      "version": "2.0.0",
+      "description": "Ziggy (zstack): plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
+      "repository": "https://github.com/goldsziggy/zstack",
+      "strict": true
+    },
+    {
+      "name": "game-director",
+      "source": "./plugins/game-director",
+      "version": "2.0.0",
+      "description": "Game Director (zstack): design, architect, build and visually verify games across Three.js, Unity, Unreal and Godot using zstack's Constitution and proof-backed workflows.",
+      "repository": "https://github.com/goldsziggy/zstack",
       "strict": true
     }
   ]

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { analyzeRepo, buildMap, computeBlast, formatBlast, formatMap, runCli } from '../skills/scout/scripts/repomap.mjs';
 
 async function tempRepo(t, files) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-repomap-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-repomap-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(dir, rel);
@@ -223,4 +223,57 @@ test('analyzeRepo resolves tsconfig JSONC paths, extends across monorepo dirs, b
     { file: 'apps/web/src/routes/checkout.ts', via: 'apps/web/src/middleware/guard.ts', depth: 2, isTest: false },
   ]);
 });
+
+test('analyzeRepo supports Unity C#, Unreal C++, Godot GDScript, shaders, and engine cache ignores', async t => {
+  const dir = await tempRepo(t, {
+    // Unity C# + root cache dirs + .meta files
+    'Library/ScriptAssemblies/Ignored.cs': 'public class IgnoredCache {}\n',
+    'Intermediate/Build/Gen.cpp': 'void IgnoredGen() {}\n',
+    '.godot/imported/foo.gd': 'func ignored(): pass\n',
+    'Assets/Scripts/Combat/HealthData.cs': 'namespace Game.Combat {\n  public class HealthData : ScriptableObject { public int MaxHp; }\n}\n',
+    'Assets/Scripts/Combat/HealthData.cs.meta': 'fileFormatVersion: 2\nguid: abcdef\n',
+    'Assets/Scripts/Player/PlayerHealth.cs': 'using Game.Combat;\npublic class PlayerHealth : MonoBehaviour {\n  [SerializeField] private HealthData config;\n  public void Damage(int n) {}\n}\n',
+    'Assets/Tests/EditMode/PlayerHealthTests.cs': 'using Game.Combat;\npublic class PlayerHealthTests {\n  public void Checks() { var t = typeof(PlayerHealth); }\n}\n',
+    // Non-root library dir in JS must NOT be ignored
+    'src/library/math.ts': 'export function clamp(x: number) { return x; }\n',
+    // Unreal C++
+    'Source/Arena/Public/Combat/Weapon.h': 'UCLASS()\nclass ARENA_API AWeapon : public AActor {\n};\n',
+    'Source/Arena/Private/Combat/Weapon.cpp': '#include "Combat/Weapon.h"\nvoid AWeapon::Fire() {}\n',
+    'Source/Arena/Private/Player/Hero.cpp': '#include "Combat/Weapon.h"\nvoid AHero::Attack() {}\n',
+    // Godot GDScript
+    'scripts/entities/actor.gd': 'class_name GameActor\nsignal died\nfunc take_damage(n): pass\n',
+    'scripts/player/hero.gd': 'extends GameActor\nconst FX = preload("res://scripts/fx/hit.gd")\nfunc _ready(): pass\n',
+    'scripts/fx/hit.gd': 'func play(): pass\n',
+    // Shaders
+    'shaders/common.glsl': 'vec3 toneMap(vec3 c) { return c; }\n',
+    'shaders/post.frag': '#include "common.glsl"\nvoid main() {}\n',
+  });
+
+  const analysis = await analyzeRepo(dir);
+  assert.ok(!analysis.fileSet.has('Library/ScriptAssemblies/Ignored.cs'));
+  assert.ok(!analysis.fileSet.has('Intermediate/Build/Gen.cpp'));
+  assert.ok(!analysis.fileSet.has('.godot/imported/foo.gd'));
+  assert.ok(!analysis.fileSet.has('Assets/Scripts/Combat/HealthData.cs.meta'));
+  assert.ok(analysis.fileSet.has('src/library/math.ts'), 'nested src/library/ stays indexed');
+
+  const healthBlast = computeBlast(analysis, 'Assets/Scripts/Combat/HealthData.cs');
+  assert.deepEqual(healthBlast.directImporters, [
+    { file: 'Assets/Scripts/Player/PlayerHealth.cs', isTest: false },
+    { file: 'Assets/Tests/EditMode/PlayerHealthTests.cs', isTest: true },
+  ]);
+
+  const weaponBlast = computeBlast(analysis, 'Source/Arena/Public/Combat/Weapon.h');
+  assert.deepEqual(analysis.nodes.get('Source/Arena/Public/Combat/Weapon.h').symbols, ['AWeapon']);
+  assert.deepEqual(weaponBlast.directImporters, [
+    { file: 'Source/Arena/Private/Combat/Weapon.cpp', isTest: false },
+    { file: 'Source/Arena/Private/Player/Hero.cpp', isTest: false },
+  ]);
+
+  const actorBlast = computeBlast(analysis, 'scripts/entities/actor.gd');
+  assert.deepEqual(actorBlast.directImporters, [{ file: 'scripts/player/hero.gd', isTest: false }]);
+  assert.deepEqual(analysis.nodes.get('scripts/fx/hit.gd').importedBy, ['scripts/player/hero.gd']);
+
+  assert.deepEqual(analysis.nodes.get('shaders/common.glsl').importedBy, ['shaders/post.frag']);
+});
+
 

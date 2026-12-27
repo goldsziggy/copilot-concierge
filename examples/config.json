@@ -2,6 +2,6 @@
   "planApproval": "ask",
   "autonomy": "guided",
   "models": {
-    "concierge": "auto"
+    "ziggy": "auto"
   }
 }

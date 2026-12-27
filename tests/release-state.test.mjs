@@ -10,13 +10,13 @@ import { assertNoTrackedLocalState } from '../scripts/release-check.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const localState = [
-  ['.copilot-concierge/project-notes.md', 'Synthetic legacy note\n'],
-  ['.copilot-concierge/memory.json', '{"synthetic":true}\n'],
-  ['.config/copilot-concierge/memory.json', '{"synthetic":true}\n'],
+  ['.zstack/project-notes.md', 'Synthetic legacy note\n'],
+  ['.zstack/memory.json', '{"synthetic":true}\n'],
+  ['.config/zstack/memory.json', '{"synthetic":true}\n'],
 ];
 
 async function gitFixture(t) {
-  const temporary = await mkdtemp(path.join(os.tmpdir(), 'concierge-release-state-'));
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'zstack-release-state-'));
   t.after(() => rm(temporary, { recursive: true, force: true }));
   const directory = path.join(temporary, 'repo');
   await mkdir(directory);
@@ -41,7 +41,7 @@ test('.gitignore excludes private local state while allowing config and reposito
   const { directory, git } = await gitFixture(t);
   await writeFile(path.join(directory, '.gitignore'), await readFile(path.join(root, '.gitignore')));
   for (const [rel, content] of localState) await writeEntry(directory, rel, content);
-  const allowed = ['.copilot-concierge/config.json', 'docs/concierge/knowledge.md'];
+  const allowed = ['.zstack/config.json', 'docs/zstack/knowledge.md'];
   for (const rel of allowed) await writeEntry(directory, rel, '# ok\n');
 
   git('add', '--all');

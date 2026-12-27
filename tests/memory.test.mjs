@@ -13,7 +13,7 @@ const record = (id = 'summary-first', value = 'Give a short summary before detai
 });
 
 async function tempHome(t) {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-memory-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-memory-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -69,7 +69,7 @@ test('memory rejects Git working trees, symlinks, invalid payloads and oversized
   const outside = path.join(home, 'outside');
   await mkdir(path.join(linkHome, '.config'), { recursive: true });
   await mkdir(outside);
-  await symlink(outside, path.join(linkHome, '.config/copilot-concierge'), process.platform === 'win32' ? 'junction' : 'dir');
+  await symlink(outside, path.join(linkHome, '.config/zstack'), process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(createMemory({ home: linkHome }).run('read'), /Unsafe memory directory/);
 
   // Invalid record fields

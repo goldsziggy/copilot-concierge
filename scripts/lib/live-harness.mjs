@@ -332,7 +332,7 @@ async function exists(filePath) {
 }
 
 export async function stageAntigravityPlugin(repoRoot, sandboxDir) {
-  const pluginDir = path.join(sandboxDir, '.agents', 'plugins', 'concierge');
+  const pluginDir = path.join(sandboxDir, '.agents', 'plugins', 'ziggy');
   await rm(pluginDir, { recursive: true, force: true });
   await mkdir(path.dirname(pluginDir), { recursive: true });
   await cp(path.join(repoRoot, 'antigravity'), pluginDir, { recursive: true });
@@ -428,7 +428,7 @@ export async function runHostTrial({
         '--no-auto-update',
         '--trust-folder',
         '--plugin-dir', configured.pluginDirectory,
-        '--agent', 'copilot-concierge:concierge',
+        '--agent', 'ziggy:ziggy',
         '--output-format', 'json',
         '--usage-output-file', usagePath,
         '--allow-all-tools',
@@ -473,7 +473,7 @@ export async function runHostTrial({
       };
     }
 
-    // Antigravity (`agy`) — stage full plugin manifest into sandbox/.agents/plugins/concierge/
+    // Antigravity (`agy`) — stage full plugin manifest into sandbox/.agents/plugins/ziggy/
     let stagedPlugin = null;
     if (path.resolve(sandboxDir) !== path.resolve(repoRoot)) {
       stagedPlugin = await stageAntigravityPlugin(repoRoot, sandboxDir);
@@ -481,7 +481,7 @@ export async function runHostTrial({
     const timeoutSec = Math.max(1, Math.ceil(timeoutMs / 1000));
     const args = [
       '-p', prompt,
-      '--agent', 'concierge',
+      '--agent', 'ziggy',
       '--output-format', 'stream-json',
       '--mode', 'auto',
       ...(path.resolve(sandboxDir) !== path.resolve(repoRoot) ? ['--dangerously-skip-permissions'] : []),

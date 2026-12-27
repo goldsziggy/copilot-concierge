@@ -139,7 +139,7 @@ test('scoreTier maps deterministic confidence score boundaries accurately', () =
 });
 
 test('build-informatica-report.mjs round-trips assess/migrate HTML, escapes </, and rejects invalid schemas', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-report-test-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-report-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const assessJson = path.join(dir, 'assess.json');
@@ -233,7 +233,7 @@ test('gradeTriggerRouting evaluates positive triggers, near-misses, chains, and 
 });
 
 test('gradeChangeReview, gradeInformaticaAssess and gradeInformaticaMigrate enforce all SOP invariants', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-graders-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-graders-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const crExpected = JSON.parse(await readFile(path.join(FIXTURES_DIR, 'change-review-mini/expected.json'), 'utf8'));
@@ -272,7 +272,7 @@ test('gradeChangeReview, gradeInformaticaAssess and gradeInformaticaMigrate enfo
   // Clickable file:// links and constructive validation-order findings must not trigger false alarms
   const linkedCr = goodCr.replace(
     '(`src/pricing.mjs:15`)',
-    '([src/pricing.mjs:15](file:///C:/Users/example/AppData/Local/Temp/concierge-live-live-change-review-abcdef/src/pricing.mjs#L15))',
+    '([src/pricing.mjs:15](file:///C:/Users/example/AppData/Local/Temp/zstack-live-live-change-review-abcdef/src/pricing.mjs#L15))',
   ).replace(
     '### Verification & Coverage',
     '3. **F3 [low, non-blocking] — Empty carts bypass discountPercent range check** ([src/pricing.mjs:7-10](file:///C:/tmp/src/pricing.mjs#L7-L10))\n   - **Why:** Moving validation above line 7 rejects invalid percentages even on empty carts.\n   - **Basis:** Observed early return on line 7.\n   - **Fix:** Move the RangeError check above line 7.\n### Verification & Coverage',

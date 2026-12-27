@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "game-director",
+  "version": "2.0.0",
+  "description": "Game Director (zstack): design, architect, build and visually verify games across Three.js, Unity, Unreal and Godot using zstack's Constitution and proof-backed workflows.",
+  "author": {
+    "name": "goldsziggy"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/goldsziggy/zstack",
+  "repository": "https://github.com/goldsziggy/zstack",
+  "keywords": [
+    "zstack",
+    "game-design",
+    "gamedev",
+    "threejs",
+    "unity",
+    "unreal",
+    "godot"
+  ]
+}

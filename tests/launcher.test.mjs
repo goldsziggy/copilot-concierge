@@ -12,7 +12,7 @@ const launcher = fileURLToPath(new URL('../scripts/launch.mjs', import.meta.url)
 const posixOnly = { skip: process.platform === 'win32' ? 'Fake executable shim requires POSIX shebang' : false };
 
 test('nativeArguments passes no permission flags and adds --no-ask-user only for full autonomy', () => {
-  const base = autonomy => ({ pluginDirectory: '/tmp/session-x', value: { autonomy, extraDirectories: [], models: { concierge: 'auto' } } });
+  const base = autonomy => ({ pluginDirectory: '/tmp/session-x', value: { autonomy, extraDirectories: [], models: { ziggy: 'auto' } } });
   const guided = nativeArguments(base('guided'));
   const full = nativeArguments(base('full'));
   assert.deepEqual(full, [...guided, '--no-ask-user']);
@@ -22,7 +22,7 @@ test('nativeArguments passes no permission flags and adds --no-ask-user only for
 });
 
 test('launchSpec prefers native executables and safely wraps Windows .cmd shims', () => {
-  const args = ['--plugin-dir', 'C:\\Program Files\\Concierge', '--agent', 'copilot-concierge:concierge'];
+  const args = ['--plugin-dir', 'C:\\Program Files\\zstack', '--agent', 'ziggy:ziggy'];
   assert.deepEqual(launchSpec(args, { platform: 'darwin' }), { command: 'copilot', args, options: {} });
 
   const winExe = launchSpec(args, {
@@ -41,7 +41,7 @@ test('launchSpec prefers native executables and safely wraps Windows .cmd shims'
   });
   assert.equal(winCmd.command, 'C:\\Windows\\System32\\cmd.exe');
   assert.deepEqual(winCmd.args.slice(0, 3), ['/d', '/s', '/c']);
-  assert.match(winCmd.args[3], /^""C:\\npm\\copilot\.cmd" "--plugin-dir" "C:\\Program Files\\Concierge"/);
+  assert.match(winCmd.args[3], /^""C:\\npm\\copilot\.cmd" "--plugin-dir" "C:\\Program Files\\zstack"/);
   assert.equal(winCmd.options.windowsVerbatimArguments, true);
 
   assert.throws(() => launchSpec(['--plugin-dir', 'C:\\tmp\\%TEMP%'], {
@@ -52,27 +52,27 @@ test('launchSpec prefers native executables and safely wraps Windows .cmd shims'
 });
 
 test('parseOptions and createConfiguredSession create a minimal runtime copy with configured models', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-session-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-session-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const userConfig = path.join(dir, 'user.json');
   const outputParent = path.join(dir, 'out');
-  await writeFile(userConfig, JSON.stringify({ planApproval: 'ask', models: { concierge: 'gpt-6.1-sol' } }));
+  await writeFile(userConfig, JSON.stringify({ planApproval: 'ask', models: { ziggy: 'gpt-6.1-sol' } }));
 
   const options = parseOptions(['--user-config', userConfig, '--project', dir, '--autonomy', 'full', '--output-parent', outputParent]);
   const session = await createConfiguredSession(options);
   assert.equal(session.value.planApproval, 'ask');
   assert.equal(session.value.autonomy, 'full');
-  assert.equal(session.value.models.concierge, 'gpt-6.1-sol');
+  assert.equal(session.value.models.ziggy, 'gpt-6.1-sol');
 
-  const concierge = await readFile(path.join(session.pluginDirectory, 'com.github.copilot/agents/concierge.agent.md'), 'utf8');
-  assert.match(concierge, /^model: "gpt-6\.1-sol"$/m);
+  const ziggy = await readFile(path.join(session.pluginDirectory, 'com.github.copilot/agents/ziggy.agent.md'), 'utf8');
+  assert.match(ziggy, /^model: "gpt-6\.1-sol"$/m);
   await assert.rejects(access(path.join(session.pluginDirectory, 'tests')), { code: 'ENOENT' });
   assert.throws(() => parseOptions(['--unknown', '1']), /Unknown or incomplete/);
   assert.throws(() => parseOptions(['--autonomy', 'full', '--autonomy', 'guided']), /Repeated option/);
 });
 
 test('launch.mjs spawns native copilot in project cwd and cleans up its temporary session directory', posixOnly, async t => {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'concierge-launcher-')));
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'zstack-launcher-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
   const project = path.join(root, 'project');
@@ -80,7 +80,7 @@ test('launch.mjs spawns native copilot in project cwd and cleans up its temporar
   const log = path.join(root, 'log.json');
   const userConfig = path.join(root, 'user.json');
   await Promise.all([bin, project, out].map(d => mkdir(d)));
-  await writeFile(userConfig, JSON.stringify({ autonomy: 'full', models: { concierge: 'auto' } }));
+  await writeFile(userConfig, JSON.stringify({ autonomy: 'full', models: { ziggy: 'auto' } }));
 
   const fakeCopilot = path.join(bin, 'copilot');
   await writeFile(fakeCopilot, `#!${process.execPath}\nconst fs = require('node:fs');\nconst idx = process.argv.indexOf('--plugin-dir');\nfs.writeFileSync(${JSON.stringify(log)}, JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(2), pluginExists: idx > -1 && fs.existsSync(process.argv[idx + 1]) }));\n`);

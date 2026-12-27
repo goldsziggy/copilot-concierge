@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 
-export const CONCIERGE_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
+export const ZSTACK_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
 export const BUNDLED_SOPS = Object.freeze(['change-review', 'informatica-assess', 'informatica-migrate']);
 export const BUNDLED_SOP_CHAINS = Object.freeze({
   'informatica-migrate': Object.freeze(['informatica-assess']),
@@ -23,10 +23,10 @@ export function shippedSkills(skillsDir = new URL('../skills/', import.meta.url)
   );
 }
 
-export const CONCIERGE_SKILLS = shippedSkills();
-export const CONCIERGE_AGENTS = Object.freeze(['concierge']);
-const CONCIERGE_PLUGINS = new Set(['copilot-concierge', 'concierge']);
-const BUILTIN_PREFIX = 'copilot-concierge:';
+export const ZSTACK_SKILLS = shippedSkills();
+export const ZSTACK_AGENTS = Object.freeze(['ziggy']);
+const ZSTACK_PLUGINS = new Set(['zstack', 'ziggy', 'game-director']);
+const BUILTIN_PREFIX = 'ziggy:';
 const SUBAGENT_CONTROL_TOOLS = new Set([
   'task', 'write_agent', 'ask_user', 'update_todo',
   'invoke_subagent', 'send_message', 'manage_subagents', 'ask_question', 'update_steps',
@@ -258,19 +258,19 @@ export async function checkRoots(roots) {
         const where = path.relative(process.cwd(), file) || file;
         if (!parsed) { errors.push(`${where}: missing frontmatter`); continue; }
         for (const problem of parsed.problems) errors.push(`${where}: ${problem}`);
-        if (!parsed.fields.description) errors.push(`${where}: add a description; Concierge chooses agents by it`);
+        if (!parsed.fields.description) errors.push(`${where}: add a description; Ziggy chooses agents by it`);
         if (!parsed.fields.model) warnings.push(`${where}: no preferred model; the host may choose one`);
         else if (parsed.fields.model.startsWith('[')) warnings.push(`${where}: a model list falls back silently when the first model is unavailable`);
         const tools = yamlList(parsed.raw, 'tools') ?? [];
         if (tools.some(tool => SUBAGENT_CONTROL_TOOLS.has(tool))) {
-          warnings.push(`${where}: sub-agents should report to Concierge, not dispatch agents, ask the user or own the task list`);
+          warnings.push(`${where}: sub-agents should report to the root agent, not dispatch agents, ask the user or own the task list`);
         }
         const localId = agentId(agentsDir, file);
         const id = rootLocations.pluginName && !rootLocations.isAntigravityPlugin && dir !== '.github/agents'
           ? `${rootLocations.pluginName}:${localId}`
           : localId;
-        if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && CONCIERGE_AGENTS.includes(id)) {
-          errors.push(`${where}: agent ID "${id}" is a Concierge agent name; choose a distinct team name`);
+        if (!ZSTACK_PLUGINS.has(rootLocations.pluginName) && ZSTACK_AGENTS.includes(id)) {
+          errors.push(`${where}: agent ID "${id}" is a zstack agent name; choose a distinct team name`);
         }
         if (agents.has(id)) warnings.push(`${where}: duplicate agent ID "${id}" (also ${agents.get(id)}); host loads only one`);
         else agents.set(id, where);
@@ -290,20 +290,20 @@ export async function checkRoots(roots) {
         for (const problem of parsed.problems) errors.push(`${where}: ${problem}`);
         if (parsed.fields.name !== entry.name) errors.push(`${where}: name must match its folder (${entry.name})`);
         if (!parsed.fields.description) errors.push(`${where}: add a description`);
-        if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && CONCIERGE_SKILLS.includes(entry.name)) {
-          errors.push(`${where}: "${entry.name}" is a Concierge skill name; rename it so it does not shadow Concierge`);
+        if (!ZSTACK_PLUGINS.has(rootLocations.pluginName) && ZSTACK_SKILLS.includes(entry.name)) {
+          errors.push(`${where}: "${entry.name}" is a zstack skill name; rename it so it does not shadow zstack`);
         }
         if (skills.has(entry.name)) warnings.push(`${where}: duplicate skill "${entry.name}" (also ${skills.get(entry.name)}); host loads only one`);
         else skills.set(entry.name, where);
-        if (/^(?:copilot-concierge|concierge)-routing(-|$)/.test(entry.name)) routing.push({ where, rows: routingRows(text) });
+        if (/^zstack-routing(-|$)/.test(entry.name)) routing.push({ where, rows: routingRows(text) });
         if (entry.name.startsWith('sop-')) {
           sops.push(entry.name);
           for (const problem of sopProblems(text)) errors.push(`${where}: SOP: ${problem}`);
           if (!/^SOP:/.test(parsed.fields.description ?? '')) warnings.push(`${where}: start the description with "SOP:" so it is listed and matched as one`);
           const title = entry.name.slice('sop-'.length);
           if (!sopEntries.has(title)) sopEntries.set(title, { where, targets: sopChainTargets(text) });
-          if (!CONCIERGE_PLUGINS.has(rootLocations.pluginName) && BUNDLED_SOPS.includes(title)) {
-            warnings.push(`${where}: replaces Concierge's bundled "${title}" SOP wherever this skill loads`);
+          if (!ZSTACK_PLUGINS.has(rootLocations.pluginName) && BUNDLED_SOPS.includes(title)) {
+            warnings.push(`${where}: replaces zstack's bundled "${title}" SOP wherever this skill loads`);
           }
         }
         if (entry.name.startsWith('verify-')) {
@@ -319,16 +319,18 @@ export async function checkRoots(roots) {
   }
   for (const problem of sopChainProblems(sopEntries)) errors.push(problem);
   const knownAgent = id => agents.has(id)
-    || id === 'concierge'
-    || id === `${BUILTIN_PREFIX}concierge`;
+    || id === 'ziggy'
+    || id === `${BUILTIN_PREFIX}ziggy`
+    || id === 'game-director'
+    || id === 'game-director:game-director';
   for (const { where, rows } of routing) {
     if (!rows.length) warnings.push(`${where}: no routing rows found; use a table with Role | Agent | Skills | Use when`);
     for (const row of rows) {
       if (!row.role || !row.agent) { errors.push(`${where}: each row needs a role and an agent`); continue; }
       if (!knownAgent(row.agent)) warnings.push(`${where}: agent "${row.agent}" was not found in these folders; it must come from a plugin or another location the host loads`);
-      if (!CONCIERGE_ROLES.includes(row.role) && !row.when) warnings.push(`${where}: new role "${row.role}" needs a "Use when" description`);
+      if (!ZSTACK_ROLES.includes(row.role) && !row.when) warnings.push(`${where}: new role "${row.role}" needs a "Use when" description`);
       for (const skill of row.skills) {
-        if (!skills.has(skill) && !CONCIERGE_SKILLS.includes(skill)) warnings.push(`${where}: skill "${skill}" was not found in these folders`);
+        if (!skills.has(skill) && !ZSTACK_SKILLS.includes(skill)) warnings.push(`${where}: skill "${skill}" was not found in these folders`);
       }
     }
   }

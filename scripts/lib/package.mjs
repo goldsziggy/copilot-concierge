@@ -18,6 +18,10 @@ export const PACKAGE_FILES = [
 ];
 
 export const ANTIGRAVITY_DIR = 'antigravity';
+export const GAME_DIRECTOR_DIR = 'plugins/game-director';
+export const GAME_DIRECTOR_PACKAGE_FILES = [
+  'plugin.json', 'com.github.copilot', 'skills',
+];
 
 async function canonicalPath(file) {
   try { return await realpath(file); }
@@ -50,15 +54,52 @@ export async function copyRuntime(source, destination) {
 
 export async function copyPackage(source, destination) {
   for (const relative of PACKAGE_FILES) await copyEntry(path.join(source, relative), path.join(destination, relative));
+  // Standalone ziggy archives exclude plugins/, so keep their marketplace catalog self-contained.
+  const catalogPath = path.join(destination, '.github/plugin/marketplace.json');
+  const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
+  if (Array.isArray(catalog.plugins) && catalog.plugins.some(entry => entry.source !== './')) {
+    catalog.plugins = catalog.plugins.filter(entry => entry.source === './');
+    await writeFile(catalogPath, `${JSON.stringify(catalog, null, 2)}\n`);
+  }
 }
 
 export async function copyAntigravityPackage(source, destination) {
   await copyEntry(path.join(source, ANTIGRAVITY_DIR), destination);
 }
 
+export async function copyGameDirectorPackage(source, destination) {
+  const pluginRoot = path.join(source, GAME_DIRECTOR_DIR);
+  for (const relative of GAME_DIRECTOR_PACKAGE_FILES) {
+    await copyEntry(path.join(pluginRoot, relative), path.join(destination, relative));
+  }
+  for (const legal of ['LICENSE', 'NOTICE']) {
+    await copyEntry(path.join(source, legal), path.join(destination, legal));
+  }
+  const manifest = JSON.parse(await readFile(path.join(pluginRoot, 'plugin.json'), 'utf8'));
+  const catalogPath = path.join(destination, '.github/plugin/marketplace.json');
+  await mkdir(path.dirname(catalogPath), { recursive: true });
+  await writeFile(catalogPath, `${JSON.stringify({
+    name: manifest.name,
+    owner: { name: 'goldsziggy' },
+    metadata: { description: manifest.description },
+    plugins: [{
+      name: manifest.name,
+      source: './',
+      version: manifest.version,
+      description: manifest.description,
+      repository: manifest.repository,
+      strict: true,
+    }],
+  }, null, 2)}\n`);
+}
+
+export async function copyGameDirectorAntigravityPackage(source, destination) {
+  await copyEntry(path.join(source, GAME_DIRECTOR_DIR, ANTIGRAVITY_DIR), destination);
+}
+
 export function configureProfile(content, filename, config) {
-  const begin = '<!-- copilot-concierge:effective-config:start -->';
-  const end = '<!-- copilot-concierge:effective-config:end -->';
+  const begin = '<!-- zstack:effective-config:start -->';
+  const end = '<!-- zstack:effective-config:end -->';
   if (content.includes(begin)) {
     const at = content.indexOf(begin);
     if (content.indexOf(begin, at + begin.length) !== -1 || content.slice(at + begin.length).trimEnd().endsWith(end) === false) {
@@ -66,7 +107,7 @@ export function configureProfile(content, filename, config) {
     }
     content = content.slice(0, at).trimEnd() + '\n';
   }
-  const role = 'concierge';
+  const role = 'ziggy';
   const header = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!header) throw new Error(`${filename}: missing profile frontmatter`);
   if ((header[1].match(/^model:.*$/gm) ?? []).length !== 1) throw new Error(`${filename}: expected one authored model`);
@@ -118,7 +159,7 @@ async function collectFiles(root, current = root) {
 }
 
 // Deterministic portable ZIP writer (no Python or external packages).
-export async function createZip(sourceDir, targetZip, prefix = 'copilot-concierge') {
+export async function createZip(sourceDir, targetZip, prefix = 'ziggy') {
   const source = await realpath(sourceDir);
   const target = await canonicalPath(path.resolve(targetZip));
   if (target === source || target.startsWith(source + path.sep)) throw new Error('Archive must be outside staging tree');

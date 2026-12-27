@@ -337,7 +337,7 @@ export async function runOfflineEval({ root = REPO_ROOT } = {}) {
   record('fixtures:change-review-mini-files', true, 'diff, metadata, and expected.json verified');
 
   // 2. Exercise build-informatica-report.mjs round-trips in temp dir
-  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'concierge-sop-eval-'));
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'zstack-sop-eval-'));
   try {
     const assessPayload = makeSyntheticInformaticaPayload('assess');
     const assessJsonPath = path.join(tmpDir, 'assess.json');
@@ -490,10 +490,10 @@ export async function runOfflineEval({ root = REPO_ROOT } = {}) {
       `pos=${migPos.score}/${migPos.maxScore}, negSigs=${migNeg.metrics.signatures.join(',')}`,
     );
 
-    // 4. Static prompt-to-SOP trigger coverage across skills/sops/SKILL.md and both concierge agent profiles
+    // 4. Static prompt-to-SOP trigger coverage across skills/sops/SKILL.md and both ziggy agent profiles
     const sopsSkill = await readFile(path.join(root, 'skills/sops/SKILL.md'), 'utf8');
-    const copilotAgent = await readFile(path.join(root, 'com.github.copilot/agents/concierge.agent.md'), 'utf8');
-    const agyAgent = await readFile(path.join(root, 'antigravity/agents/concierge.md'), 'utf8');
+    const copilotAgent = await readFile(path.join(root, 'com.github.copilot/agents/ziggy.agent.md'), 'utf8');
+    const agyAgent = await readFile(path.join(root, 'antigravity/agents/ziggy.md'), 'utf8');
     const requiredTriggerTerms = [
       'change-review',
       'informatica-assess',
@@ -506,8 +506,8 @@ export async function runOfflineEval({ root = REPO_ROOT } = {}) {
     const missingByFile = [];
     for (const [label, body] of [
       ['skills/sops/SKILL.md', sopsSkill],
-      ['com.github.copilot/agents/concierge.agent.md', copilotAgent],
-      ['antigravity/agents/concierge.md', agyAgent],
+      ['com.github.copilot/agents/ziggy.agent.md', copilotAgent],
+      ['antigravity/agents/ziggy.md', agyAgent],
     ]) {
       const missing = requiredTriggerTerms.filter(term => !body.toLowerCase().includes(term.toLowerCase()));
       if (missing.length) missingByFile.push(`${label}: missing ${missing.join(', ')}`);
@@ -653,7 +653,7 @@ async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
 
   const results = [];
   for (const item of cases) {
-    const sandboxDir = await mkdtemp(path.join(os.tmpdir(), `concierge-live-${item.id}-`));
+    const sandboxDir = await mkdtemp(path.join(os.tmpdir(), `zstack-live-${item.id}-`));
     try {
       let graded;
       let run;
@@ -726,7 +726,7 @@ export async function runLiveEval(opts) {
     if (!cases.length) throw new Error(`No live case matched --case "${opts.caseId}".`);
     const probes = [];
     for (const item of cases) {
-      const sandboxDir = await mkdtemp(path.join(os.tmpdir(), `concierge-dryrun-${item.id}-`));
+      const sandboxDir = await mkdtemp(path.join(os.tmpdir(), `zstack-dryrun-${item.id}-`));
       try {
         if (item.kind === 'change-review') await prepareChangeReviewSandbox(sandboxDir);
         else await prepareInformaticaSandbox(sandboxDir);
@@ -763,7 +763,7 @@ export async function runLiveEval(opts) {
         reason: `Generated ${proposals.length} targeted proposal(s) under skills/sops/; re-run with --apply to test edits behind the acceptance gate.`,
       });
     } else {
-      const backupDir = await mkdtemp(path.join(os.tmpdir(), 'concierge-sops-backup-'));
+      const backupDir = await mkdtemp(path.join(os.tmpdir(), 'zstack-sops-backup-'));
       try {
         for (let iter = 1; iter <= opts.iterate; iter++) {
           if (proposals.length === 0) break;

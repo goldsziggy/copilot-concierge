@@ -5,7 +5,7 @@ description: Independently review a proposed plan, code change or technical arti
 
 # Evidence-based review
 
-Review independently—self-checking is never independent review. Stay read-only; sub-agents report only to Concierge and never recruit, approve work or edit checklists.
+Review independently—self-checking is never independent review. Stay read-only; sub-agents report only to the root agent and never recruit, approve work or edit checklists.
 
 ## Baseline
 

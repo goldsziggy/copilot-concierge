@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Ephemeral, zero-dependency repository map and blast-radius helper for Concierge (Node.js 20+).
+// Ephemeral, zero-dependency repository map and blast-radius helper for zstack (Node.js 20+).
 // Computes file/symbol skeletons, local import graphs, and git co-change neighbors on demand
 // with no persistent database, daemon, or repository writes.
 import fs from 'node:fs/promises';
@@ -20,6 +20,13 @@ const IGNORE_DIRS = new Set([
   '.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.nuxt', '.svelte-kit',
   'target', 'vendor', '__pycache__', '.venv', 'venv', '.tox', '.cache', 'out',
   '.turbo', '.parcel-cache', '.gradle', '.idea', '.vscode',
+  '.godot', '.import', '.mono',
+]);
+
+// Engine build/editor caches ignored when present at repository root so non-game repos keep src/library/ etc.
+const ENGINE_ROOT_IGNORE_DIRS = new Set([
+  'Library', 'Temp', 'Obj', 'UserSettings', 'MemoryCaptures',
+  'Intermediate', 'Binaries', 'DerivedDataCache', 'Saved',
 ]);
 
 const IGNORE_FILES = new Set([
@@ -28,9 +35,13 @@ const IGNORE_FILES = new Set([
 ]);
 
 const JS_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.jsx', '.tsx']);
+const CPP_EXTS = new Set(['.c', '.h', '.hh', '.hpp', '.hxx', '.cc', '.cpp', '.cxx']);
+const SHADER_EXTS = new Set(['.wgsl', '.glsl', '.vert', '.frag', '.hlsl', '.shader']);
 const CODE_EXTS = new Set([
   ...JS_EXTS,
-  '.py', '.go', '.rs', '.java', '.kt', '.swift', '.rb', '.php', '.cs', '.c', '.h', '.cc', '.cpp', '.hpp', '.sh',
+  ...CPP_EXTS,
+  ...SHADER_EXTS,
+  '.py', '.go', '.rs', '.java', '.kt', '.swift', '.rb', '.php', '.cs', '.gd', '.sh',
 ]);
 
 const JS_RESOLVE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.jsx', '.json'];
@@ -40,19 +51,20 @@ const toPosix = p => p.split(path.sep).join('/');
 
 function isIgnoredPath(relPosix) {
   const parts = relPosix.split('/');
+  if (parts.length >= 2 && ENGINE_ROOT_IGNORE_DIRS.has(parts[0])) return true;
   for (let i = 0; i < parts.length - 1; i++) {
     if (IGNORE_DIRS.has(parts[i])) return true;
   }
   const base = parts[parts.length - 1].toLowerCase();
   if (IGNORE_FILES.has(base)) return true;
-  if (base.endsWith('.min.js') || base.endsWith('.min.css') || base.endsWith('.map')) return true;
+  if (base.endsWith('.min.js') || base.endsWith('.min.css') || base.endsWith('.map') || base.endsWith('.meta')) return true;
   return false;
 }
 
 function isTestPath(relPosix) {
-  return /(?:^|\/)(?:tests?|__tests__|spec|specs)\//i.test(relPosix)
+  return /(?:^|\/)(?:tests?|__tests__|spec|specs|editmode|playmode)\//i.test(relPosix)
     || /\.(?:test|spec)\.[^./]+$/i.test(relPosix)
-    || /(?:^|\/)(?:test_[^/]+\.py|[^/]+_test\.(?:go|py|rs))$/i.test(relPosix);
+    || /(?:^|\/)(?:test_[^/]+\.(?:py|gd)|[^/]+(?:_test\.(?:go|py|rs)|tests?\.cs|spec\.cpp))$/i.test(relPosix);
 }
 
 function isInside(root, target) {
@@ -76,13 +88,15 @@ async function walkDir(root, dir, out) {
   try { entries = await fs.readdir(dir, { withFileTypes: true }); }
   catch { return; }
   entries.sort((a, b) => a.name.localeCompare(b.name));
+  const atRoot = dir === root;
   for (const entry of entries) {
     if (out.length >= MAX_FILES_SCANNED) return;
     if (entry.isSymbolicLink()) continue;
     const full = path.join(dir, entry.name);
     const rel = toPosix(path.relative(root, full));
     if (entry.isDirectory()) {
-      if (IGNORE_DIRS.has(entry.name) || (entry.name.startsWith('.') && entry.name !== '.github' && entry.name !== '.agents')) continue;
+      if (IGNORE_DIRS.has(entry.name) || (atRoot && ENGINE_ROOT_IGNORE_DIRS.has(entry.name))) continue;
+      if (entry.name.startsWith('.') && entry.name !== '.github' && entry.name !== '.agents') continue;
       await walkDir(root, full, out);
     } else if (entry.isFile()) {
       if (!isIgnoredPath(rel)) out.push(rel);
@@ -305,6 +319,105 @@ function extractRust(text) {
     addUnique(imports, `mod:${m[1]}`);
   }
   for (const m of clean.matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+((?:crate|super|self)(?:::[A-Za-z_]\w*)+)/gm)) {
+    addUnique(imports, m[1]);
+  }
+  return { symbols, imports };
+}
+
+function extractCSharp(text) {
+  const clean = sanitizeCStyle(text, 'strip-strings', false);
+  const symbols = [];
+  const imports = [];
+  const namespaces = [];
+  const types = [];
+
+  for (const m of clean.matchAll(/^\s*namespace\s+([A-Za-z_][\w.]*)/gm)) addUnique(namespaces, m[1]);
+  for (const m of clean.matchAll(/^\s*(?:(?:public|internal|protected|private|sealed|abstract|static|partial|readonly|ref)\s+)*(?:class|struct|interface|enum|record)\s+([A-Za-z_]\w*)/gm)) {
+    addUnique(types, m[1]);
+    addUnique(symbols, m[1]);
+  }
+  for (const m of clean.matchAll(/^\s*(?:public|protected)\s+(?:(?:static|virtual|override|abstract|async|new|sealed|extern|unsafe)\s+)*[A-Za-z_][\w<>,.?[\]]*\s+([A-Za-z_]\w*)\s*(?:<[^>]+>)?\s*\(/gm)) {
+    if (!['if', 'for', 'while', 'switch', 'catch', 'using'].includes(m[1])) addUnique(symbols, m[1]);
+  }
+  for (const m of clean.matchAll(/^\s*(?:global\s+)?using\s+(?:static\s+)?([A-Za-z_][\w.]*)\s*;/gm)) {
+    addUnique(imports, `using:${m[1]}`);
+  }
+  // Inheritance & Unity component/serialized-type dependencies.
+  for (const m of clean.matchAll(/\b(?:class|struct|interface|record)\s+[A-Za-z_]\w*(?:<[^>]+>)?\s*:\s*([^{]+)/g)) {
+    for (const part of m[1].split(',')) {
+      const base = part.trim().split('<')[0].split('.').pop()?.trim();
+      if (base && /^[A-Z]\w*$/.test(base)) addUnique(imports, `type:${base}`);
+    }
+  }
+  for (const m of clean.matchAll(/\b(?:GetComponent|TryGetComponent|AddComponent|GetComponentsInChildren|GetComponentInParent|FindFirstObjectByType|FindObjectOfType|CreateInstance)\s*<\s*([A-Za-z_][\w.]*)\s*>/g)) {
+    const base = m[1].split('.').pop();
+    if (base) addUnique(imports, `type:${base}`);
+  }
+  for (const m of clean.matchAll(/\btypeof\s*\(\s*([A-Za-z_][\w.]*)\s*\)/g)) {
+    const base = m[1].split('.').pop();
+    if (base) addUnique(imports, `type:${base}`);
+  }
+  for (const m of clean.matchAll(/\[SerializeField\]\s*(?:private|protected|internal)?\s*(?:readonly\s+)?([A-Z]\w*)(?:<[^>]+>|\[\])?\s+[A-Za-z_]\w*/g)) {
+    addUnique(imports, `type:${m[1]}`);
+  }
+  return { symbols, imports, meta: { namespaces, types } };
+}
+
+function extractCpp(text) {
+  const noStrings = sanitizeCStyle(text, 'strip-strings', false);
+  const forIncludes = sanitizeCStyle(text, 'keep-quotes', false);
+  const symbols = [];
+  const imports = [];
+
+  for (const m of noStrings.matchAll(/^\s*(?:class|struct|enum(?:\s+class)?)\s+(?:[A-Z0-9_]+_API\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?(?::|\{)/gm)) {
+    addUnique(symbols, m[1]);
+  }
+  for (const m of noStrings.matchAll(/^\s*(?:virtual\s+|static\s+|inline\s+|FORCEINLINE\s+)?(?:const\s+)?[A-Za-z_][\w:*&<>\s]*?\b([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?\{/gm)) {
+    const name = m[1];
+    if (!['if', 'for', 'while', 'switch', 'catch', 'return'].includes(name)) addUnique(symbols, name);
+  }
+  for (const m of forIncludes.matchAll(/^\s*#\s*include\s*"([^"]+)"/gm)) {
+    addUnique(imports, m[1]);
+  }
+  return { symbols, imports };
+}
+
+function extractGdScript(text) {
+  const clean = stripPythonTripleStrings(text);
+  const symbols = [];
+  const imports = [];
+  let className = null;
+
+  for (const rawLine of clean.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, '');
+    const cn = line.match(/^\s*class_name\s+([A-Za-z_]\w*)/);
+    if (cn) { className = cn[1]; addUnique(symbols, cn[1]); continue; }
+    const inner = line.match(/^\s*class\s+([A-Za-z_]\w*)/);
+    if (inner) { addUnique(symbols, inner[1]); continue; }
+    const fn = line.match(/^\s*(?:static\s+)?func\s+([A-Za-z_]\w*)/);
+    if (fn) { addUnique(symbols, fn[1]); continue; }
+    const sig = line.match(/^\s*signal\s+([A-Za-z_]\w*)/);
+    if (sig) { addUnique(symbols, sig[1]); continue; }
+    const extPath = line.match(/^\s*extends\s+['"]res:\/\/([^'"]+)['"]/);
+    if (extPath) { addUnique(imports, `res:${extPath[1]}`); continue; }
+    const extClass = line.match(/^\s*extends\s+([A-Za-z_]\w*)/);
+    if (extClass) addUnique(imports, `gdclass:${extClass[1]}`);
+    for (const m of line.matchAll(/\b(?:preload|load)\s*\(\s*['"]res:\/\/([^'"]+)['"]\s*\)/g)) {
+      addUnique(imports, `res:${m[1]}`);
+    }
+  }
+  return { symbols, imports, meta: { className } };
+}
+
+function extractShader(text) {
+  const noStrings = sanitizeCStyle(text, 'strip-strings', false);
+  const forIncludes = sanitizeCStyle(text, 'keep-quotes', false);
+  const symbols = [];
+  const imports = [];
+  for (const m of noStrings.matchAll(/^\s*(?:fn|(?:void|float|int|uint|bool|half|vec[234]|mat[234]|float[234](?:x[234])?))\s+([A-Za-z_]\w*)\s*\(/gm)) {
+    addUnique(symbols, m[1]);
+  }
+  for (const m of forIncludes.matchAll(/^\s*#\s*include\s*"([^"]+)"/gm)) {
     addUnique(imports, m[1]);
   }
   return { symbols, imports };
@@ -583,19 +696,60 @@ async function detectGoModule(root, fileSet) {
   }
 }
 
+function resolveCppInclude(fromFile, spec, fileSet, filesBySuffix) {
+  const clean = spec.replace(/\\/g, '/').replace(/^\.\//, '');
+  const dir = path.posix.dirname(fromFile);
+  const direct = path.posix.normalize(path.posix.join(dir, clean));
+  if (fileSet.has(direct)) return direct;
+  if (fileSet.has(clean)) return clean;
+  // Check Unreal/C++ Source/, Public/, Private/, include/, src/ layout via suffix match.
+  const suffix = `/${clean}`;
+  const matches = filesBySuffix.get(path.posix.basename(clean)) ?? [];
+  const exactSuffix = matches.filter(f => f === clean || f.endsWith(suffix));
+  if (exactSuffix.length === 1) return exactSuffix[0];
+  if (exactSuffix.length > 1) {
+    // Prefer closest ancestor module match (e.g. same Source/<Module>/).
+    const parts = fromFile.split('/');
+    for (let len = parts.length - 1; len >= 1; len--) {
+      const prefix = parts.slice(0, len).join('/') + '/';
+      const scoped = exactSuffix.filter(f => f.startsWith(prefix));
+      if (scoped.length === 1) return scoped[0];
+    }
+    return exactSuffix.sort()[0];
+  }
+  return null;
+}
+
+function resolveShaderInclude(fromFile, spec, fileSet) {
+  const clean = spec.replace(/\\/g, '/');
+  const dir = path.posix.dirname(fromFile);
+  const direct = path.posix.normalize(path.posix.join(dir, clean));
+  if (fileSet.has(direct)) return direct;
+  const normalized = path.posix.normalize(clean).replace(/^\.\//, '');
+  if (fileSet.has(normalized)) return normalized;
+  return null;
+}
+
 export async function analyzeRepo(rootDir) {
   const root = await fs.realpath(path.resolve(rootDir));
   const { files, truncated, isGit } = await listRepoFiles(root);
   const fileSet = new Set(files);
   const filesByDir = new Map();
+  const filesByBase = new Map();
   for (const f of files) {
     const d = path.posix.dirname(f);
     if (!filesByDir.has(d)) filesByDir.set(d, []);
     filesByDir.get(d).push(f);
+    const b = path.posix.basename(f);
+    if (!filesByBase.has(b)) filesByBase.set(b, []);
+    filesByBase.get(b).push(f);
   }
 
   const goModule = await detectGoModule(root, fileSet);
   const jsConfigs = await detectJsConfigs(root, fileSet);
+  const csByNamespace = new Map();
+  const csByType = new Map();
+  const gdByClass = new Map();
   const nodes = new Map();
 
   for (const rel of files) {
@@ -618,6 +772,21 @@ export async function analyzeRepo(rootDir) {
     else if (ext === '.py') extracted = extractPython(text);
     else if (ext === '.go') extracted = extractGo(text);
     else if (ext === '.rs') extracted = extractRust(text);
+    else if (ext === '.cs') {
+      extracted = extractCSharp(text);
+      for (const ns of extracted.meta.namespaces) {
+        if (!csByNamespace.has(ns)) csByNamespace.set(ns, []);
+        csByNamespace.get(ns).push(rel);
+      }
+      for (const t of extracted.meta.types) {
+        if (!csByType.has(t)) csByType.set(t, []);
+        csByType.get(t).push(rel);
+      }
+    } else if (CPP_EXTS.has(ext)) extracted = extractCpp(text);
+    else if (ext === '.gd') {
+      extracted = extractGdScript(text);
+      if (extracted.meta.className) gdByClass.set(extracted.meta.className, rel);
+    } else if (SHADER_EXTS.has(ext)) extracted = extractShader(text);
     else extracted = extractGeneric(text, ext);
 
     nodes.set(rel, {
@@ -648,6 +817,30 @@ export async function analyzeRepo(rootDir) {
         for (const target of resolveGoImport(spec, goModule, filesByDir)) {
           if (target !== node.file) resolved.add(target);
         }
+      } else if (node.ext === '.cs') {
+        if (spec.startsWith('using:')) {
+          for (const target of csByNamespace.get(spec.slice(6)) ?? []) {
+            if (target !== node.file) resolved.add(target);
+          }
+        } else if (spec.startsWith('type:')) {
+          for (const target of csByType.get(spec.slice(5)) ?? []) {
+            if (target !== node.file) resolved.add(target);
+          }
+        }
+      } else if (CPP_EXTS.has(node.ext)) {
+        const target = resolveCppInclude(node.file, spec, fileSet, filesByBase);
+        if (target && target !== node.file) resolved.add(target);
+      } else if (node.ext === '.gd') {
+        if (spec.startsWith('res:')) {
+          const cand = path.posix.normalize(spec.slice(4)).replace(/^\.\//, '');
+          if (fileSet.has(cand) && cand !== node.file) resolved.add(cand);
+        } else if (spec.startsWith('gdclass:')) {
+          const target = gdByClass.get(spec.slice(8));
+          if (target && target !== node.file) resolved.add(target);
+        }
+      } else if (SHADER_EXTS.has(node.ext)) {
+        const target = resolveShaderInclude(node.file, spec, fileSet);
+        if (target && target !== node.file) resolved.add(target);
       }
     }
     node.imports = [...resolved].sort();
