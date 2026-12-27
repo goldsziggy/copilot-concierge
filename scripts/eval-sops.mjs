@@ -490,10 +490,11 @@ export async function runOfflineEval({ root = REPO_ROOT } = {}) {
       `pos=${migPos.score}/${migPos.maxScore}, negSigs=${migNeg.metrics.signatures.join(',')}`,
     );
 
-    // 4. Static prompt-to-SOP trigger coverage across skills/sops/SKILL.md and both ziggy agent profiles
+    // 4. Static prompt-to-SOP trigger coverage across skills/sops/SKILL.md, ziggy agent profiles, and ziggy skill entry point
     const sopsSkill = await readFile(path.join(root, 'skills/sops/SKILL.md'), 'utf8');
     const copilotAgent = await readFile(path.join(root, 'com.github.copilot/agents/ziggy.agent.md'), 'utf8');
     const agyAgent = await readFile(path.join(root, 'antigravity/agents/ziggy.md'), 'utf8');
+    const ziggySkill = await readFile(path.join(root, 'skills/ziggy/SKILL.md'), 'utf8');
     const requiredTriggerTerms = [
       'change-review',
       'informatica-assess',
@@ -508,11 +509,12 @@ export async function runOfflineEval({ root = REPO_ROOT } = {}) {
       ['skills/sops/SKILL.md', sopsSkill],
       ['com.github.copilot/agents/ziggy.agent.md', copilotAgent],
       ['antigravity/agents/ziggy.md', agyAgent],
+      ['skills/ziggy/SKILL.md', ziggySkill],
     ]) {
       const missing = requiredTriggerTerms.filter(term => !body.toLowerCase().includes(term.toLowerCase()));
       if (missing.length) missingByFile.push(`${label}: missing ${missing.join(', ')}`);
     }
-    record('static:trigger-coverage', missingByFile.length === 0, missingByFile.join('; ') || 'all 3 files cover bundled SOP triggers and fast-path boundary');
+    record('static:trigger-coverage', missingByFile.length === 0, missingByFile.join('; ') || 'all 4 files cover bundled SOP triggers and fast-path boundary');
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }

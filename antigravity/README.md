@@ -14,7 +14,8 @@ agy --agent ziggy
 
 - **One agent:**
   - `ziggy` — zstack's core native agent with full verified tools, fast path for small bounded work, on-demand skills, optional generic sub-agents (`research`, `browser`, `self`, `define_subagent`), and user-facing Markdown summary artifacts with proof (including before/after UI screenshots).
-- **10 skills:**
+- **11 skills:**
+  - `ziggy` — skill-based entry point when a custom agent file cannot be selected (cloud chats or skill-only hosts).
   - `sops` — repeatable workflows (`sop-*` saved skills plus bundled `change-review`, `informatica-assess` and `informatica-migrate`).
   - `constitution` — eleven numbered Articles of engineering judgment.
   - `scout` — tickets, external references, private preferences (`~/.config/zstack/memory.json`) and repository knowledge (`docs/zstack/knowledge.md`).

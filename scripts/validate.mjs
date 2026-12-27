@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { ANTIGRAVITY_DIR, GAME_DIRECTOR_DIR, PACKAGE_FILES } from './lib/package.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopChainProblems, sopChainTargets, sopProblems, yamlList } from './check-custom.mjs';
-import { compareSharedAntigravity, GAME_DIRECTOR_SKILLS } from './sync-antigravity.mjs';
+import { compareSharedAntigravity, CORE_SKILLS, GAME_DIRECTOR_SKILLS } from './sync-antigravity.mjs';
 
 export { yamlList };
 
@@ -171,6 +171,7 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
 
   const files = await filesUnder(agyRoot, fail);
   const shippedSkills = [];
+  const skillBodies = {};
   const agentBodies = {};
   let agents = 0;
 
@@ -197,6 +198,7 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
       const skillBytes = Buffer.byteLength(text);
       if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B); trim prose or move detail to references/`);
       shippedSkills.push(name);
+      skillBodies[name] = text;
     }
 
     if (agyRel.startsWith('agents/') && agyRel.endsWith('.md')) {
@@ -244,10 +246,18 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   }
 
   if (agents !== 1) fail(`antigravity: Expected 1 agent; found ${agents}`);
+  const operationalSkills = shippedSkills.filter(name => name !== 'ziggy').sort();
   if (agentBodies.ziggy) {
     const listed = [...new Set(tableSkills(agentBodies.ziggy))].sort();
-    const sorted = [...shippedSkills].sort();
-    if (listed.join() !== sorted.join()) fail(`antigravity: Agent skill table (${listed.join(', ')}) differs from shipped skills (${sorted.join(', ')})`);
+    if (listed.join() !== operationalSkills.join()) fail(`antigravity: Agent skill table (${listed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+  }
+  if (!skillBodies.ziggy) {
+    fail('antigravity: Missing skill-based entry point antigravity/skills/ziggy/SKILL.md');
+  } else {
+    const entryListed = [...new Set(tableSkills(skillBodies.ziggy))].sort();
+    if (entryListed.join() !== operationalSkills.join()) {
+      fail(`antigravity/skills/ziggy/SKILL.md: skill table (${entryListed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+    }
   }
   if (copilotSkills && [...shippedSkills].sort().join() !== [...copilotSkills].sort().join()) {
     fail(`antigravity: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from Copilot skills (${[...copilotSkills].sort().join(', ')})`);
@@ -283,13 +293,15 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
     if (!manifestFields.includes(key)) fail(`${GAME_DIRECTOR_DIR}/plugin.json: unsupported manifest key: ${key}`);
   }
 
-  const expectedSkills = [...new Set([...(copilotSkills ?? []), ...GAME_DIRECTOR_SKILLS])].sort();
+  const expectedSkills = [...new Set([...CORE_SKILLS, ...GAME_DIRECTOR_SKILLS])].sort();
+  const operationalSkills = expectedSkills.filter(name => name !== 'game-director');
   const copilotFiles = [
     ...(await filesUnder(path.join(gdRoot, 'com.github.copilot'), fail).catch(err => { fail(`${GAME_DIRECTOR_DIR}/com.github.copilot: ${err.message}`); return []; })),
     ...(await filesUnder(path.join(gdRoot, 'skills'), fail).catch(err => { fail(`${GAME_DIRECTOR_DIR}/skills: ${err.message}`); return []; })),
   ];
 
   const shippedSkills = [];
+  const copilotSkillBodies = {};
   let agentBody = null;
   let agents = 0;
 
@@ -316,6 +328,7 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
         for (const problem of sopProblems(text)) fail(`${relative}: ${problem}`);
       }
       shippedSkills.push(name);
+      copilotSkillBodies[name] = text;
     }
 
     if (file.endsWith('.agent.md')) {
@@ -348,8 +361,16 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
   }
   if (agentBody) {
     const listed = [...new Set(tableSkills(agentBody))].sort();
-    if (listed.join() !== expectedSkills.join()) {
-      fail(`${GAME_DIRECTOR_DIR}: Agent skill table (${listed.join(', ')}) differs from shipped skills (${expectedSkills.join(', ')})`);
+    if (listed.join() !== operationalSkills.join()) {
+      fail(`${GAME_DIRECTOR_DIR}: Agent skill table (${listed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+    }
+  }
+  if (!copilotSkillBodies['game-director']) {
+    fail(`${GAME_DIRECTOR_DIR}: Missing skill-based entry point ${GAME_DIRECTOR_DIR}/skills/game-director/SKILL.md`);
+  } else {
+    const entryListed = [...new Set(tableSkills(copilotSkillBodies['game-director']))].sort();
+    if (entryListed.join() !== operationalSkills.join()) {
+      fail(`${GAME_DIRECTOR_DIR}/skills/game-director/SKILL.md: skill table (${entryListed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
     }
   }
 
@@ -379,6 +400,7 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
 
   const agyFiles = await filesUnder(agyRoot, fail);
   const agySkills = [];
+  const agySkillBodies = {};
   let agyAgents = 0;
   let agyAgentBody = null;
 
@@ -404,6 +426,7 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
       const skillBytes = Buffer.byteLength(text);
       if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B)`);
       agySkills.push(name);
+      agySkillBodies[name] = text;
     }
 
     if (agyRel.startsWith('agents/') && agyRel.endsWith('.md')) {
@@ -451,8 +474,16 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
   }
   if (agyAgentBody) {
     const listed = [...new Set(tableSkills(agyAgentBody))].sort();
-    if (listed.join() !== expectedSkills.join()) {
-      fail(`${GAME_DIRECTOR_DIR}/antigravity: Agent skill table (${listed.join(', ')}) differs from shipped skills (${expectedSkills.join(', ')})`);
+    if (listed.join() !== operationalSkills.join()) {
+      fail(`${GAME_DIRECTOR_DIR}/antigravity: Agent skill table (${listed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+    }
+  }
+  if (!agySkillBodies['game-director']) {
+    fail(`${GAME_DIRECTOR_DIR}/antigravity: Missing skill-based entry point ${GAME_DIRECTOR_DIR}/antigravity/skills/game-director/SKILL.md`);
+  } else {
+    const entryListed = [...new Set(tableSkills(agySkillBodies['game-director']))].sort();
+    if (entryListed.join() !== operationalSkills.join()) {
+      fail(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-director/SKILL.md: skill table (${entryListed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
     }
   }
 
@@ -488,6 +519,7 @@ export async function validateRoot(root) {
   }
 
   const shippedSkills = [];
+  const skillBodies = {};
   const agentBodies = {};
   let agents = 0;
   let entryAgents = 0;
@@ -509,6 +541,7 @@ export async function validateRoot(root) {
       if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
       if (shipped) {
         shippedSkills.push(name);
+        skillBodies[name] = text;
         if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
         if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
         const skillBytes = Buffer.byteLength(text);
@@ -550,11 +583,19 @@ export async function validateRoot(root) {
   if (agents !== 1) fail(`Expected 1 agent; found ${agents}`);
   if (entryAgents !== 1) fail(`Expected one Ziggy agent; found ${entryAgents}`);
 
-  // Every shipped skill must be reachable from ziggy's skill table.
+  // Every operational shipped skill must be reachable from both ziggy.agent.md and skills/ziggy/SKILL.md.
+  const operationalSkills = shippedSkills.filter(name => name !== 'ziggy').sort();
   if (agentBodies.ziggy) {
     const listed = [...new Set(tableSkills(agentBodies.ziggy))].sort();
-    const sorted = [...shippedSkills].sort();
-    if (listed.join() !== sorted.join()) fail(`Agent skill table (${listed.join(', ')}) differs from shipped skills (${sorted.join(', ')})`);
+    if (listed.join() !== operationalSkills.join()) fail(`Agent skill table (${listed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+  }
+  if (!skillBodies.ziggy) {
+    fail('Missing skill-based entry point skills/ziggy/SKILL.md');
+  } else {
+    const entryListed = [...new Set(tableSkills(skillBodies.ziggy))].sort();
+    if (entryListed.join() !== operationalSkills.join()) {
+      fail(`skills/ziggy/SKILL.md: skill table (${entryListed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+    }
   }
 
   // Bundled SOPs under skills/sops/procedures/.

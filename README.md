@@ -4,7 +4,7 @@
 
 **zstack** is a personal, Constitution-driven suite of native plugins for **GitHub Copilot CLI / app** and **Google Antigravity**—led by **Ziggy** (your core engineering agent) and the opt-in **Game Director** companion plugin. It adds no service, no credentials and no permission bypass: each plugin ships **one agent** and task-specific skills loaded lazily on demand, running directly on the host's own tools and permissions.
 
-The main branch tracks **2.0.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
+The main branch tracks **2.1.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
 
 ## Why choose zstack
 
@@ -29,23 +29,28 @@ copilot --agent ziggy:ziggy
 
 ### Google Antigravity
 
-Clone this repository (or extract `ziggy-antigravity-2.0.0.zip` from a release), install the `antigravity/` plugin, and launch **ziggy**:
+Clone this repository (or extract `ziggy-antigravity-2.1.0.zip` from a release), install the `antigravity/` plugin, and launch **ziggy**:
 
 ```sh
 agy plugin install /path/to/zstack/antigravity
 agy --agent ziggy
 ```
 
-In the Antigravity app or CLI (`/agents`), select **ziggy** as your session agent. [Install, models and launcher →](references/install.md)
+In the Antigravity app or CLI (`/agents`), select **ziggy** as your session agent.
+
+### Skill-based entry points (cloud & skill-only hosts)
+
+In environments where custom agent files cannot be selected (such as Antigravity Cloud custom skills or default-agent / skill-only hosts), load the **`ziggy`** skill (`skills/ziggy/SKILL.md`) or **`game-director`** skill (`plugins/game-director/skills/game-director/SKILL.md`) instead of `.agent.md` / `agents/*.md`. Each entry-point skill reproduces the agent's fast path, lazy skill table, settings resolution, blocker handling, and proof-backed summary artifact workflow directly on the active session. [Install, models and launcher →](references/install.md)
 
 ## How it works
 
 ![Ziggy single-agent architecture: Ziggy handles simple questions directly, takes a fast path for small work, or loads task-specific skills and optional generic sub-agents for larger work, finishing with a proof-backed Markdown summary artifact.](assets/orchestration.svg)
 
-zstack's core plugin ships **one agent** (`ziggy:ziggy` for GitHub Copilot; `ziggy` in `antigravity/` for Google Antigravity) and **10 skills** on each platform (8 platform-neutral skills synced byte-for-byte plus 2 host-adapted skills, `orchestrate` and `skill-builder`):
+zstack's core plugin ships **one agent** (`ziggy:ziggy` for GitHub Copilot; `ziggy` in `antigravity/` for Google Antigravity) and **11 skills** on each platform (9 platform-neutral skills synced byte-for-byte — including the `ziggy` skill-based entry point — plus 2 host-adapted skills, `orchestrate` and `skill-builder`):
 
 | Skill | Used for |
 | --- | --- |
+| `ziggy` | Skill-based entry point for Ziggy when a custom agent file cannot be selected (cloud chats or skill-only hosts) |
 | `sops` | Running named repeatable workflows (`sop-*` skills or bundled `change-review`, `informatica-assess`, `informatica-migrate`) |
 | `constitution` | Eleven numbered Articles of engineering judgment (`skills/constitution/articles.md`) |
 | `scout` | Tickets, external references, private preferences (`memory.json`), `docs/zstack/knowledge.md`, and ephemeral `repomap.mjs` |
@@ -64,12 +69,12 @@ Skills supply procedures, never tools or permissions. [Workflow & delegation gui
 - **Configuration & autonomy:** Optional `.zstack/config.json` and `~/.config/zstack/config.json` configure `planApproval` (`auto` | `ask`) and `autonomy` (`guided` | `full`). [Configuration, approval and autonomy →](references/configuration.md)
 - **Memory, knowledge & workflows:** Plain-Markdown `docs/zstack/knowledge.md` (with optional `Codebase map`), cross-platform Node `memory.json` outside Git, ephemeral `repomap.mjs`, and saved skills/SOPs. [Memory and knowledge →](references/memory-and-knowledge.md)
 - **Make it yours:** Add custom agents, skills, SOPs and `zstack-routing` charters, and check them with `npm run check:custom`. [Customizing zstack →](references/customizing.md)
-- **Companion plugin (`game-director`):** Opt-in game-design and game-engineering plugin (`plugins/game-director/`) built on zstack's 11-Article Constitution with dedicated design, economy/engagement loops, architecture, feel/levels, engine adapters (Three.js/WebGL/WebGPU, Unity, Unreal, Godot), and game SOPs (including frame-by-frame `sop-reference-study`)—install separately (`game-director@zstack`) so core `ziggy` stays lean. [Install Game Director →](references/install.md#companion-plugin-game-director)
+- **Companion plugin (`game-director`):** Opt-in game-design and game-engineering plugin (`plugins/game-director/`, 1 agent + 23 skills including its own `game-director` skill-based entry point) built on zstack's 11-Article Constitution with dedicated design, economy/engagement loops, architecture, feel/levels, engine adapters (Three.js/WebGL/WebGPU, Unity, Unreal, Godot), and game SOPs (including frame-by-frame `sop-reference-study`)—install separately (`game-director@zstack`) so core `ziggy` stays lean. [Install Game Director →](references/install.md#companion-plugin-game-director)
 - **SDK automation:** Drive zstack unattended from a Copilot SDK client or `agy -p`. [SDK automation →](references/sdk-automation.md)
 
 ## Verification status
 
-Static source checks, packaging checks and live model trials are kept separate. On `2.0.0`, static checks, unit tests (`npm test`, 59/59), `npm run validate` (`10` core skills + `22` Game Director skills), `npm run eval:sops -- --mode offline` (11/11), and pure-Node 4-ZIP packaging pass. Live blinded `game-director` subagent trials verified the 3-engine suite (Unity, Unreal, Three.js), 2-repo AI-slop cleanup (`slop-threejs`, `slop-unreal-compile`), and frame-by-frame `sop-reference-study` (`9/9` tests, `99.06%–100.00%` pixel parity outside Git), building on `1.3.0`'s paired blinded A/B `repomap.mjs` trials (`-19.5%` faster overall, `0` regressions) and `1.2.0`'s 7-task / 14-run A/B gate (`+11.0` pts, `0` regressions). Standalone `2.0.0` `agy`/`copilot` CLI runs, live Unity/Unreal/Godot Editor builds, live PR/MR comment posting and live browser screenshot capture remain unverified. See [runtime verification](references/runtime-verification.md) for details.
+Static source checks, packaging checks and live model trials are kept separate. On `2.1.0`, static checks, unit tests (`npm test`, 59/59), `npm run validate` (`11` core skills + `23` Game Director skills, covering both agent profiles and skill-based entry points), `npm run eval:sops -- --mode offline` (11/11), and pure-Node 4-ZIP packaging pass. Live blinded `game-director` subagent trials verified the 3-engine suite (Unity, Unreal, Three.js), 2-repo AI-slop cleanup (`slop-threejs`, `slop-unreal-compile`), and frame-by-frame `sop-reference-study` (`9/9` tests, `99.06%–100.00%` pixel parity outside Git), building on `1.3.0`'s paired blinded A/B `repomap.mjs` trials (`-19.5%` faster overall, `0` regressions) and `1.2.0`'s 7-task / 14-run A/B gate (`+11.0` pts, `0` regressions). Standalone `2.1.0` `agy`/`copilot` CLI runs, live Unity/Unreal/Godot Editor builds, live PR/MR comment posting and live browser screenshot capture remain unverified. See [runtime verification](references/runtime-verification.md) for details.
 
 ## Working on zstack
 
