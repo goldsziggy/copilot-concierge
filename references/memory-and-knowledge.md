@@ -21,11 +21,14 @@ Say `"Remember that I prefer short summaries before details"`, `"What do you rem
 
 ## Repository knowledge (`docs/concierge/knowledge.md`)
 
-Plain, human- and agent-editable Markdown organized under `Tech stack`, `Conventions`, `Business rules`, `Findings`, and `Decisions`.
+Plain, human- and agent-editable Markdown organized under `Tech stack`, `Codebase map`, `Conventions`, `Business rules`, `Findings`, and `Decisions`.
 
 - Records only verified facts with repository-relative sources, locators, and checked dates.
+- `## Codebase map` holds a compact index of entry points, subsystem boundaries, source-to-test pairings, and noisy/generated directories to skip so cold sessions orient without re-scanning the repo.
 - Preserves human-authored edits and structure—edit it directly anytime.
 - Committed only when you explicitly ask for a commit, alongside the changes it explains.
+
+For on-demand cold-start orientation or blast-radius checks on multi-file repositories, [scout](../skills/scout/SKILL.md) also bundles the ephemeral, zero-dependency helper [skills/scout/scripts/repomap.mjs](../skills/scout/scripts/repomap.mjs) (`map [subdir]` for a ranked file/symbol skeleton; `blast <file>` for direct/transitive local importers and git co-change neighbors)—computed fresh with no database, daemon, or repository writes.
 
 ## Remembered workflows and SOPs
 

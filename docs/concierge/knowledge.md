@@ -14,6 +14,15 @@ Confirmed repository facts; source files and current instructions take precedenc
   - Source: `scripts/sync-antigravity.mjs` — `SHARED_ANTIGRAVITY_SKILLS`, `compareSharedAntigravity` (checked 2026-12-10)
   - Source: `scripts/validate.mjs` — `validateAntigravity`, `ANTIGRAVITY_VERIFIED_TOOLS` (checked 2026-12-10)
 
+## Codebase map
+
+- **Entry agents & skills**: `com.github.copilot/agents/concierge.agent.md` + `skills/*/SKILL.md` (Copilot); `antigravity/agents/concierge.md` + `antigravity/skills/*/SKILL.md` (Antigravity, synced via `npm run sync:antigravity`). (checked 2026-12-27)
+- **Bundled runtime helpers**: `skills/scout/scripts/memory.mjs` ↔ `tests/memory.test.mjs`; `skills/scout/scripts/repomap.mjs` ↔ `tests/repomap.test.mjs`; `skills/sops/scripts/build-informatica-report.mjs` ↔ `tests/sops-eval.test.mjs`. (checked 2026-12-27)
+- **Validation & packaging**: `scripts/validate.mjs` + `scripts/check-custom.mjs` + `scripts/lib/package.mjs` + `scripts/sync-antigravity.mjs` ↔ `tests/validate.test.mjs`, `tests/check-custom.test.mjs`, `tests/contracts.test.mjs`, `tests/antigravity.test.mjs`, `tests/package.test.mjs`, `tests/release-state.test.mjs`. (checked 2026-12-27)
+- **Launch & config**: `scripts/launch.mjs` + `scripts/configure.mjs` + `scripts/lib/config.mjs` ↔ `tests/launcher.test.mjs`, `tests/config.test.mjs`. (checked 2026-12-27)
+- **Evaluation harnesses (dev-only, excluded from ZIPs)**: `scripts/eval-live.mjs` + `scripts/lib/live-graders.mjs` + `scripts/lib/live-harness.mjs` ↔ `tests/live-harness.test.mjs`; `scripts/eval-sops.mjs` + `scripts/lib/sop-graders.mjs` ↔ `tests/sops-eval.test.mjs`. (checked 2026-12-27)
+- **Skip / generated directories**: `dist/` (built release ZIPs), `verification/sops/raw/`, `verification/live/raw/` (gitignored live trial traces). (checked 2026-12-27)
+
 ## Conventions
 
 - **source-checks-not-live-evidence**: Run `npm test` and `npm run validate` for changes, and `npm run package` for release candidates. Keep static checks separate from observed live host behavior.
