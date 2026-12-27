@@ -58,6 +58,9 @@ test('Antigravity plugin ships one ziggy agent within budget, verified tools and
   }
   assert.doesNotMatch(ziggy, /CONCIERGE-RESULT|CONCIERGE-BRIEF|CONCIERGE-REPORT/, 'retired relay markers are gone');
 
+  const ziggySkill = await read('antigravity/skills/ziggy/SKILL.md');
+  assert.equal(ziggySkill, await read('skills/ziggy/SKILL.md'), 'antigravity ziggy entry-point skill stays byte-synced');
+
   const orchestrate = await read('antigravity/skills/orchestrate/SKILL.md');
   assert.match(orchestrate, /proof\/screenshot file paths/i, 'antigravity orchestrate surfaces proof/screenshot paths');
   assert.match(orchestrate, /enable_write_tools/, 'antigravity orchestrate uses snake_case define_subagent params');
@@ -90,6 +93,13 @@ test('validateRoot catches Antigravity manifest drift, tool violations, extra ag
   assert.match(secondErrors, /Antigravity Ziggy ships one agent/);
   assert.match(secondErrors, /antigravity: Expected 1 agent; found 2/);
   await rm(extraAgent);
+
+  // Entry-point skill table drift rejected
+  const ziggySkillPath = path.join(dir, 'antigravity/skills/ziggy/SKILL.md');
+  const ziggySkillOrig = await readFile(ziggySkillPath, 'utf8');
+  await writeFile(ziggySkillPath, ziggySkillOrig.replace(/^\|[^\n]+\| `plan` \|\n/m, ''));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /antigravity\/skills\/ziggy\/SKILL\.md: skill table.*differs from operational skills/);
+  await writeFile(ziggySkillPath, ziggySkillOrig);
 
   // PascalCase define_subagent regression rejected
   const orchPath = path.join(dir, 'antigravity/skills/orchestrate/SKILL.md');

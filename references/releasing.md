@@ -10,8 +10,8 @@ npm run validate
 npm run package
 ```
 
-- `npm run sync:antigravity` copies the 8 shared skills, logo asset (`assets/ziggy-logo.png`), and package version from the repository root into `antigravity/`, and syncs zstack's 10 core skills + 12 game-dev skills and version across `plugins/game-director/` (Copilot & Antigravity).
-- `npm run validate` verifies `plugin.json`, `package.json`, `.github/plugin/marketplace.json`, the Copilot `ziggy` profile, all 10 shipped core skills, SOPs, Constitution Articles, local Markdown links, the `antigravity/` plugin, and the companion `plugins/game-director/` plugin (both Copilot & Antigravity).
+- `npm run sync:antigravity` copies the 9 shared skills (including the `ziggy` skill-based entry point), logo asset (`assets/ziggy-logo.png`), and package version from the repository root into `antigravity/`, and syncs zstack's 10 operational core skills + `game-director` skill entry point + 12 game-dev skills and version across `plugins/game-director/` (Copilot & Antigravity).
+- `npm run validate` verifies `plugin.json`, `package.json`, `.github/plugin/marketplace.json`, the Copilot `ziggy` profile, all 11 shipped core skills (including `skills/ziggy/SKILL.md`), SOPs, Constitution Articles, local Markdown links, the `antigravity/` plugin, and the companion `plugins/game-director/` plugin (23 skills across Copilot & Antigravity).
 - `npm run package` runs `validate`, stages only distributable plugin files, and builds deterministic pure-Node ZIPs + `.sha256` checksums at `dist/ziggy-<version>.zip`, `dist/ziggy-antigravity-<version>.zip`, `dist/game-director-<version>.zip`, and `dist/game-director-antigravity-<version>.zip`. It refuses to overwrite existing archives.
 - CI (`.github/workflows/ci.yml`) runs all three commands on Ubuntu, macOS and Windows with Node 20 and 22.
 - Optional local host checks (no model calls or persistent install): `node scripts/check-native-catalog.mjs` (Copilot CLI) and `agy plugin validate --strict ./antigravity` (Antigravity CLI).

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0 - 2026-12-27
+
+- **Skill-based entry points for both agents (`ziggy` and `game-director`):**
+  - Adds first-class skill-based entry points — `skills/ziggy/SKILL.md` (synced to `antigravity/skills/ziggy/SKILL.md`) and `plugins/game-director/skills/game-director/SKILL.md` (synced to `plugins/game-director/antigravity/skills/game-director/SKILL.md`) — so hosts without a custom agent picker (such as Antigravity Cloud custom skills or default-agent / skill-only Agent Skills environments) can load Ziggy or Game Director directly as a skill instead of an `.agent.md` / `agents/*.md` file.
+  - Both entry-point skills stay within the 8 KiB (`SKILL_MAX_BYTES`) ceiling, OS/vendor-neutral, self-contained, and mirror the exact operational workflow: direct-answer/fast path, lazy skill table (10 operational skills for `ziggy`; 22 operational skills + 4-engine auto-detection for `game-director`), settings precedence, blocker handling, shell/sub-agent guardrails, and proof-backed Markdown summary artifacts.
+- **Multi-plugin sync, validation & test coverage:**
+  - Updates `scripts/sync-antigravity.mjs` (`SHARED_ANTIGRAVITY_SKILLS` -> 9 shared skills including `ziggy`; `CORE_SKILLS` -> 10 operational core skills synced into companion plugins without leaking `ziggy` into `game-director`; `GAME_DIRECTOR_SKILLS` -> 13 skills including `game-director`).
+  - Updates `scripts/validate.mjs` (`validateRoot`, `validateAntigravity`, `validateGameDirector`) to require both entry-point skills and verify their skill tables match the agent profiles' operational skill sets across Copilot and Antigravity.
+  - Reserves `ziggy` and `game-director` in both `skill-builder` skills, adds `skills/ziggy/SKILL.md` to `scripts/eval-sops.mjs` trigger coverage, expands positive and drift tests across `tests/contracts.test.mjs`, `tests/antigravity.test.mjs`, `tests/validate.test.mjs`, and `tests/game-director.test.mjs`, and documents cloud/skill-only usage in `README.md` and `references/`.
+- **Verification:** `npm run sync:antigravity` (9 shared + 23 game-director skills), `npm test` (59/59), `npm run validate` (11 core skills + 23 Game Director skills, 1 agent per plugin), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (11/11, 4 trigger files), `node scripts/release-check.mjs`, and `npm run package` (4 deterministic ZIPs) pass. Standalone `2.1.0` `agy`/`copilot` CLI runs remain to be executed on hosts with those binaries installed.
+
 ## 2.0.0 - 2026-12-27
 
 - **Breaking rebrand — `zstack` suite with `Ziggy` core agent (`goldsziggy/zstack`):**

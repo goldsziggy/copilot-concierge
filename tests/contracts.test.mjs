@@ -28,10 +28,15 @@ test('single ziggy agent ships within byte budget, unrestricted tools and model 
 test('every shipped skill is self-contained, OS/vendor-neutral and reachable from ziggy', async () => {
   const shipped = (await readdir(new URL('../skills/', import.meta.url))).sort();
   assert.deepEqual([...ZSTACK_SKILLS], shipped);
-  assert.equal(shipped.length, 10);
+  assert.equal(shipped.length, 11);
 
+  const operational = shipped.filter(name => name !== 'ziggy');
   const listed = tableSkills(await read('com.github.copilot/agents/ziggy.agent.md'));
-  assert.deepEqual([...new Set(listed)].sort(), shipped);
+  assert.deepEqual([...new Set(listed)].sort(), operational);
+
+  const ziggySkill = await read('skills/ziggy/SKILL.md');
+  assert.deepEqual([...new Set(tableSkills(ziggySkill))].sort(), operational);
+  assert.ok(Buffer.byteLength(ziggySkill) <= 8192, 'ziggy entry-point skill stays within 8 KiB');
 
   for (const name of shipped) {
     const text = await read(`skills/${name}/SKILL.md`);
@@ -51,14 +56,17 @@ test('every shipped skill is self-contained, OS/vendor-neutral and reachable fro
 
 test('ziggy finishes with a proof-backed Markdown summary artifact and omits retired relay protocols', async () => {
   const ziggy = await read('com.github.copilot/agents/ziggy.agent.md');
+  const ziggySkill = await read('skills/ziggy/SKILL.md');
   const orchestrate = await read('skills/orchestrate/SKILL.md');
 
-  for (const section of ['## Changes', '## Proof', '## Next steps']) {
-    assert.ok(ziggy.includes(section), `summary artifact template includes ${section}`);
+  for (const body of [ziggy, ziggySkill]) {
+    for (const section of ['## Changes', '## Proof', '## Next steps']) {
+      assert.ok(body.includes(section), `summary artifact template includes ${section}`);
+    }
+    assert.doesNotMatch(body, /CONCIERGE-RESULT|CONCIERGE-BRIEF|CONCIERGE-REPORT/, 'retired relay markers are gone');
+    assert.doesNotMatch(body, /COPILOT_CONCIERGE_AUTONOMY|ZSTACK_AUTONOMY/, 'ziggy does not shell-probe env vars');
+    assert.doesNotMatch(body, /\bINSERT INTO todos\b/, 'ziggy does not mirror raw SQL todos');
   }
-  assert.doesNotMatch(ziggy, /CONCIERGE-RESULT|CONCIERGE-BRIEF|CONCIERGE-REPORT/, 'retired relay markers are gone');
-  assert.doesNotMatch(ziggy, /COPILOT_CONCIERGE_AUTONOMY|ZSTACK_AUTONOMY/, 'ziggy does not shell-probe env vars');
-  assert.doesNotMatch(ziggy, /\bINSERT INTO todos\b/, 'ziggy does not mirror raw SQL todos');
   assert.match(orchestrate, /proof\/screenshot file paths/i, 'orchestrate surfaces proof/screenshot paths from sub-agents');
 });
 
@@ -88,7 +96,7 @@ test('constitution articles, bundled SOPs and development evidence proofs stay c
     'informatica-migrate': /Informatica/i,
   };
   assert.deepEqual(Object.keys(sopDomainSignals).sort(), [...BUNDLED_SOPS].sort(), 'update sopDomainSignals and agent sops rows when BUNDLED_SOPS changes');
-  for (const agentPath of ['com.github.copilot/agents/ziggy.agent.md', 'antigravity/agents/ziggy.md']) {
+  for (const agentPath of ['com.github.copilot/agents/ziggy.agent.md', 'antigravity/agents/ziggy.md', 'skills/ziggy/SKILL.md']) {
     const row = (await read(agentPath)).match(/^\| ([^|\n]+) \| `sops` \|$/m)?.[1];
     assert.ok(row, `${agentPath} lists sops trigger row`);
     for (const [sop, pattern] of Object.entries(sopDomainSignals)) {

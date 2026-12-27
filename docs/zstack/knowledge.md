@@ -10,14 +10,14 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **pure-node-packaging**: `scripts/package.mjs` creates 4 deterministic release ZIPs (`dist/ziggy-<version>.zip`, `dist/ziggy-antigravity-<version>.zip`, `dist/game-director-<version>.zip`, `dist/game-director-antigravity-<version>.zip`) via `node:zlib` (`createZip` in `scripts/lib/package.mjs`) and runs on Linux, macOS and Windows CI.
   - Source: `scripts/lib/package.mjs` — `createZip`, `copyPackage`, `copyAntigravityPackage`, `copyGameDirectorPackage`, `copyGameDirectorAntigravityPackage` (checked 2026-12-27)
   - Source: `.github/workflows/ci.yml` — check matrix (checked 2026-12-27)
-- **shared-skill-sync**: Eight host-neutral skills and `assets/ziggy-logo.png` stay byte-synced from the root into `antigravity/` (and all 10 core skills + 12 game-dev skills into `plugins/game-director/`) via `scripts/sync-antigravity.mjs` (`npm run sync:antigravity`), verified by `scripts/validate.mjs`.
-  - Source: `scripts/sync-antigravity.mjs` — `SHARED_ANTIGRAVITY_SKILLS`, `GAME_DIRECTOR_SKILLS`, `compareSharedAntigravity` (checked 2026-12-27)
+- **shared-skill-sync**: Nine host-neutral skills (including the `ziggy` skill-based entry point) and `assets/ziggy-logo.png` stay byte-synced from the root into `antigravity/` (and 10 operational core skills + `game-director` skill entry point + 12 game-dev skills into `plugins/game-director/`) via `scripts/sync-antigravity.mjs` (`npm run sync:antigravity`), verified by `scripts/validate.mjs`.
+  - Source: `scripts/sync-antigravity.mjs` — `SHARED_ANTIGRAVITY_SKILLS`, `CORE_SKILLS`, `GAME_DIRECTOR_SKILLS`, `compareSharedAntigravity` (checked 2026-12-27)
   - Source: `scripts/validate.mjs` — `validateAntigravity`, `validateGameDirector`, `ANTIGRAVITY_VERIFIED_TOOLS` (checked 2026-12-27)
 
 ## Codebase map
 
-- **Core plugin (`ziggy`)**: `com.github.copilot/agents/ziggy.agent.md` + `skills/*/SKILL.md` (Copilot); `antigravity/agents/ziggy.md` + `antigravity/skills/*/SKILL.md` (Antigravity, synced via `npm run sync:antigravity`). (checked 2026-12-27)
-- **Companion plugin (`game-director`)**: `plugins/game-director/` (Copilot + `plugins/game-director/antigravity/`, 10 byte-synced core skills + 12 game-dev skills covering Three.js/Unity/Unreal/Godot, economy/loops, architecture, feel/levels, and 4 game SOPs including frame-by-frame `sop-reference-study`) ↔ `tests/game-director.test.mjs`. (checked 2026-12-27)
+- **Core plugin (`ziggy`)**: `com.github.copilot/agents/ziggy.agent.md` + `skills/*/SKILL.md` (11 skills, including `skills/ziggy/SKILL.md` entry point); `antigravity/agents/ziggy.md` + `antigravity/skills/*/SKILL.md` (synced via `npm run sync:antigravity`). (checked 2026-12-27)
+- **Companion plugin (`game-director`)**: `plugins/game-director/` (Copilot + `plugins/game-director/antigravity/`, 10 byte-synced operational core skills + `game-director` skill entry point + 12 game-dev skills covering Three.js/Unity/Unreal/Godot, economy/loops, architecture, feel/levels, and 4 game SOPs including frame-by-frame `sop-reference-study`) ↔ `tests/game-director.test.mjs`. (checked 2026-12-27)
 - **Bundled runtime helpers**: `skills/scout/scripts/memory.mjs` ↔ `tests/memory.test.mjs`; `skills/scout/scripts/repomap.mjs` ↔ `tests/repomap.test.mjs`; `skills/sops/scripts/build-informatica-report.mjs` ↔ `tests/sops-eval.test.mjs`. (checked 2026-12-27)
 - **Validation & packaging**: `scripts/validate.mjs` + `scripts/check-custom.mjs` + `scripts/lib/package.mjs` + `scripts/sync-antigravity.mjs` ↔ `tests/validate.test.mjs`, `tests/check-custom.test.mjs`, `tests/contracts.test.mjs`, `tests/antigravity.test.mjs`, `tests/package.test.mjs`, `tests/release-state.test.mjs`. (checked 2026-12-27)
 - **Launch & config**: `scripts/launch.mjs` + `scripts/configure.mjs` + `scripts/lib/config.mjs` ↔ `tests/launcher.test.mjs`, `tests/config.test.mjs`. (checked 2026-12-27)
@@ -29,14 +29,14 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **source-checks-not-live-evidence**: Run `npm test` and `npm run validate` for changes, and `npm run package` for release candidates. Keep static checks separate from observed live host behavior.
   - Source: `AGENTS.md` — verification rules (checked 2026-12-27)
   - Source: `references/runtime-verification.md` — evidence boundaries (checked 2026-12-27)
-- **custom-names-stay-distinct**: Customer agents and skills use names distinct from zstack's (`ziggy` and the 10 shipped core skills). `scripts/check-custom.mjs` derives reserved skill names directly from `skills/` and supports both Copilot and Antigravity customization roots.
+- **custom-names-stay-distinct**: Customer agents and skills use names distinct from zstack's (`ziggy`, `game-director`, and the 11 shipped core skills). `scripts/check-custom.mjs` derives reserved skill names directly from `skills/` and supports both Copilot and Antigravity customization roots.
   - Source: `scripts/check-custom.mjs` — `shippedSkills`, `ZSTACK_AGENTS`, `checkRoots` (checked 2026-12-27)
 
 ## Business rules
 
-- **one-agent-per-plugin**: Each plugin ships exactly one agent (`ziggy` at root with 10 skills; `game-director` in `plugins/game-director/` with 22 skills). Copilot entry agents set `model: auto` (Copilot Fusion) and omit `tools` so MCP servers and sub-agents inherit full tools; Antigravity entry agents declare verified tools and mount every skill in their skill table.
+- **one-agent-per-plugin**: Each plugin ships exactly one agent (`ziggy` at root with 10 operational skills + `ziggy` entry-point skill; `game-director` in `plugins/game-director/` with 22 operational skills + `game-director` entry-point skill). Copilot entry agents set `model: auto` (Copilot Fusion) and omit `tools` so MCP servers and sub-agents inherit full tools; Antigravity entry agents declare verified tools and mount every operational skill in their skill table; each skill-based entry point mirrors the same operational skill table for hosts without custom agent pickers.
   - Source: `scripts/validate.mjs` — `validateRoot`, `validateAntigravity`, `validateGameDirector` (checked 2026-12-27)
-  - Source: `com.github.copilot/agents/ziggy.agent.md`, `antigravity/agents/ziggy.md` — frontmatter and skills table (checked 2026-12-27)
+  - Source: `com.github.copilot/agents/ziggy.agent.md`, `antigravity/agents/ziggy.md`, `skills/ziggy/SKILL.md`, `plugins/game-director/skills/game-director/SKILL.md` (checked 2026-12-27)
 - **proof-backed-summary-artifact**: Substantial/verified work finishes with a clean Markdown summary artifact with proof (outside Git; user-facing Artifact on Antigravity) rather than machine-readable result markers. Sub-agent screenshots and proofs must be verified and copied out of sub-agent sandboxes.
   - Source: `com.github.copilot/agents/ziggy.agent.md`, `antigravity/agents/ziggy.md`, `skills/development/SKILL.md` (checked 2026-12-27)
 

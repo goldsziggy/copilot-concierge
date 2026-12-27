@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "game-director",
   "displayName": "Game Director",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "zstack game-dev agent: design, architect, build and visually verify games across Three.js, Unity, Unreal and Godot using zstack's 11-Article Constitution and proof-backed workflows.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

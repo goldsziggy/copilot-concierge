@@ -30,12 +30,13 @@ async function fullRepoFixture(t) {
   return dir;
 }
 
-test('game-director companion plugin ships 1 agent, 22 skills (10 synced core + 12 game skills) and exact Constitution parity', async () => {
+test('game-director companion plugin ships 1 agent, 23 skills (10 synced core + game-director entry point + 12 game skills) and exact Constitution parity', async () => {
   const result = await validateRoot(root);
   assert.deepEqual(result.errors, []);
   assert.ok(result.gameDirector, 'validateRoot checks plugins/game-director');
   assert.equal(result.gameDirector.agents, 1);
   assert.equal(result.gameDirector.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
+  assert.equal(result.gameDirector.skills, 23);
   assert.equal(result.gameDirector.antigravity.agents, 1);
   assert.equal(result.gameDirector.antigravity.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
 
@@ -47,12 +48,20 @@ test('game-director companion plugin ships 1 agent, 22 skills (10 synced core + 
   assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/constitution/articles.md`), rootArticles);
   assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/constitution/SKILL.md`), rootConst);
 
-  // All 4 engines + economy/loops + 4 SOPs present and reachable.
+  // Core's ziggy entry-point skill is not copied into companion game-director.
+  await assert.rejects(access(path.join(root, GAME_DIRECTOR_DIR, 'skills/ziggy')), { code: 'ENOENT' });
+  await assert.rejects(access(path.join(root, GAME_DIRECTOR_DIR, 'antigravity/skills/ziggy')), { code: 'ENOENT' });
+
+  // All 4 engines + economy/loops + 4 SOPs present and reachable from agents and skill entry point.
   const copilotAgent = await read(`${GAME_DIRECTOR_DIR}/com.github.copilot/agents/game-director.agent.md`);
   const agyAgent = await read(`${GAME_DIRECTOR_DIR}/antigravity/agents/game-director.md`);
+  const gdSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-director/SKILL.md`);
+  assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-director/SKILL.md`), gdSkill);
+  assert.ok(Buffer.byteLength(gdSkill) <= 8192, 'game-director entry-point skill stays within 8 KiB');
   for (const skill of ['constitution', 'game-design', 'game-economy-and-loops', 'game-architecture', 'game-feel-and-levels', 'engine-threejs', 'engine-unity', 'engine-unreal', 'engine-godot', 'sop-vertical-slice', 'sop-reference-study', 'sop-balance-pass', 'sop-perf-audit']) {
     assert.ok(copilotAgent.includes(`\`${skill}\``), `Copilot game-director references ${skill}`);
     assert.ok(agyAgent.includes(`\`${skill}\``), `Antigravity game-director references ${skill}`);
+    assert.ok(gdSkill.includes(`\`${skill}\``), `game-director entry-point skill references ${skill}`);
   }
 });
 
@@ -80,6 +89,13 @@ test('validateRoot catches game-director tool restrictions, SOP defects, manifes
   assert.match((await validateRoot(dir)).errors.join('\n'), /cites unknown Article 99/);
   await writeFile(sopPath, sopOrig);
 
+  // Entry-point skill table drift rejected
+  const gdSkillPath = path.join(dir, GAME_DIRECTOR_DIR, 'skills/game-director/SKILL.md');
+  const gdSkillOrig = await readFile(gdSkillPath, 'utf8');
+  await writeFile(gdSkillPath, gdSkillOrig.replace(/^\|[^\n]+\| `engine-godot` \|\n/m, ''));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /skills\/game-director\/SKILL\.md: skill table.*differs from operational skills/);
+  await writeFile(gdSkillPath, gdSkillOrig);
+
   // Sync drift caught and recovered cleanly by syncAntigravity
   const drifted = path.join(dir, GAME_DIRECTOR_DIR, 'antigravity/skills/game-economy-and-loops/SKILL.md');
   await writeFile(drifted, (await readFile(drifted, 'utf8')) + '\nDrift.\n');
@@ -96,12 +112,15 @@ test('game-director packaging is deterministic and keeps ziggy standalone ZIP se
   await copyPackage(root, coreStage);
   const coreCatalog = JSON.parse(await readFile(path.join(coreStage, '.github/plugin/marketplace.json'), 'utf8'));
   assert.deepEqual(coreCatalog.plugins.map(p => p.name), ['ziggy'], 'standalone ziggy ZIP omits companion plugins');
+  await access(path.join(coreStage, 'skills/ziggy/SKILL.md'));
   await assert.rejects(access(path.join(coreStage, 'plugins')), { code: 'ENOENT' });
 
   const gdStage = path.join(dir, 'gd');
   await copyGameDirectorPackage(root, gdStage);
   await access(path.join(gdStage, 'plugin.json'));
   await access(path.join(gdStage, 'com.github.copilot/agents/game-director.agent.md'));
+  await access(path.join(gdStage, 'skills/game-director/SKILL.md'));
+  await assert.rejects(access(path.join(gdStage, 'skills/ziggy')), { code: 'ENOENT' });
   await access(path.join(gdStage, 'skills/constitution/articles.md'));
   await access(path.join(gdStage, 'skills/scout/scripts/repomap.mjs'));
   await access(path.join(gdStage, 'skills/game-economy-and-loops/SKILL.md'));
@@ -112,6 +131,7 @@ test('game-director packaging is deterministic and keeps ziggy standalone ZIP se
   await copyGameDirectorAntigravityPackage(root, gdAgyStage);
   await access(path.join(gdAgyStage, 'plugin.json'));
   await access(path.join(gdAgyStage, 'agents/game-director.md'));
+  await access(path.join(gdAgyStage, 'skills/game-director/SKILL.md'));
   await access(path.join(gdAgyStage, 'skills/engine-unreal/SKILL.md'));
 
   const zipA = path.join(dir, 'gd-a.zip');

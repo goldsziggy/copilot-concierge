@@ -17,16 +17,25 @@ export const SHARED_ANTIGRAVITY_SKILLS = Object.freeze([
   'review',
   'scout',
   'sops',
+  'ziggy',
 ]);
 
+// Core operational skills synced from root into companion plugins (excludes core's ziggy entry-point skill).
 export const CORE_SKILLS = Object.freeze([
-  ...SHARED_ANTIGRAVITY_SKILLS,
+  'constitution',
+  'debugging',
+  'development',
+  'escalate',
   'orchestrate',
+  'plan',
+  'review',
+  'scout',
   'skill-builder',
-].sort());
+  'sops',
+]);
 
-// Game-specific skills authored under plugins/game-director/skills/ and synced into
-// plugins/game-director/antigravity/skills/ alongside the synced core zstack skills.
+// Game-specific skills (including the game-director skill entry point) authored under
+// plugins/game-director/skills/ and synced into plugins/game-director/antigravity/skills/.
 export const GAME_DIRECTOR_SKILLS = Object.freeze([
   'engine-godot',
   'engine-threejs',
@@ -34,6 +43,7 @@ export const GAME_DIRECTOR_SKILLS = Object.freeze([
   'engine-unreal',
   'game-architecture',
   'game-design',
+  'game-director',
   'game-economy-and-loops',
   'game-feel-and-levels',
   'sop-balance-pass',

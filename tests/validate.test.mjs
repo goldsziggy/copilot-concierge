@@ -35,7 +35,7 @@ for (const [label, eol] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     const dir = await fixture(t, eol);
     const result = runValidate(dir);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Package checks passed: 10 skills, 1 agents/);
+    assert.match(result.stdout, /Package checks passed: 11 skills, 1 agents/);
   });
 }
 
@@ -63,6 +63,13 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(second, /Ziggy ships one agent/);
   assert.match(second, /Expected 1 agent; found 2/);
   await rm(extraAgent);
+
+  // Missing row in ziggy skill-based entry point
+  const ziggySkillFile = path.join(dir, 'skills/ziggy/SKILL.md');
+  const ziggySkillOrig = await readFile(ziggySkillFile, 'utf8');
+  await writeFile(ziggySkillFile, ziggySkillOrig.replace(/^\|[^\n]+\| `review` \|\n/m, ''));
+  assert.match(runValidate(dir).stderr, /skills\/ziggy\/SKILL\.md: skill table.*differs from operational skills/);
+  await writeFile(ziggySkillFile, ziggySkillOrig);
 
   // Malformed bundled SOP & unknown Article citation
   const sopFile = path.join(dir, 'skills/sops/procedures/change-review.md');
