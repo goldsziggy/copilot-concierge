@@ -21,6 +21,8 @@ export const ANTIGRAVITY_VERIFIED_TOOLS = Object.freeze([
   'schedule', 'list_plugin_accounts',
 ]);
 
+export const SKILL_MAX_BYTES = 8192;
+
 const ANTIGRAVITY_MANIFEST_KEYS = [
   '$schema', 'name', 'displayName', 'description', 'version', 'disabled',
   'logo', 'suggestedPrompts', 'skills', 'author', 'homepage', 'repository',
@@ -157,6 +159,9 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
     const relative = path.relative(root, file);
     const agyRel = path.relative(agyRoot, file).split(path.sep).join('/');
     if (/\[TODO:|INSERT_(?:NAME|DESCRIPTION)|REPLACE_ME/.test(text)) fail(`${relative}: unfinished scaffold`);
+    if (/\bEnable(?:Write|Subagent|MCP)Tools\b/.test(text)) {
+      fail(`${relative}: use snake_case define_subagent parameters (enable_write_tools, enable_subagent_tools, enable_mcp_tools) instead of PascalCase`);
+    }
 
     if (path.basename(file) === 'SKILL.md' && agyRel.startsWith('skills/')) {
       const parsed = frontmatter(text);
@@ -168,6 +173,8 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
       if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
       if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
       if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
+      const skillBytes = Buffer.byteLength(text);
+      if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B); trim prose or move detail to references/`);
       shippedSkills.push(name);
     }
 
@@ -275,6 +282,8 @@ export async function validateRoot(root) {
         shippedSkills.push(name);
         if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
         if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
+        const skillBytes = Buffer.byteLength(text);
+        if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B); trim prose or move detail to references/`);
       }
     }
 

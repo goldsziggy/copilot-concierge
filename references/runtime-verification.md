@@ -15,13 +15,15 @@ This project keeps **static source checks**, **installation/catalog checks**, an
 
 ## Verification status
 
-**Current single-agent layout (`1.0.0`):**
-- **Verified (static & unit):** `npm test` (config, packaging + pure-Node ZIP extraction for Copilot and Antigravity, launcher, custom checker, validator, cross-platform `memory.mjs`, structural profile/skill/SOP/Constitution contracts), `npm run validate`, `npm run package` on Ubuntu, macOS and Windows (Node 20 and 22), and `agy plugin validate --strict` on both `antigravity/` and its packaged ZIP.
-- **Not yet run live:** The `1.0.0` single-agent layout (on Copilot or Antigravity), Markdown summary artifacts with before/after UI screenshots, plain-Markdown knowledge maintenance, SOP execution (`change-review`, `informatica-assess`, `informatica-migrate`), and generic sub-agent delegation have **not** been exercised in a live Copilot or Antigravity model session.
+**Current single-agent layout (`1.2.0`):**
+- **Verified (static & unit):** `npm test` (50/50: config, packaging + pure-Node ZIP extraction for Copilot and Antigravity, launcher, custom checker including `verifyProblems`, validator including `SKILL_MAX_BYTES` and `define_subagent` snake_case guard, cross-platform `memory.mjs`, blinded dual-host live harness/graders + replicates/ablation, SOP graders, structural profile/skill/SOP/Constitution contracts), `npm run validate`, `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (`11/11`), and `npm run package`.
+- **Verified live (paired blinded A/B subagent trials, `1.2.0` vs. `1.1.2`):** 7 paired tasks (14 live Antigravity `define_subagent` runs covering 4 core cases + 3 Wave 2 capability cases) passed the acceptance gate (`+11.0` pts, `0` regressions, `0` fast-path over-triggers, `-12.5%` fewer skills loaded, `0` `checkRoots` errors on `verify-ledger`, faster completion on `blast-radius`, `intent-plan`, and `fast-fix`).
+- **Verified live (standalone `agy` CLI via `npm run eval:live`, `1.1.2` baseline):** `5/5` core cases (`50/50`), `live-change-review` (`11/11`), `live-informatica-assess` (`7/7`, 3/3 consecutive passes), and `live-informatica-migrate` end-to-end.
+- **Not yet run live:** Standalone `1.2.0` `agy` CLI (`--replicates 3 --ablate-ref`), live GitHub Copilot CLI runs on `1.x`, live PR/MR comment posting, browser before/after UI screenshot capture, plain-Markdown knowledge maintenance, and multi-subagent delegation.
 
 ## Historical live trials (earlier multi-tier releases)
 
-These runs tested earlier releases (`0.10.0`–`0.11.1`, which used a separate entry agent, orchestrator and specialists) and are recorded for context, not as live acceptance of `1.0.0`:
+These runs tested earlier releases (`0.10.0`–`0.11.1`, which used a separate entry agent, orchestrator and specialists) and are recorded for context, not as live acceptance of `1.x`:
 
 - **0.11.1 vs 0.7.1 comparison (Copilot CLI 1.0.109, Copilot SDK, narrow allowlist, 2 runs each):**
   - Small task (1-line fix + test): `0.7.1` solved 2/2 (17–22 calls, 385k–511k input tokens, 2m21s–2m54s); `0.11.1` solved 2/2 (11 calls, 188k–189k input tokens, 1m20s–1m22s).
@@ -32,5 +34,5 @@ These runs tested earlier releases (`0.10.0`–`0.11.1`, which used a separate e
 ## Known limits
 
 - Guardrails against runaway work are instruction contracts, not hard host enforcement.
-- Live sessions on Copilot and Antigravity (including live PR/MR comment posting and browser screenshot capture) remain unverified for `1.0.0`.
+- Live GitHub Copilot CLI sessions, live PR/MR comment posting, and live browser screenshot capture remain unverified for `1.x`.
 - External coding sessions were retired after `0.10.0` (preserved at tag `v0.10.0`).

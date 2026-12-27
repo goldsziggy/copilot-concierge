@@ -33,6 +33,7 @@ const response = await Promise.race([
 ```
 
 - On Antigravity CLI, run headless with `agy -p --agent concierge --print-timeout 10m "<prompt>"`.
+- For long multi-phase unattended runs, you can also ask Concierge to maintain an untracked `decisions.tsv` (`ts`, `phase`, `decision`, `why`, `evidence`, `result`) in the proof directory alongside `summary.md` for quick post-run auditing.
 - To abort an SDK run, call `session.abort()` and disconnect; inspect the checkout before retrying because cancellation does not roll back edits.
 - Copilot's `--max-ai-credits` is a soft per-response limit, so enforce a wall-clock timeout and account budget in the client.
 
@@ -42,4 +43,4 @@ Name an SOP alongside autonomy in the prompt (for example `"Run the release SOP 
 
 ## Verification note
 
-Historical live SDK trials ran release `0.10.0` (earlier three-tier layout) on `@github/copilot-sdk` 1.0.31 / CLI 1.0.98–1.0.109. The `1.0.0` single-agent layout has passed static checks only; see [runtime verification](runtime-verification.md).
+Historical live Copilot SDK trials ran release `0.10.0` (earlier three-tier layout) on `@github/copilot-sdk` 1.0.31 / CLI 1.0.98–1.0.109. On `1.1.2`, headless Antigravity CLI (`agy -p`) passed the `npm run eval:live` suite, while live GitHub Copilot CLI/SDK runs remain unverified; see [runtime verification](runtime-verification.md).

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 - 2026-12-27
+
+- **Fixes & structural guardrails (Wave 1):**
+  - Fix `define_subagent` parameter casing in `antigravity/skills/orchestrate/SKILL.md` (`enable_write_tools`, `enable_subagent_tools`, `enable_mcp_tools`), add `"inherit"` + disjoint-slice fallback when `"share"`/`"branch"` workspaces are unsupported, and guard against PascalCase regressions in `scripts/validate.mjs` and `tests/antigravity.test.mjs`.
+  - Add per-skill byte ceiling (`SKILL_MAX_BYTES = 8192`) to `scripts/validate.mjs` (guarded by `tests/validate.test.mjs`) and add a **Rule -> Enforcer map** to `AGENTS.md`.
+  - Remove eval-blinding leaks from `scripts/eval-live.mjs`, `scripts/lib/live-graders.mjs`, and `scripts/lib/live-harness.mjs` via project-shaped `SANDBOX_SLUGS`, neutral `SANDBOX_GIT_USER`, and `BLINDING_FORBIDDEN_RE` tests.
+  - Consolidate `change-review` headline limit (`MAX_FINDING_HEADLINE_CHARS = 140`, prompt target `<=110`) across `scripts/lib/sop-graders.mjs` and `scripts/eval-sops.mjs`, fix stale `"worker"` wording in `scripts/check-custom.mjs`, and sync stale verification status in `README.md`, `references/runtime-verification.md`, and `references/sdk-automation.md`.
+- **Skill upgrades across Copilot & Antigravity (Wave 2 — still 1 agent + 10 skills):**
+  - **Project verification skills (`verify-<app>`):** Add `verify-<app>` template (`Launch`, `Doctor`, `Drive`, `Evidence`, `Cleanup`, scoped `references/features/` map, prove-before-handover) to `skill-builder`, wire `verify-*` lookup + freshness `Doctor` check + production-path proof bar into `development`, and add `verifyProblems()` validation to `scripts/check-custom.mjs` and `tests/check-custom.test.mjs`.
+  - **Intent restatement & prompt sharpening:** Add `Intent:` restatement opener and optional prompt-sharpening mode to `plan`.
+  - **Blast-radius certainty ladder, adversarial review & fresh retry sub-agents:** Upgrade `review` and both `orchestrate` skills with a 5-step certainty ladder, proof-backed adversarial review, and fresh sub-agents by default on fix rounds/retries/reviews.
+  - **Enforcement hierarchy, reflect/prune audits & subsystem walkthroughs:** Encode the 4-level mistake-to-enforcement ladder in Article 9 (`skills/constitution/articles.md`) and `skill-builder`; add reflect/prune audits and structured subsystem walkthroughs (`Overview`, `Key concepts`, `How it works`, `Where things live`, `Gotchas`, with explain-vs-critique separation) to `scout`, plus surgical non-broadening trigger hints on both `concierge` profiles.
+- **Eval ablation rigor & optional autonomy decision trail (Wave 3):**
+  - Upgrade `scripts/eval-live.mjs` and `scripts/lib/live-graders.mjs` with `--replicates <1..5>` (`median`, `aggregateReplicates`), `--plugin-root`, `--ablate-ref <git-ref>` (detached `git worktree` baseline arm), efficiency-aware `compareScorecards`, and a 3-case `capabilities` suite (`live-verify-skill`, `live-blast-radius`, `live-intent-plan`).
+  - Add optional append-only `decisions.tsv` audit-trail guidance for long `full`-autonomy / SDK runs in `escalate` and `references/sdk-automation.md`.
+- **Verification:** `npm run sync:antigravity`, `npm test` (50/50), `npm run validate`, `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (11/11), and `npm run package` pass. Paired blinded live A/B subagent trials (`1.2.0` vs. `1.1.2` across 7 tasks / 14 runs) passed the acceptance gate (`+11.0` pts, `0` regressions, `0` fast-path over-triggers, `-12.5%` fewer skills loaded, `0` `checkRoots` errors on `verify-ledger`). Standalone `1.2.0` `agy`/`copilot` CLI runs remain to be executed on a host with those binaries installed.
+
 ## 1.1.2 - 2026-12-25
 
 - **Fix P0 Antigravity runtime crash:** Remove static `call_mcp_tool`, `list_resources`, and `read_resource` entries from `antigravity/agents/concierge.md` `tools:` and `ANTIGRAVITY_VERIFIED_TOOLS` in `scripts/validate.mjs` (guarded by `tests/antigravity.test.mjs`). `inheritMcp: true` injects MCP tools dynamically at runtime, whereas listing those three bridge pseudo-tools statically crashed `agy --agent concierge` at executor construction with exit code 3.

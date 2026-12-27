@@ -6,7 +6,7 @@ Tell Concierge what you want done. One native agent answers simple questions dir
 
 Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships **one agent** and **10 skills** running directly on the host's own tools and permissions.
 
-The main branch tracks **1.1.2**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
+The main branch tracks **1.2.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
 ## Why choose Concierge
 
@@ -31,7 +31,7 @@ copilot --agent copilot-concierge:concierge
 
 ### Google Antigravity
 
-Clone this repository (or extract `concierge-antigravity-1.1.2.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
+Clone this repository (or extract `concierge-antigravity-1.2.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
 
 ```sh
 agy plugin install /path/to/copilot-concierge/antigravity
@@ -70,7 +70,7 @@ Skills supply procedures, never tools or permissions. [Workflow & delegation gui
 
 ## Verification status
 
-Static source checks, packaging checks and live model trials are kept separate. The `1.0.0` single-agent layout has passed static checks and unit tests on Linux, macOS and Windows (Node 20 and 22) and `agy plugin validate --strict` only—it has not yet been run against live models. Earlier historical trials on `0.10.0`–`0.11.1` are summarized in [runtime verification](references/runtime-verification.md).
+Static source checks, packaging checks and live model trials are kept separate. On `1.2.0`, static checks, unit tests (`npm test`, 50/50), `npm run validate`, `npm run eval:sops -- --mode offline` (11/11), and pure-Node packaging pass, and paired blinded live A/B subagent trials (`1.2.0` vs. `1.1.2` baseline across 7 tasks / 14 runs) passed the acceptance gate (`+11.0` pts, `0` regressions, `-12.5%` fewer skills loaded). Earlier `1.1.2` standalone `agy` CLI trials passed `5/5` core cases (`50/50`) and the bundled SOP suites; live GitHub Copilot CLI trials, standalone `1.2.0` `agy` CLI runs, live PR/MR comment posting and live browser screenshot capture remain unverified. See [runtime verification](references/runtime-verification.md) for details.
 
 ## Working on Concierge
 

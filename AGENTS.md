@@ -17,3 +17,17 @@ Read `README.md`, `references/runtime-verification.md` and `references/memory-an
 - Commits, pushes and pull requests are ordinary user requests under host permissions. Never push, publish, create accounts or submit to marketplaces without explicit instruction.
 - Keep tests lean and focused on business logic and structural invariants rather than verbatim prose regexes. Keep live evidence separate from static checks.
 - Run `npm test` and `npm run validate` for any change, and `npm run package` for a release candidate.
+
+## Rule -> Enforcer map
+
+Promote recurring mistakes up the ladder (architecture -> validator/lint -> behavior test -> prose last) and drop prose once enforced:
+
+| Invariant | Mechanical enforcer |
+| --- | --- |
+| Exactly 1 shipped agent (`concierge`), `<16 KB`, valid quoted single-line YAML | `scripts/validate.mjs` (`validateRoot`, `validateAntigravity`), `scripts/check-custom.mjs` (`frontmatter`) |
+| Copilot `concierge` omits `tools`, sets `model: auto`; Antigravity uses verified tools & snake_case `define_subagent` params | `scripts/validate.mjs` (`ANTIGRAVITY_VERIFIED_TOOLS`), `tests/antigravity.test.mjs`, `tests/contracts.test.mjs` |
+| Every shipped `SKILL.md` is self-contained, OS/vendor-neutral, `<=8 KiB`, synced to `antigravity/` and in agent skill table | `scripts/validate.mjs` (`SKILL_MAX_BYTES`, `compareSharedAntigravity`), `tests/validate.test.mjs` |
+| 11 numbered Constitution Articles synced between `articles.md` and `SKILL.md`; valid SOP shape & acyclic chains | `scripts/validate.mjs`, `scripts/check-custom.mjs` (`ARTICLE_COUNT`, `sopProblems`, `sopChainProblems`) |
+| Custom `verify-*` project verification skills have valid structure and self-contained feature maps | `scripts/check-custom.mjs` (`verifyProblems`), `tests/check-custom.test.mjs` |
+| Eval harness & fixtures stay out of release/runtime packages; live eval sandboxes stay blinded | `tests/contracts.test.mjs`, `tests/live-harness.test.mjs` (`BLINDING_FORBIDDEN_RE`) |
+| No private local state or symlinks in releases; deterministic ZIP packaging | `scripts/release-check.mjs`, `tests/release-state.test.mjs`, `tests/package.test.mjs` |

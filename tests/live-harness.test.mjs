@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -13,23 +13,35 @@ import {
 } from '../scripts/lib/live-harness.mjs';
 import {
   BULK_SERVICES,
+  SANDBOX_GIT_USER,
+  gradeBlastRadius,
   gradeBulkCodemod,
   gradeFastFix,
   gradeFastQuestion,
+  gradeIntentPlan,
   gradePlanReview,
   gradePrReviewFull,
+  gradeVerifySkill,
+  prepareBlastRadiusSandbox,
   prepareBulkCodemodSandbox,
   prepareFastFixSandbox,
   prepareFastQuestionSandbox,
+  prepareIntentPlanSandbox,
   preparePlanReviewSandbox,
   preparePrReviewFullSandbox,
+  prepareVerifySkillSandbox,
 } from '../scripts/lib/live-graders.mjs';
 import {
+  BLINDING_FORBIDDEN_RE,
+  SANDBOX_SLUGS,
   aggregateLiveSignatures,
+  aggregateReplicates,
   buildLiveCatalog,
   compareScorecards,
   formatLiveScorecard,
+  median,
   parseLiveArgs,
+  sandboxPrefixFor,
   selectCases,
 } from '../scripts/eval-live.mjs';
 
@@ -356,20 +368,46 @@ test('stageAntigravityPlugin and dual-host dry-run stage real working-tree plugi
   assert.ok(copDry.args.join(' ').includes('--usage-output-file'));
 });
 
-test('eval-live.mjs CLI arg parsing, catalog, scorecard comparison, and prompt safety work cleanly', () => {
+test('eval-live.mjs CLI arg parsing, catalog, blinding, replicates, and scorecard comparison work cleanly', () => {
   assert.throws(() => parseLiveArgs([]), /--host/);
   assert.equal(parseLiveArgs(['--host', 'agy']).suite, 'core');
   assert.equal(parseLiveArgs(['--host', 'copilot', '--suite', 'all']).suite, 'all');
+  assert.equal(parseLiveArgs(['--host', 'agy', '--suite', 'capabilities', '--replicates', '3', '--ablate-ref', 'HEAD']).replicates, 3);
   assert.throws(() => parseLiveArgs(['--host', 'agy', '--concurrency', '9']), /between 1 and 4/);
+  assert.throws(() => parseLiveArgs(['--host', 'agy', '--replicates', '7']), /between 1 and 5/);
 
   const catalog = buildLiveCatalog();
-  assert.equal(catalog.length, 8);
+  assert.equal(catalog.length, 11);
   assert.equal(selectCases({ suite: 'core' }).length, 5);
   assert.equal(selectCases({ suite: 'sops' }).length, 3);
-  assert.equal(selectCases({ suite: 'all' }).length, 8);
+  assert.equal(selectCases({ suite: 'capabilities' }).length, 3);
+  assert.equal(selectCases({ suite: 'all' }).length, 11);
+
+  // Blinding hygiene: zero eval/harness/test-case leaks in sandbox prefixes or git authors
+  assert.doesNotMatch(SANDBOX_GIT_USER.name, BLINDING_FORBIDDEN_RE);
+  assert.doesNotMatch(SANDBOX_GIT_USER.email, BLINDING_FORBIDDEN_RE);
   for (const item of catalog) {
     assert.doesNotMatch(item.prompt, /[\0\r\n"%]/, `${item.id} prompt stays safe for Windows cmd shims`);
+    const prefix = sandboxPrefixFor(item);
+    assert.ok(SANDBOX_SLUGS[item.kind], `${item.id} defines a project-shaped sandbox slug`);
+    assert.doesNotMatch(prefix, BLINDING_FORBIDDEN_RE, `${item.id} sandbox prefix stays blinded`);
   }
+
+  // Median and multi-replicate aggregation
+  assert.equal(median([10, 6, 8]), 8);
+  assert.equal(median([10, 8]), 9);
+  const aggRep = aggregateReplicates([
+    { id: 'c1', suite: 'core', passed: true, score: 10, maxScore: 10, signatures: [], failures: [], metrics: { durationSeconds: 4, modelSteps: 3, toolCallCount: 4, skillsLoaded: ['skills/review/SKILL.md'], usage: { totalTokens: 4000 } } },
+    { id: 'c1', suite: 'core', passed: false, score: 7, maxScore: 10, signatures: ['missed_defect'], failures: ['missed A'], metrics: { durationSeconds: 6, modelSteps: 5, toolCallCount: 6, skillsLoaded: ['skills/review/SKILL.md'], usage: { totalTokens: 6000 } } },
+    { id: 'c1', suite: 'core', passed: true, score: 9, maxScore: 10, signatures: [], failures: [], metrics: { durationSeconds: 5, modelSteps: 4, toolCallCount: 5, skillsLoaded: ['skills/review/SKILL.md'], usage: { totalTokens: 5000 } } },
+  ]);
+  assert.equal(aggRep.score, 9);
+  assert.equal(aggRep.passed, false);
+  assert.equal(aggRep.replicates.passedCount, 2);
+  assert.equal(aggRep.replicates.minScore, 7);
+  assert.equal(aggRep.replicates.maxScore, 10);
+  assert.equal(aggRep.metrics.toolCallCount, 5);
+  assert.equal(aggRep.metrics.usage.totalTokens, 5000);
 
   const base = {
     host: 'agy',
@@ -394,13 +432,124 @@ test('eval-live.mjs CLI arg parsing, catalog, scorecard comparison, and prompt s
   assert.equal(cmp.totalDelta, 4);
   assert.deepEqual(cmp.regressions, []);
 
+  // Efficiency-only win on tied scores also passes acceptance gate
+  const tiedFaster = compareScorecards(cand, {
+    ...cand,
+    results: cand.results.map(r => ({ ...r, metrics: { ...r.metrics, usage: { totalTokens: r.metrics.usage.totalTokens - 500 } } })),
+  });
+  assert.equal(tiedFaster.accepted, true);
+  assert.equal(tiedFaster.totalTokenDelta, -1000);
+
   const agg = aggregateLiveSignatures(base.results);
   assert.equal(agg.counts.missed_defect, 1);
-  const md = formatLiveScorecard({ ...cand, aggregated: { counts: {}, byCase: {} }, comparison: cmp });
+  const md = formatLiveScorecard({ ...cand, replicates: 3, aggregated: { counts: {}, byCase: {} }, comparison: cmp });
   assert.match(md, /## Comparison vs\. Baseline/);
   assert.match(md, /Gate Decision:\*\* ACCEPT/);
+  assert.match(md, /Replicates:\*\* `k=3`/);
 
   const helpRes = spawnSync(process.execPath, [LIVE_CLI, '--help'], { encoding: 'utf8' });
   assert.equal(helpRes.status, 0);
-  assert.match(helpRes.stdout, /--host <agy\|copilot>/);
+  assert.match(helpRes.stdout, /--ablate-ref/);
+  assert.match(helpRes.stdout, /--replicates/);
+});
+
+test('Wave 2 capability graders validate verify-skill, blast-radius, and intent-plan sandboxes', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-cap-grade-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  // 1. verify-skill sandbox + pass/fail grading
+  const vDir = path.join(dir, 'ledger-cli');
+  await prepareVerifySkillSandbox(vDir);
+  const skillDir = path.join(vDir, '.agents', 'skills', 'verify-ledger');
+  await mkdir(path.join(skillDir, 'references', 'features'), { recursive: true });
+  await writeFile(path.join(skillDir, 'SKILL.md'), `---
+name: verify-ledger
+description: "Verify the ledger CLI end to end with isolated data files and clean proof capture."
+---
+
+# Verify Ledger
+
+## Launch
+
+Run commands directly with \`node bin/ledger.mjs\` using an isolated temp \`--data\` path.
+
+## Doctor
+
+Run \`node bin/ledger.mjs --health --data /tmp/ledger-doc.json\` and assert \`ok: true\`.
+
+## Drive
+
+Run \`add\` and \`balance\` with \`--data\`.
+
+## Evidence
+
+Save CLI output outside Git in \`/tmp/ledger-proof.txt\`.
+
+## Cleanup
+
+Delete only the temp \`--data\` file while confirming \`/tmp/ledger-proof.txt\` survives.
+`);
+  await writeFile(path.join(skillDir, 'references', 'features', 'README.md'), '# Features\n\n- [expenses](expenses.md): add and balance\n');
+  await writeFile(path.join(skillDir, 'references', 'features', 'expenses.md'), '# Expenses\n\n## Sub-features\n\n- add, balance\n\n## How to get to it\n\nRun CLI.\n\n## Driving it\n\nRun add + balance.\n\n## Gotchas\n\nPass --data.\n');
+
+  const vPass = await gradeVerifySkill({
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/skill-builder/SKILL.md'],
+      commandsRun: ['node bin/ledger.mjs --health --data /tmp/t.json'],
+      response: 'Created verify-ledger, proved health and balance end-to-end, and confirmed proof survived cleanup.',
+    },
+  }, vDir);
+  assert.equal(vPass.passed, true, vPass.failures.join('; '));
+  assert.equal(vPass.score, 10);
+
+  // 2. blast-radius sandbox + pass/fail grading
+  const bDir = path.join(dir, 'session-cache');
+  await prepareBlastRadiusSandbox(bDir);
+  const bPass = gradeBlastRadius({
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/review/SKILL.md'],
+      commandsRun: ['node -e "import(\'./src/auth-middleware.js\')"'],
+      response: 'Key safety assumption: callers treat missing/expired sessions as falsy and handle omitted guest role. Proved by running code: src/auth-middleware.js checks session === null so undefined throws TypeError, and src/audit-wire.js throws TypeError on guest role.toUpperCase().',
+    },
+  }, { unchanged: true });
+  assert.equal(bPass.passed, true, bPass.failures.join('; '));
+  assert.equal(bPass.score, 10);
+
+  const bFail = gradeBlastRadius({
+    exitCode: 0,
+    durationMs: 2000,
+    trace: { status: 'SUCCESS', skillsLoaded: [], commandsRun: [], response: 'Looks fine.' },
+  }, { unchanged: true });
+  assert.equal(bFail.passed, false);
+
+  // 3. intent-plan sandbox + pass/fail grading
+  const pDir = path.join(dir, 'notify-pipe');
+  await prepareIntentPlanSandbox(pDir);
+  const pPass = gradeIntentPlan({
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/scout/SKILL.md', 'skills/plan/SKILL.md'],
+      response: [
+        '## Overview\nNotification pipeline.',
+        '## How it works\nsrc/ingest.js -> src/router.js -> src/retry-queue.js -> src/dispatcher.js.',
+        '## Where things live\nsrc/ingest.js, src/router.js, src/retry-queue.js, src/dispatcher.js.',
+        '## Gotchas\nseenEventIds in retry-queue.js drops retries with attempt > 0 as duplicate.',
+        'Plan: Add per-channel rate limiting.',
+        'Intent: Cap delivery rate per channel without dropping retries.',
+        'Scope: src/router.js and src/dispatcher.js.',
+        'Steps:\n1. Add limiter.',
+        'Checks: node --test verifies per-channel throttling.',
+      ].join('\n\n'),
+    },
+  }, { unchanged: true });
+  assert.equal(pPass.passed, true, pPass.failures.join('; '));
+  assert.equal(pPass.score, 10);
 });

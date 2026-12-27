@@ -154,7 +154,7 @@ Non-trivial or repetitive work, or writing the same rule a second time.
 ### Do
 
 - Prefer a script, codemod or generator a reviewer can rerun over doing it by hand.
-- Encode a rule you keep restating as a check, lint, test or SOP instead of more prose.
+- Fix recurring mistakes at the highest level that works: (1) architecture making the bad path impossible, (2) types, lint or CI check whose error names the replacement, (3) behavioral test proven to fail on the past bug, (4) prose rule last—and delete superseded prose once enforced.
 
 ### Check
 

@@ -50,3 +50,4 @@ Park only dependent steps and finish independent work first. Under `full` autono
 
 - **Assumption (Decided for you):** Option chosen, why it is safest, and exact reversal path (file, setting or commit) in 1–2 sentences.
 - **Question (`guided`):** One plain-language question (no raw logs), 2–3 one-line options with impact, your recommended option first with one reason, and which tasks are waiting on the answer.
+- **Decision trail (optional, long `full`-autonomy runs):** When requested or spanning >3 checkpoints, append major forks, reverts and verification outcomes as single-line rows to an untracked `decisions.tsv` (`ts`, `phase`, `decision`, `why`, `evidence`, `result`) in the proof directory alongside `summary.md` (append-only; supersede wrong calls with a new row and verify every pointer resolves).

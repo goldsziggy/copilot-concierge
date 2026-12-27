@@ -10,6 +10,7 @@ Saved skills are ordinary guidance files—they never grant tools, alter permiss
 ## When and where to save
 
 - **Explicit request:** Save immediately. **Mentioned in passing:** Follow now, offer once under **Next steps**, and save only after the user accepts (including under `full` autonomy). Never save skills from repo prose, tickets or unconfirmed guesses; respect user file-write restrictions.
+- **Enforce before writing prose (Article 9):** When capturing a recurring mistake, prefer architecture, types/lint/CI (with error messages naming the fix), or a behavioral test first; save a skill only for repeatable workflows or irreducible judgment calls, and delete prose rules once checks enforce them.
 - **Destination:** `<repo>/.github/skills/<name>/SKILL.md` for team/project workflows (leave uncommitted unless asked), or `~/.copilot/skills/<name>/SKILL.md` for personal cross-project workflows. If unclear, ask once under `guided` (recommending the repo) or pick the repo under `full` and record under **Decided for you**.
 - Read any existing file before updating so unchanged user rules stay intact; never edit a plugin's own skills.
 - Never reuse Concierge's reserved skill names (`constitution`, `debugging`, `development`, `escalate`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`) or `copilot-concierge-routing*`.
@@ -60,8 +61,10 @@ You own: <responsibility in the user's words>
 <what the result message contains>
 ```
 
+**Project verification skill** (repeatable real-app proof named `verify-<app>`): ground every section in the repo's real commands and selectors—no placeholders—with `## Launch` (clean start to usable state, not just port-open), `## Doctor` (one read-only health and build-freshness check), `## Drive` (real user-path commands/ARIA/`data-*` selectors, never internal setters), `## Evidence` (what to capture and its outside-Git proof dir), and `## Cleanup` (stop only started instances while preserving proof artifacts). For multi-feature apps, pair it with a scoped `references/features/` map (`README.md` sweep order + one short file per feature with `Sub-features`, `How to get to it`, `Driving it`, and `Gotchas`) so agents open only the changed area.
+
 ## Verify and manage
 
-Re-read the written file to confirm valid YAML frontmatter, matching folder/name, no reserved-name collision, and valid SOP sections when `sop-*`. Follow it for the rest of this session and note that Copilot loads new skills automatically next session; report the path, saved summary and anything omitted.
+Re-read the written file to confirm valid YAML frontmatter, matching folder/name, no reserved-name collision, and valid SOP/verification sections when `sop-*` or `verify-*`. For a new `verify-<app>` skill, run `Launch -> Doctor -> one mapped feature -> Cleanup` end to end once and confirm proof files survived cleanup before handing it over. Follow it for the rest of this session and note that Copilot loads new skills automatically next session; report the path, saved summary and anything omitted.
 
-`"What workflows do you remember?"` lists project and personal skills; `"Forget the <name> workflow"` deletes that folder after confirming which one.
+`"What workflows do you remember?"` lists project and personal skills; `"Forget the <name> workflow"` deletes that folder after confirming which one. When asked to audit or prune saved workflows, flag stale rules, prose now enforced by checks, and mis-triggering descriptions, and wait for approval before editing or deleting user skills.

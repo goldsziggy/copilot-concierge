@@ -9,11 +9,12 @@ Planning never authorizes implementation or external writes. Read the user's req
 
 ## Build the smallest useful plan
 
-1. Ground every step in actual files, symbols, tests and existing seams—never invent requirements or speculative layers.
-2. Separate confirmed facts and user decisions from recommendations, assumptions and unknowns.
-3. Map each acceptance criterion to an observable check and evidence proof (including capturing a `before` screenshot prior to edits and an `after` screenshot for UI/frontend changes), noting file/contract ownership when splitting work. When running an SOP under `planApproval: ask`, align `Steps` with the SOP's steps for this objective.
-4. Ask via `escalate` only when different answers materially change outcome, scope, risk or verification (check repo sources first; clear requests need no interview).
-5. Request independent plan review (`review`) only when asked or warranted by high-impact risk.
+1. **Restate intent first:** On ambiguous, multi-file, or `planApproval: ask` requests, restate the user's goal and observable done-when criteria in 1–2 sentences in your own words before listing steps so wrong assumptions are caught before editing (fast-path requests skip `plan`).
+2. Ground every step in actual files, symbols, tests and existing seams—never invent requirements or speculative layers.
+3. Separate confirmed facts and user decisions from recommendations, assumptions and unknowns.
+4. Map each acceptance criterion to an observable check and evidence proof (including capturing a `before` screenshot prior to edits and an `after` screenshot for UI/frontend changes), noting file/contract ownership when splitting work. When running an SOP under `planApproval: ask`, align `Steps` with the SOP's steps for this objective.
+5. Ask via `escalate` only when different answers materially change outcome, scope, risk or verification (check repo sources first; clear requests need no interview).
+6. Request independent plan review (`review`) only when asked or warranted by high-impact risk.
 
 ## Plan format
 
@@ -21,6 +22,8 @@ Use one plain-text layout for plan approval and working context (no Markdown tab
 
 ```text
 Plan: <concrete user-visible outcome>
+
+Intent: <1-2 sentence goal and done-when in your own words>
 
 Scope: <included files/behavior, non-goals, user restrictions; what changed if revised>
 
@@ -37,3 +40,7 @@ Watch-outs: <material risks, open assumptions, or consequential actions such as 
 - Settle blocking questions before requesting plan approval.
 - Under `planApproval: ask`, present this plan verbatim and ask `"Approve this plan?"` with choices `"Approve"`, `"Change something"`, and `"Cancel"` (only `"Approve"` authorizes execution). On revisions or scope expansion, state what changed in `Scope`, keep unchanged decisions, and request fresh approval.
 - Keep outcome, acceptance-to-check mapping and constraints clear throughout execution. Question-only and plan-only requests stop after presenting the plan.
+
+## Sharpening unclear prompts
+
+When the user asks to sharpen, reframe, or challenge a prompt before execution: state (1) what a domain expert would verify that wasn't asked, (2) the rawest source to start from, (3) an objective outside check proving success, and (4) which open choices a quick prototype can settle vs. user product preferences—then hand back the tighter prompt without starting implementation.

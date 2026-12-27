@@ -416,7 +416,7 @@ export async function runHostTrial({
   let sessionTmp = null;
   try {
     if (host === 'copilot') {
-      sessionTmp = await mkdtemp(path.join(os.tmpdir(), 'concierge-copilot-eval-'));
+      sessionTmp = await mkdtemp(path.join(os.tmpdir(), 'copilot-session-'));
       const configured = await createConfiguredSession({
         project: sandboxDir,
         planApproval: 'auto',

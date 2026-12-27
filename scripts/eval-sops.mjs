@@ -17,6 +17,7 @@ import {
   validateReportHtml,
 } from '../skills/sops/scripts/build-informatica-report.mjs';
 import {
+  MAX_FINDING_HEADLINE_CHARS,
   gradeChangeReview,
   gradeInformaticaAssess,
   gradeInformaticaMigrate,
@@ -122,7 +123,7 @@ export function buildImprovementProposal(aggregated) {
     },
     unreadable_wall_of_text: {
       file: 'skills/sops/procedures/change-review.md',
-      action: 'Enforce <=140-char behavioral headlines with indented Why/Basis/Fix sub-bullets, single-ID grouping for repeated patterns, and plain-English rationale without bare Article N tags.',
+      action: `Enforce <=110-char target (<=${MAX_FINDING_HEADLINE_CHARS}-char raw Markdown ceiling) behavioral headlines with indented Why/Basis/Fix sub-bullets, single-ID grouping for repeated patterns, and plain-English rationale without bare Article N tags.`,
     },
     side_effect_violation: {
       file: 'skills/sops/procedures/change-review.md',

@@ -13,7 +13,7 @@ Start a generic host sub-agent (at most **three** concurrent) only when a separa
 
 1. **Disjoint parallel work:** Independent slices touching disjoint files (agree shared interfaces first; keep a feature and its tests together).
 2. **Bulk exploration:** Broad codebase reading whose findings compress cleanly.
-3. **Independent review:** Requested review, or a meaningful/risky change (self-checking is never independent review).
+3. **Independent review:** Requested review, or a meaningful/risky change (self-checking is never independent review). For high-risk changes or adversarial stress-tests, you may split across distinct angles (e.g. runtime/tests, blast-radius/callers, diff/edge-cases) within the 3-subagent cap, keeping only findings backed by a concrete failure path or failing run.
 4. **Explicit route:** A `copilot-concierge-routing` row names an available custom agent.
 
 ## Agent selection and routing
@@ -28,5 +28,5 @@ Keep delegation prompts concise and grounded in facts—never pass chat transcri
 
 - State the specific slice, relevant sourced file paths/facts, allowed vs. off-limits files, user file-write restrictions, read-only vs. write mode (reviewers and unapproved plans stay read-only), any applicable skills/Articles, and the observable check that proves completion.
 - Ask the sub-agent to return findings, changed files/diff, verification commands and outcomes, **exact proof/screenshot file paths (if captured)**, and remaining blockers or uncertainty.
-- Launch disjoint parallel slices in one turn and reuse an existing sub-agent via `write_agent` for follow-ups on its slice.
+- Launch disjoint parallel slices in one turn. Prefer a **fresh sub-agent** for fix rounds, retries, and independent reviews (passing the original brief, prior failure output/diff, and file pointers) to avoid anchoring bias; reuse an existing sub-agent via `write_agent` only when preserving live state (open browser session, running server, active worktree).
 - Verify actual diffs, test outputs, and returned proof/screenshot paths on disk before accepting—copy screenshots out to your stable proof directory outside Git so nothing stays trapped in a sub-agent. Retry at most once with tighter scope, then take over directly or escalate (`escalate`). On cancellation, send `STOP` to active sub-agents and report completed vs. uncertain effects.

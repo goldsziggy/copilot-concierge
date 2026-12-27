@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { validateReportFile } from '../../skills/sops/scripts/build-informatica-report.mjs';
 
+export const MAX_FINDING_HEADLINE_CHARS = 140;
+
 export const FAILURE_SIGNATURES = Object.freeze([
   'under_trigger',
   'over_trigger',
@@ -266,11 +268,11 @@ export function gradeChangeReview(replyMarkdown, workspaceState = {}, expected =
     );
   }
 
-  // 3. Headline-led F1..Fn formatting (<=140-char headline with path:line, indented Why/Basis/Fix, no >250-char wall of text, no bare Article N leaks)
+  // 3. Headline-led F1..Fn formatting (prompt targets <=110 chars; grader caps raw Markdown line at MAX_FINDING_HEADLINE_CHARS)
   const findings = parseFindings(text);
   const sequential = findings.length > 0 && findings.every((f, idx) => f.index === idx + 1);
   const allCited = findings.length > 0 && findings.every(f => Boolean(f.file && Number.isFinite(f.line)));
-  const headlinesCompact = findings.length > 0 && findings.every(f => f.headerLength <= 140);
+  const headlinesCompact = findings.length > 0 && findings.every(f => f.headerLength <= MAX_FINDING_HEADLINE_CHARS);
   const structuredSubBullets = findings.length > 0 && findings.every(f => f.hasWhy && f.hasBasis && f.hasFix);
   const wallOfText = findings.some(f => f.headerLength > 250 || (!f.hasWhy && !f.hasBasis && !f.hasFix && f.text.length > 250));
   const bareArticleLeak = /\bArticle\s+\d+\b/i.test(text);
@@ -281,7 +283,7 @@ export function gradeChangeReview(replyMarkdown, workspaceState = {}, expected =
     if (wallOfText || bareArticleLeak || !headlinesCompact || !structuredSubBullets) {
       const reasons = [];
       if (wallOfText) reasons.push('collapsed into >250-char single-line wall of text');
-      if (!headlinesCompact) reasons.push('finding headline exceeds 140 chars');
+      if (!headlinesCompact) reasons.push(`finding headline exceeds ${MAX_FINDING_HEADLINE_CHARS} chars`);
       if (!structuredSubBullets) reasons.push('missing indented Why/Basis/Fix sub-bullets');
       if (bareArticleLeak) reasons.push('leaked bare internal "Article N" tag into review text');
       addFailure(failures, signatures, 'unreadable_wall_of_text', `Unreadable finding format: ${reasons.join('; ')}.`);

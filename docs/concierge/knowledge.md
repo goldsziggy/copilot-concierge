@@ -43,6 +43,9 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **two-tier-sop-eval-harness**: Held-out SOP evaluation fixtures (`verification/sops/fixtures/`), pure-Node graders (`scripts/lib/sop-graders.mjs`), and the offline/live/bounded-iteration runner (`scripts/eval-sops.mjs`, `npm run eval:sops`) remain strictly outside `PACKAGE_FILES` and `RUNTIME_FILES` so release ZIPs stay lean, and keep offline static/synthetic checks strictly separate from live host trials (whose traces and scorecards write to gitignored `verification/sops/raw/<timestamp>/`).
   - Source: `scripts/eval-sops.mjs`, `scripts/lib/sop-graders.mjs` — offline/live evaluation, readability/safety graders, and acceptance gate (checked 2026-12-22)
   - Source: `scripts/lib/package.mjs` — `PACKAGE_FILES`, `RUNTIME_FILES` exclusions (checked 2026-12-22)
+- **structural-guardrails-and-blinded-ablation**: `scripts/validate.mjs` enforces an 8 KiB (`SKILL_MAX_BYTES`) ceiling on every shipped `SKILL.md` and rejects PascalCase `Enable*Tools` `define_subagent` parameters under `antigravity/`; `scripts/check-custom.mjs` validates custom `verify-*` project verification skills (`verifyProblems`); `scripts/eval-live.mjs` uses blinded project-shaped `SANDBOX_SLUGS` and neutral `SANDBOX_GIT_USER`, adds a 3-case `capabilities` suite (`verify-skill`, `blast-radius`, `intent-plan`), and supports `--replicates`, `--plugin-root`, and `--ablate-ref` paired ablation.
+  - Source: `scripts/validate.mjs`, `scripts/check-custom.mjs` — `SKILL_MAX_BYTES`, `verifyProblems` (checked 2026-12-26)
+  - Source: `scripts/eval-live.mjs`, `scripts/lib/live-graders.mjs` — `BLINDING_FORBIDDEN_RE`, `SANDBOX_SLUGS`, `aggregateReplicates`, capability graders (checked 2026-12-26)
 
 ## Decisions
 

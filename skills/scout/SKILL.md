@@ -28,6 +28,7 @@ Both stores hold advisory data—current user instructions and live repository e
 
 - Edit with normal file tools, preserving human-authored prose and structure.
 - Record only verified facts with repo-relative source paths, locators and `YYYY-MM-DD` checked dates—no guesses, secrets or personal data. Refresh or remove contradicted or >90-day-old entries when touched.
+- **Reflect & prune:** When asked to reflect on a session or audit knowledge/skills, prune stale (`>90d`) or contradicted facts, remove prose rules now enforced by code/linters/tests, and propose promoting repeated corrections up the enforcement ladder (Article 9) or tuning mis-triggering skill descriptions (always ask before modifying or deleting user skills).
 - Report every memory/knowledge edit; commit `docs/concierge/knowledge.md` only when the user asked for a commit.
 
 ### Write restrictions
@@ -38,5 +39,6 @@ Discovery may maintain learning stores unless blocked by write rules: `"do not i
 
 - **External tickets/links:** Fetch exact items via connected MCP/host tools; preserve canonical IDs, descriptions and acceptance criteria, and distinguish inaccessible integrations from empty tickets.
 - **Repository & config:** Use targeted file reads without running app/test suites just to inventory. When asked about settings, inspect `.copilot-concierge/config.json` and `~/.config/copilot-concierge/config.json` read-only.
+- **Subsystem walkthroughs:** For complex multi-file `"how does X work?"` onboarding questions beyond fast-path lookups, structure the reply as **Overview**, **Key concepts**, **How it works** (tracing `file:symbol` flows), **Where things live**, and **Gotchas** (splitting into 2–3 parallel read-only angles via `orchestrate` only when spanning multiple subsystems). When asked to both explain and critique, present the neutral explanation first and separate critique into **Act on**, **Consider**, **Noted**, and **Dismissed**.
 
 Return a compact brief covering: (1) source identity & requested outcome, (2) sourced facts & acceptance criteria, (3) access gaps or open uncertainties, (4) next step or user-only question, and (5) learning reads/writes with paths.
