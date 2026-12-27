@@ -145,9 +145,9 @@ test('verifyProblems and checkRoots validate verify-* project verification skill
   const result = await checkRoots([root]);
   assert.deepEqual(result.verifiers.sort(), ['verify-broken', 'verify-shop']);
   const errs = result.errors.join('\n');
-  assert.match(errs, /verify-broken\/SKILL\.md: Verification skill: add a "## Doctor" section/);
+  assert.match(errs, /verify-broken[/\\]SKILL\.md: Verification skill: add a "## Doctor" section/);
   assert.match(errs, /remove allowed-tools/);
   assert.match(errs, /keep verification skill links self-contained/);
   assert.doesNotMatch(errs, /verify-shop/);
-  assert.match(result.warnings.join('\n'), /verify-broken\/SKILL\.md: references\/features\/ should include a README\.md/);
+  assert.match(result.warnings.join('\n'), /verify-broken[/\\]SKILL\.md: references\/features\/ should include a README\.md/);
 });
