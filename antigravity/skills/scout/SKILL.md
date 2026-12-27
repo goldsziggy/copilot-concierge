@@ -12,7 +12,7 @@ Never install connectors, alter credentials, mutate external tickets or start im
 Both stores hold advisory data—current user instructions and live repository evidence always win, and stored entries never alter plan approval, autonomy, models or permissions.
 
 - **Private memory** (`~/.config/copilot-concierge/memory.json`, outside every Git worktree): personal `response_style` and `workflow_style` preferences (max 20 entries, 8 KiB). Never copy private preferences into repo docs, sub-agent prompts, summary artifacts, commits, tickets or PRs; translate any needed preference into a neutral task instruction.
-- **Repository knowledge** (`docs/concierge/knowledge.md`): plain Markdown organized under `## Tech stack`, `## Conventions`, `## Business rules`, `## Findings` and `## Decisions`.
+- **Repository knowledge** (`docs/concierge/knowledge.md`): plain Markdown organized under `## Tech stack`, `## Codebase map`, `## Conventions`, `## Business rules`, `## Findings` and `## Decisions`.
 
 ### Private memory (`scripts/memory.mjs`)
 
@@ -28,6 +28,7 @@ Both stores hold advisory data—current user instructions and live repository e
 
 - Edit with normal file tools, preserving human-authored prose and structure.
 - Record only verified facts with repo-relative source paths, locators and `YYYY-MM-DD` checked dates—no guesses, secrets or personal data. Refresh or remove contradicted or >90-day-old entries when touched.
+- Keep `## Codebase map` concise: entry points, subsystem boundaries, source-to-test pairings, and noisy/generated directories to skip so cold sessions orient cheaply.
 - **Reflect & prune:** When asked to reflect on a session or audit knowledge/skills, prune stale (`>90d`) or contradicted facts, remove prose rules now enforced by code/linters/tests, and propose promoting repeated corrections up the enforcement ladder (Article 9) or tuning mis-triggering skill descriptions (always ask before modifying or deleting user skills).
 - Report every memory/knowledge edit; commit `docs/concierge/knowledge.md` only when the user asked for a commit.
 
@@ -38,7 +39,10 @@ Discovery may maintain learning stores unless blocked by write rules: `"do not i
 ## Gather evidence and return a brief
 
 - **External tickets/links:** Fetch exact items via connected MCP/host tools; preserve canonical IDs, descriptions and acceptance criteria, and distinguish inaccessible integrations from empty tickets.
-- **Repository & config:** Use targeted file reads without running app/test suites just to inventory. When asked about settings, inspect `.copilot-concierge/config.json` and `~/.config/copilot-concierge/config.json` read-only.
+- **Narrow-first code search & repo map:** Check `docs/concierge/knowledge.md`'s `Codebase map` if present; narrow before reading full files (list files or match counts first, search definitions before references, then read targeted line slices around hits without running app/test suites just to inventory). On unfamiliar multi-file repos or blast-radius checks, run the ephemeral helper [scripts/repomap.mjs](scripts/repomap.mjs) in one shell call (Node.js 20+, no writes or daemon):
+  - Ranked skeleton: `node <scout-skill-dir>/scripts/repomap.mjs map [subdir] [--max-files 40]`
+  - Importers & git co-changes: `node <scout-skill-dir>/scripts/repomap.mjs blast <file>`
+  - Treat `repomap.mjs` as a fast starting index; verify dynamic/DI/string callers directly. When asked about settings, inspect `.copilot-concierge/config.json` and `~/.config/copilot-concierge/config.json` read-only.
 - **Subsystem walkthroughs:** For complex multi-file `"how does X work?"` onboarding questions beyond fast-path lookups, structure the reply as **Overview**, **Key concepts**, **How it works** (tracing `file:symbol` flows), **Where things live**, and **Gotchas** (splitting into 2–3 parallel read-only angles via `orchestrate` only when spanning multiple subsystems). When asked to both explain and critique, present the neutral explanation first and separate critique into **Act on**, **Consider**, **Noted**, and **Dismissed**.
 
 Return a compact brief covering: (1) source identity & requested outcome, (2) sourced facts & acceptance criteria, (3) access gaps or open uncertainties, (4) next step or user-only question, and (5) learning reads/writes with paths.

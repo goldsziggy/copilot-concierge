@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 - 2026-12-27
+
+- **Ephemeral repository map & blast-radius helper (`skills/scout/scripts/repomap.mjs`, synced to `antigravity/`):**
+  - Pure Node.js 20+, zero-dependency CLI (`map [subdir]` and `blast <file>`, optional `--json`) with no persistent database, daemon, or repository writes.
+  - `map` produces a compact, token-capped file + exported-symbol skeleton ranked by inbound local import degree (honoring `git ls-files` / `.gitignore`, skipping lockfiles/vendor/binaries/symlinks, falling back to Markdown headings in doc-only directories).
+  - `blast` computes direct and transitive local importers with shortest `via` paths and `[test]` tags, plus non-merge, non-bulk **git co-change neighbors** from commit history to catch coupled docs/configs/specs.
+  - Supports JS/TS (relative imports, TS `.js`→`.ts` mapping, barrel re-exports, dynamic `import()`/`require()`, `new URL(..., import.meta.url)`, JSONC `tsconfig.json`/`jsconfig.json` `paths` + `baseUrl` + monorepo `extends` inheritance, and `package.json` `#imports` subpath imports), Python, Go (`go.mod`), and Rust, with comment, regex-literal, and template-string sanitization.
+  - Covered by 5 new unit test suites in `tests/repomap.test.mjs` and runtime packaging assertions in `tests/package.test.mjs`.
+- **Search hygiene, `Codebase map`, and sub-agent anchor handoffs:**
+  - Add `## Codebase map` to `docs/concierge/knowledge.md` conventions in `skills/scout/SKILL.md` and `references/memory-and-knowledge.md` (dogfooded in this repo's `docs/concierge/knowledge.md`), alongside narrow-first code search guidance and `repomap.mjs` usage.
+  - Wire `repomap.mjs` and `Codebase map` hints into `skills/review/SKILL.md` (blast-radius checks) and `skills/plan/SKILL.md` (pre-plan discovery).
+  - Tighten both `orchestrate` skills (`skills/orchestrate/SKILL.md` and `antigravity/skills/orchestrate/SKILL.md`) to pass exact verified `file:line` anchors and symbol names from parent discovery so sub-agents skip redundant scouting.
+- **Verification:** `npm run sync:antigravity`, `npm test` (55/55), `npm run validate`, `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (11/11), and `npm run package` pass. Blinded A/B subagent trials (`1.3.0` vs. `1.2.0`) on two 55-file TypeScript repositories (monorepo with `@/`, `@shared/`, `#env`, `#lib/*` aliases + co-changed SLA doc, and a cold-start service with no `knowledge.md`) passed with zero regressions and faster completion on both tasks: `-24.4%` (`68s` vs. `90s`) on cold onboarding and `-15.8%` (`101s` vs. `120s`) on monorepo blast-radius analysis (`-19.5%` combined), with `repomap.mjs` invoked organically without prompt hints. Standalone `1.3.0` `agy`/`copilot` CLI runs remain to be executed on a host with those binaries installed.
+
 ## 1.2.0 - 2026-12-27
 
 - **Fixes & structural guardrails (Wave 1):**

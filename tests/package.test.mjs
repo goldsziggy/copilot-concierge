@@ -61,6 +61,8 @@ test('copyRuntime copies only runtime plugin files; copyPackage excludes tests, 
   await access(path.join(runtime, 'plugin.json'));
   await access(path.join(runtime, 'com.github.copilot/agents/concierge.agent.md'));
   await access(path.join(runtime, 'skills/development/SKILL.md'));
+  await access(path.join(runtime, 'skills/scout/scripts/memory.mjs'));
+  await access(path.join(runtime, 'skills/scout/scripts/repomap.mjs'));
   await access(path.join(runtime, 'skills/sops/procedures/informatica-assess.md'));
   await access(path.join(runtime, 'skills/sops/procedures/informatica-migrate.md'));
   await access(path.join(runtime, 'skills/sops/assets/informatica-report-template.html'));

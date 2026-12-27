@@ -6,7 +6,7 @@ Tell Concierge what you want done. One native agent answers simple questions dir
 
 Concierge ships as native plugins for **GitHub Copilot CLI / app** (repository root) and **Google Antigravity** (`antigravity/`) from this repository. It adds no service, no credentials and no permission bypass: each platform ships **one agent** and **10 skills** running directly on the host's own tools and permissions.
 
-The main branch tracks **1.2.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
+The main branch tracks **1.3.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/copilot-concierge/releases/latest); main may contain changes not yet included there.
 
 ## Why choose Concierge
 
@@ -31,7 +31,7 @@ copilot --agent copilot-concierge:concierge
 
 ### Google Antigravity
 
-Clone this repository (or extract `concierge-antigravity-1.2.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
+Clone this repository (or extract `concierge-antigravity-1.3.0.zip` from a release), install the `antigravity/` plugin, and launch **concierge**:
 
 ```sh
 agy plugin install /path/to/copilot-concierge/antigravity
@@ -50,7 +50,7 @@ Concierge ships **one agent** (`copilot-concierge:concierge` for GitHub Copilot;
 | --- | --- |
 | `sops` | Running named repeatable workflows (`sop-*` skills or bundled `change-review`, `informatica-assess`, `informatica-migrate`) |
 | `constitution` | Eleven numbered Articles of engineering judgment (`skills/constitution/articles.md`) |
-| `scout` | Tickets, external references, private preferences (`memory.json`) and `docs/concierge/knowledge.md` |
+| `scout` | Tickets, external references, private preferences (`memory.json`), `docs/concierge/knowledge.md`, and ephemeral `repomap.mjs` |
 | `plan` | Short, source-grounded plans and `ask`/`auto` approval format |
 | `development` | Repo discovery, minimal code changes, Git commits/PRs, lean verification and evidence proofs |
 | `debugging` | Reproducing faults, testing competing hypotheses and verifying minimal fixes |
@@ -64,13 +64,13 @@ Skills supply procedures, never tools or permissions. [Workflow & delegation gui
 ## Control, learning and customization
 
 - **Configuration & autonomy:** Optional `.copilot-concierge/config.json` and `~/.config/copilot-concierge/config.json` configure `planApproval` (`auto` | `ask`) and `autonomy` (`guided` | `full`). [Configuration, approval and autonomy →](references/configuration.md)
-- **Memory, knowledge & workflows:** Plain-Markdown `docs/concierge/knowledge.md`, cross-platform Node `memory.json` outside Git, and saved skills/SOPs. [Memory and knowledge →](references/memory-and-knowledge.md)
+- **Memory, knowledge & workflows:** Plain-Markdown `docs/concierge/knowledge.md` (with optional `Codebase map`), cross-platform Node `memory.json` outside Git, ephemeral `repomap.mjs`, and saved skills/SOPs. [Memory and knowledge →](references/memory-and-knowledge.md)
 - **Make it yours:** Add custom agents, skills, SOPs and `copilot-concierge-routing` / `concierge-routing` charters, and check them with `npm run check:custom`. [Customizing Concierge →](references/customizing.md)
 - **SDK automation:** Drive the plugin unattended from a Copilot SDK client or `agy -p`. [SDK automation →](references/sdk-automation.md)
 
 ## Verification status
 
-Static source checks, packaging checks and live model trials are kept separate. On `1.2.0`, static checks, unit tests (`npm test`, 50/50), `npm run validate`, `npm run eval:sops -- --mode offline` (11/11), and pure-Node packaging pass, and paired blinded live A/B subagent trials (`1.2.0` vs. `1.1.2` baseline across 7 tasks / 14 runs) passed the acceptance gate (`+11.0` pts, `0` regressions, `-12.5%` fewer skills loaded). Earlier `1.1.2` standalone `agy` CLI trials passed `5/5` core cases (`50/50`) and the bundled SOP suites; live GitHub Copilot CLI trials, standalone `1.2.0` `agy` CLI runs, live PR/MR comment posting and live browser screenshot capture remain unverified. See [runtime verification](references/runtime-verification.md) for details.
+Static source checks, packaging checks and live model trials are kept separate. On `1.3.0`, static checks, unit tests (`npm test`, 55/55), `npm run validate`, `npm run eval:sops -- --mode offline` (11/11), and pure-Node packaging pass; paired blinded live A/B subagent trials (`1.3.0` vs. `1.2.0` on two 55-file TypeScript repos) finished `-19.5%` faster overall (`-24.4%` cold onboarding, `-15.8%` monorepo blast-radius) with zero regressions, building on `1.2.0`'s 7-task / 14-run A/B gate (`+11.0` pts, `0` regressions). Earlier `1.1.2` standalone `agy` CLI trials passed `5/5` core cases (`50/50`) and the bundled SOP suites; live GitHub Copilot CLI trials, standalone `1.3.0` `agy` CLI runs, live PR/MR comment posting and live browser screenshot capture remain unverified. See [runtime verification](references/runtime-verification.md) for details.
 
 ## Working on Concierge
 
