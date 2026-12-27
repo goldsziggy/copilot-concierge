@@ -136,6 +136,27 @@ export function sopProblems(text) {
   return problems;
 }
 
+export const VERIFY_SECTIONS = Object.freeze(['Launch', 'Doctor', 'Drive', 'Evidence', 'Cleanup']);
+
+export function verifyProblems(text) {
+  const problems = [];
+  const body = text.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '');
+  const section = title => body.match(new RegExp(`^## ${title}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'))?.[1].trim();
+  for (const heading of VERIFY_SECTIONS) {
+    const content = section(heading);
+    if (content === undefined) problems.push(`add a "## ${heading}" section`);
+    else if (!content) problems.push(`"## ${heading}" must contain concrete instructions`);
+  }
+  if (/^allowed-tools:/m.test(text)) problems.push('remove allowed-tools; a verification skill cannot grant tools');
+  if (/\]\((?:\.\.\/|\/)/.test(body)) problems.push('keep verification skill links self-contained (no "../" or leading "/")');
+  for (const [, number] of body.matchAll(/Article (\d+)/g)) {
+    if (Number(number) < 1 || Number(number) > ARTICLE_COUNT) {
+      problems.push(`cites unknown Article ${number}`);
+    }
+  }
+  return problems;
+}
+
 export function sopChainTargets(text) {
   const body = text
     .replace(/\r\n/g, '\n')
@@ -225,6 +246,7 @@ export async function checkRoots(roots) {
   const skills = new Map();
   const routing = [];
   const sops = [];
+  const verifiers = [];
   const sopEntries = new Map();
   for (const root of roots) {
     const rootLocations = await locations(root);
@@ -236,7 +258,7 @@ export async function checkRoots(roots) {
         const where = path.relative(process.cwd(), file) || file;
         if (!parsed) { errors.push(`${where}: missing frontmatter`); continue; }
         for (const problem of parsed.problems) errors.push(`${where}: ${problem}`);
-        if (!parsed.fields.description) errors.push(`${where}: add a description; the worker chooses agents by it`);
+        if (!parsed.fields.description) errors.push(`${where}: add a description; Concierge chooses agents by it`);
         if (!parsed.fields.model) warnings.push(`${where}: no preferred model; the host may choose one`);
         else if (parsed.fields.model.startsWith('[')) warnings.push(`${where}: a model list falls back silently when the first model is unavailable`);
         const tools = yamlList(parsed.raw, 'tools') ?? [];
@@ -284,6 +306,14 @@ export async function checkRoots(roots) {
             warnings.push(`${where}: replaces Concierge's bundled "${title}" SOP wherever this skill loads`);
           }
         }
+        if (entry.name.startsWith('verify-')) {
+          verifiers.push(entry.name);
+          for (const problem of verifyProblems(text)) errors.push(`${where}: Verification skill: ${problem}`);
+          const featuresDir = path.join(skillsDir, entry.name, 'references', 'features');
+          if (await exists(featuresDir) && !await exists(path.join(featuresDir, 'README.md'))) {
+            warnings.push(`${where}: references/features/ should include a README.md feature-map index`);
+          }
+        }
       }
     }
   }
@@ -302,7 +332,7 @@ export async function checkRoots(roots) {
       }
     }
   }
-  return { errors, warnings, agents: [...agents.keys()], skills: [...skills.keys()], routing: routing.map(r => r.where), sops };
+  return { errors, warnings, agents: [...agents.keys()], skills: [...skills.keys()], routing: routing.map(r => r.where), sops, verifiers };
 }
 
 function isEntrypoint(url, argv1 = process.argv[1]) {
@@ -320,6 +350,7 @@ if (isEntrypoint(import.meta.url)) {
   console.log(`Skills: ${result.skills.sort().join(', ') || 'none'}`);
   console.log(`Routing tables: ${result.routing.sort().join(', ') || 'none'}`);
   console.log(`SOPs: ${result.sops.sort().join(', ') || 'none'}`);
+  if (result.verifiers.length) console.log(`Verifiers: ${result.verifiers.sort().join(', ')}`);
   for (const warning of result.warnings) console.log(`warning: ${warning}`);
   for (const error of result.errors) console.error(`error: ${error}`);
   if (result.errors.length) process.exitCode = 1;

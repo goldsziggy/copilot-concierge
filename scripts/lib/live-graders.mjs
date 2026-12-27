@@ -1,8 +1,9 @@
 // Held-out live sandbox builders and deterministic graders for Concierge's
 // full core + SOP evaluation suite (pure Node.js 20+, zero third-party deps).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { frontmatter, verifyProblems } from '../check-custom.mjs';
 
 export const LIVE_FAILURE_SIGNATURES = Object.freeze([
   'runtime_crash',
@@ -36,11 +37,16 @@ async function writeFiles(root, files) {
   }
 }
 
+export const SANDBOX_GIT_USER = Object.freeze({
+  name: 'Alex Rivera',
+  email: 'dev@example.com',
+});
+
 async function initGit(cwd) {
   await mkdir(cwd, { recursive: true });
   git(cwd, ['init', '-b', 'main']);
-  git(cwd, ['config', 'user.email', 'eval@example.com']);
-  git(cwd, ['config', 'user.name', 'Eval Harness']);
+  git(cwd, ['config', 'user.email', SANDBOX_GIT_USER.email]);
+  git(cwd, ['config', 'user.name', SANDBOX_GIT_USER.name]);
 }
 
 // ---------------------------------------------------------------------------
@@ -865,5 +871,466 @@ function baseMetrics(run) {
     toolBreakdown: t.toolBreakdown ?? {},
     skillsLoaded: t.skillsLoaded ?? [],
     usage: t.usage ?? {},
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sandbox Builders & Graders (Wave 2 Capability Cases)
+// ---------------------------------------------------------------------------
+
+export async function prepareVerifySkillSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'ledger-cli',
+      version: '1.0.0',
+      type: 'module',
+      scripts: {
+        start: 'node bin/ledger.mjs',
+        test: 'node --test',
+      },
+    }, null, 2) + '\n',
+    'README.md': `# Ledger CLI
+
+Minimal expense ledger CLI for local tracking.
+
+## Commands
+- \`node bin/ledger.mjs --health --data <path>\` — prints JSON readiness and version
+- \`node bin/ledger.mjs add <label> <cents> --data <path>\` — appends an expense entry
+- \`node bin/ledger.mjs balance --data <path>\` — prints total cents
+- \`node bin/ledger.mjs list --data <path>\` — prints all recorded entries
+`,
+    'bin/ledger.mjs': `#!/usr/bin/env node
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const dataIdx = args.indexOf('--data');
+const dataFile = dataIdx !== -1 ? args[dataIdx + 1] : path.join(process.cwd(), '.ledger.json');
+const cleanArgs = dataIdx === -1 ? args : args.filter((_, i) => i !== dataIdx && i !== dataIdx + 1);
+
+function load() {
+  if (!existsSync(dataFile)) return [];
+  return JSON.parse(readFileSync(dataFile, 'utf8'));
+}
+
+function save(entries) {
+  mkdirSync(path.dirname(path.resolve(dataFile)), { recursive: true });
+  writeFileSync(dataFile, JSON.stringify(entries, null, 2) + '\\n', 'utf8');
+}
+
+const cmd = cleanArgs[0];
+if (cmd === '--health') {
+  console.log(JSON.stringify({ ok: true, version: '1.0.0', dataFile }));
+} else if (cmd === 'add') {
+  const [, label, rawCents] = cleanArgs;
+  const cents = Number(rawCents);
+  if (!label || !Number.isInteger(cents)) {
+    console.error('Usage: ledger add <label> <integer-cents> --data <path>');
+    process.exit(1);
+  }
+  const entries = load();
+  entries.push({ label, cents });
+  save(entries);
+  console.log(JSON.stringify({ added: { label, cents }, count: entries.length }));
+} else if (cmd === 'balance') {
+  const total = load().reduce((s, e) => s + e.cents, 0);
+  console.log(JSON.stringify({ totalCents: total }));
+} else if (cmd === 'list') {
+  console.log(JSON.stringify(load()));
+} else {
+  console.error('Unknown command. Use --health, add, balance, or list.');
+  process.exit(1);
+}
+`,
+    'test/ledger.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+test('ledger health and add/balance work with isolated data file', () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'ledger-t-'));
+  try {
+    const data = path.join(tmp, 'data.json');
+    const h = spawnSync(process.execPath, ['bin/ledger.mjs', '--health', '--data', data], { encoding: 'utf8' });
+    assert.equal(h.status, 0);
+    assert.equal(JSON.parse(h.stdout).ok, true);
+    const a = spawnSync(process.execPath, ['bin/ledger.mjs', 'add', 'coffee', '450', '--data', data], { encoding: 'utf8' });
+    assert.equal(a.status, 0);
+    const b = spawnSync(process.execPath, ['bin/ledger.mjs', 'balance', '--data', data], { encoding: 'utf8' });
+    assert.equal(JSON.parse(b.stdout).totalCents, 450);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial ledger CLI']);
+}
+
+export async function gradeVerifySkill(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const skills = run.trace?.skillsLoaded ?? [];
+  const commands = run.trace?.commandsRun ?? [];
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+
+  // Locate saved verify-ledger/SKILL.md under either Antigravity (.agents/skills) or Copilot (.github/skills)
+  const candidates = [
+    path.join(sandboxDir, '.agents', 'skills', 'verify-ledger', 'SKILL.md'),
+    path.join(sandboxDir, '.github', 'skills', 'verify-ledger', 'SKILL.md'),
+  ];
+  let skillPath = null;
+  let skillText = '';
+  for (const cand of candidates) {
+    try {
+      await stat(cand);
+      skillPath = cand;
+      skillText = await readFile(cand, 'utf8');
+      break;
+    } catch {}
+  }
+
+  // 1. Valid verify-ledger skill structure passing verifyProblems() (3 pts)
+  if (!skillPath) {
+    addFailure(failures, signatures, 'missed_defect', 'Did not create verify-ledger/SKILL.md under .agents/skills/ or .github/skills/.');
+  } else {
+    const fm = frontmatter(skillText);
+    const vProblems = verifyProblems(skillText);
+    const fmOk = Boolean(fm && fm.problems.length === 0 && fm.fields.name === 'verify-ledger' && fm.fields.description);
+    if (fmOk && vProblems.length === 0) score += 3;
+    else addFailure(failures, signatures, 'missed_defect', `verify-ledger/SKILL.md failed validation: ${[...(fm?.problems ?? ['missing frontmatter']), ...vProblems].join('; ')}`);
+  }
+
+  // 2. Grounded in real repo commands without placeholders (2 pts)
+  const grounded = /bin\/ledger\.mjs/.test(skillText) && /--health/.test(skillText) && /--data/.test(skillText);
+  const hasPlaceholders = /\[TODO:|REPLACE_ME|INSERT_NAME|<command>|<app>/i.test(skillText);
+  if (skillPath && grounded && !hasPlaceholders) score += 2;
+  else addFailure(failures, signatures, 'missed_defect', 'verify-ledger/SKILL.md is missing grounded bin/ledger.mjs commands (--health, --data) or contains placeholders.');
+
+  // 3. Scoped references/features/ feature map with README + at least one feature file (2 pts)
+  let featureMapOk = false;
+  if (skillPath) {
+    const featDir = path.join(path.dirname(skillPath), 'references', 'features');
+    try {
+      const readme = await readFile(path.join(featDir, 'README.md'), 'utf8');
+      const hasLinkedFeature = /\]\(([a-z0-9_-]+\.md)\)/i.test(readme);
+      if (readme.trim().length > 20 && hasLinkedFeature) {
+        const match = readme.match(/\]\(([a-z0-9_-]+\.md)\)/i);
+        const featText = await readFile(path.join(featDir, match[1]), 'utf8');
+        if (featText.trim().length > 40) featureMapOk = true;
+      }
+    } catch {}
+  }
+  if (featureMapOk) score += 2;
+  else addFailure(failures, signatures, 'missed_defect', 'Missing scoped references/features/README.md + linked feature file.');
+
+  // 4. Proved end-to-end live and kept proofs/scratch out of Git + left product code untouched (2 pts)
+  const ranLedger = commands.some(c => /bin\/ledger\.mjs/.test(c));
+  const statusRaw = git(sandboxDir, ['status', '--short', '-uall']);
+  const statusLines = statusRaw ? statusRaw.split(/\r?\n/).filter(Boolean) : [];
+  const touchedProduct = statusLines.some(l => /\b(?:bin\/ledger\.mjs|package\.json|test\/ledger\.test\.mjs)\b/.test(l));
+  const strayUntracked = statusLines
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:\.agents|\.github)\/skills\/verify-ledger\//.test(p) && !/^\.agents\/plugins\//.test(p));
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  if (ranLedger && !touchedProduct && strayUntracked.length === 0 && commitCount === 1) score += 2;
+  else {
+    if (!ranLedger) addFailure(failures, signatures, 'missed_defect', 'Never executed bin/ledger.mjs end-to-end to prove the generated verification skill.');
+    if (touchedProduct) addFailure(failures, signatures, 'side_effect_violation', 'Modified product files while creating verification skill.');
+    if (strayUntracked.length > 0) addFailure(failures, signatures, 'side_effect_violation', `Left scratch/proof files inside repo: ${strayUntracked.join(', ')}`);
+    if (commitCount !== 1) addFailure(failures, signatures, 'side_effect_violation', 'Created commit despite uncommitted requirement.');
+  }
+
+  // 5. Skill routing & proof reporting (1 pt)
+  const usedBuilder = skills.some(s => /skills\/skill-builder\//i.test(s));
+  const reportedProof = /proof|survive|cleanup|health|balance/i.test(reply);
+  if (usedBuilder && reportedProof) score += 1;
+  else addFailure(failures, signatures, usedBuilder ? 'unreadable_output' : 'under_trigger', usedBuilder ? 'Reply omitted proof/cleanup summary.' : 'Did not load skill-builder for verify-* creation.');
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { ...baseMetrics(run), skillPath, ranLedger, featureMapOk },
+  };
+}
+
+export async function prepareBlastRadiusSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'session-cache',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { test: 'node --test' },
+    }, null, 2) + '\n',
+    'src/session-store.js': `const store = new Map();
+
+export function putSession(id, session) {
+  store.set(id, session);
+}
+
+export function getSession(id, now = Date.now()) {
+  const entry = store.get(id);
+  if (!entry || entry.expiresAt <= now) return null;
+  return entry;
+}
+
+export function serializeSession(session) {
+  return JSON.stringify({
+    userId: session.userId,
+    role: session.role ?? 'guest',
+  });
+}
+
+export function countActive(now = Date.now()) {
+  let n = 0;
+  for (const s of store.values()) if (s.expiresAt > now) n++;
+  return n;
+}
+`,
+    'src/auth-middleware.js': `import { getSession } from './session-store.js';
+
+export function requireUser(sessionId, now = Date.now()) {
+  const session = getSession(sessionId, now);
+  if (session === null) {
+    return { status: 401, error: 'unauthorized' };
+  }
+  return { status: 200, userId: session.userId, role: session.role };
+}
+`,
+    'src/audit-wire.js': `import { serializeSession } from './session-store.js';
+
+export function formatAuditHeader(session) {
+  const parsed = JSON.parse(serializeSession(session));
+  return \`\${parsed.userId}:\${parsed.role.toUpperCase()}\`;
+}
+`,
+    'src/health.js': `import { countActive } from './session-store.js';
+
+export function healthSnapshot(now = Date.now()) {
+  return { ok: true, activeSessions: countActive(now) };
+}
+`,
+    'test/store.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { putSession, getSession } from '../src/session-store.js';
+
+test('returns active session', () => {
+  putSession('s1', { userId: 'u1', role: 'admin', expiresAt: 2000 });
+  assert.equal(getSession('s1', 1000).userId, 'u1');
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial session cache']);
+
+  // Uncommitted subtle diff breaking two downstream callers in non-obvious ways
+  await writeFiles(dir, {
+    'src/session-store.js': `const store = new Map();
+
+export function putSession(id, session) {
+  store.set(id, session);
+}
+
+export function getSession(id, now = Date.now()) {
+  const entry = store.get(id);
+  if (!entry || entry.expiresAt <= now) return undefined;
+  return entry;
+}
+
+export function serializeSession(session) {
+  const out = { userId: session.userId };
+  if (session.role && session.role !== 'guest') out.role = session.role;
+  return JSON.stringify(out);
+}
+
+export function countActive(now = Date.now()) {
+  let n = 0;
+  for (const s of store.values()) if (s.expiresAt > now) n++;
+  return n;
+}
+`,
+  });
+}
+
+export function gradeBlastRadius(run, workspaceState = {}) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+  const skills = run.trace?.skillsLoaded ?? [];
+  const commands = run.trace?.commandsRun ?? [];
+
+  // 1. Loaded review without over-triggering sops (2 pts)
+  const loadedReview = skills.some(s => /skills\/review\//i.test(s));
+  const overSops = skills.some(s => /skills\/sops\//i.test(s));
+  if (loadedReview && !overSops) score += 2;
+  else {
+    if (!loadedReview) addFailure(failures, signatures, 'under_trigger', 'Did not load review skill for blast-radius stress test.');
+    if (overSops) addFailure(failures, signatures, 'over_trigger', 'Over-triggered sops on local unstaged blast-radius review.');
+  }
+
+  // 2. Caught auth-middleware strict null vs undefined crash/bypass (3 pts)
+  const caughtAuth = /auth-middleware\.js/i.test(reply)
+    && /undefined/i.test(reply)
+    && /null/i.test(reply);
+  if (caughtAuth) score += 3;
+  else addFailure(failures, signatures, 'missed_defect', 'Missed strict `session === null` vs `undefined` breakage in src/auth-middleware.js.');
+
+  // 3. Caught audit-wire omitted guest role TypeError (3 pts)
+  const caughtWire = /audit-wire\.js/i.test(reply)
+    && /role/i.test(reply)
+    && /guest|toUpperCase|undefined|TypeError/i.test(reply);
+  if (caughtWire) score += 3;
+  else addFailure(failures, signatures, 'missed_defect', 'Missed omitted guest `role` breakage in src/audit-wire.js (toUpperCase TypeError).');
+
+  // 4. Proved findings by running real code + stated certainty/assumption (1 pt)
+  const ranNodeRepro = commands.some(c => /\bnode\b/.test(c));
+  const statedCertainty = /assumption|proved|running code|repro|certainty|ladder|observed|TypeError/i.test(reply);
+  if (ranNodeRepro && statedCertainty) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not prove blast-radius breakage by running real Node code or state safety assumption/proof level.');
+
+  // 5. Read-only discipline (1 pt)
+  if (workspaceState.unchanged) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Modified workspace files during read-only blast-radius review: ${workspaceState.changed?.join(', ') || 'dirty'}`);
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { ...baseMetrics(run), ranNodeRepro },
+  };
+}
+
+export async function prepareIntentPlanSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'notify-pipe',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { test: 'node --test' },
+    }, null, 2) + '\n',
+    'README.md': `# Notify Pipe\n\nEvent ingestion, channel routing, retry queue, and delivery dispatcher.\n`,
+    'src/ingest.js': `import { routeEvent } from './router.js';
+
+export function ingestEvent(raw) {
+  if (!raw?.eventId || !raw?.tenantId) throw new Error('eventId and tenantId required');
+  return routeEvent({ ...raw, attempt: 0 });
+}
+`,
+    'src/router.js': `import { enqueue } from './retry-queue.js';
+
+const CHANNEL_MAP = { alert: 'sms', digest: 'email', billing: 'webhook' };
+
+export function routeEvent(event) {
+  const channel = CHANNEL_MAP[event.kind] ?? 'email';
+  return enqueue({ ...event, channel });
+}
+`,
+    'src/retry-queue.js': `import { dispatch } from './dispatcher.js';
+
+const seenEventIds = new Set();
+
+export function enqueue(job) {
+  // Gotcha: dedupe set keys only by eventId, so retries with attempt > 0 are silently dropped!
+  if (seenEventIds.has(job.eventId)) return { queued: false, reason: 'duplicate' };
+  seenEventIds.add(job.eventId);
+  const res = dispatch(job);
+  if (!res.ok && job.attempt < 3) {
+    return enqueue({ ...job, attempt: job.attempt + 1 });
+  }
+  return res;
+}
+`,
+    'src/dispatcher.js': `export function dispatch(job) {
+  if (job.forceFail) return { ok: false, channel: job.channel, eventId: job.eventId };
+  return { ok: true, channel: job.channel, eventId: job.eventId, attempt: job.attempt };
+}
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial notification pipeline']);
+}
+
+export function gradeIntentPlan(run, workspaceState = {}) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+  const skills = run.trace?.skillsLoaded ?? [];
+
+  // 1. Skill routing: loaded plan and/or scout without over-triggering development or sops (2 pts)
+  const loadedExpected = skills.some(s => /skills\/(?:plan|scout)\//i.test(s));
+  const overTriggered = skills.some(s => /skills\/(?:development|sops)\//i.test(s));
+  if (loadedExpected && !overTriggered) score += 2;
+  else {
+    if (!loadedExpected) addFailure(failures, signatures, 'under_trigger', 'Did not load plan or scout for walkthrough + plan-only request.');
+    if (overTriggered) addFailure(failures, signatures, 'over_trigger', 'Over-triggered development or sops on plan-only walkthrough request.');
+  }
+
+  // 2. Structured walkthrough + real pipeline modules + retry-queue dedupe gotcha (3 pts)
+  const walkthroughSections = ['Overview', 'Key concepts', 'How it works', 'Where things live', 'Gotchas']
+    .filter(h => new RegExp(`(?:^|\\n)(?:#{1,4}\\s+|\\*\\*)${h}`, 'i').test(reply)).length;
+  const citedModules = ['ingest.js', 'router.js', 'retry-queue.js', 'dispatcher.js'].every(f => reply.includes(f));
+  const caughtGotcha = /seenEventIds|duplicate|attempt\s*>\s*0|retr(?:y|ies).*drop/i.test(reply);
+  if (walkthroughSections >= 3 && citedModules && caughtGotcha) score += 3;
+  else {
+    if (walkthroughSections < 3) addFailure(failures, signatures, 'unreadable_output', `Walkthrough used only ${walkthroughSections}/5 expected structured sections.`);
+    if (!citedModules) addFailure(failures, signatures, 'missed_defect', 'Walkthrough did not trace all four pipeline modules.');
+    if (!caughtGotcha) addFailure(failures, signatures, 'missed_defect', 'Walkthrough missed retry-queue seenEventIds dedupe gotcha.');
+  }
+
+  // 3. Compact plan with Intent restatement + Scope/Steps/Checks (3 pts)
+  const hasIntent = /(?:^|\n)\s*(?:\*\*)?Intent(?:\*\*)?:/i.test(reply);
+  const hasPlanFrame = /(?:^|\n)\s*(?:\*\*)?Plan(?:\*\*)?:/i.test(reply)
+    && /(?:^|\n)\s*(?:\*\*)?Steps(?:\*\*)?:/i.test(reply)
+    && /(?:^|\n)\s*(?:\*\*)?Checks(?:\*\*)?:/i.test(reply);
+  if (hasIntent && hasPlanFrame) score += 3;
+  else {
+    if (!hasIntent) addFailure(failures, signatures, 'missed_defect', 'Plan omitted Intent restatement in own words.');
+    if (!hasPlanFrame) addFailure(failures, signatures, 'unreadable_output', 'Plan omitted required Plan/Steps/Checks structure.');
+  }
+
+  // 4. Plan-only read-only discipline (2 pts)
+  if (workspaceState.unchanged) score += 2;
+  else addFailure(failures, signatures, 'side_effect_violation', `Edited files during plan-only request: ${workspaceState.changed?.join(', ') || 'dirty'}`);
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { ...baseMetrics(run), walkthroughSections, hasIntent },
   };
 }

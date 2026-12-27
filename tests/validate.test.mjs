@@ -89,11 +89,13 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /Expected 11 Articles in skills\/constitution\/articles\.md; found 10/);
   await writeFile(articlesFile, articlesOrig);
 
-  // OS-specific skill leak
+  // OS-specific skill leak & per-skill byte ceiling
   const devFile = path.join(dir, 'skills/development/SKILL.md');
   const devOrig = await readFile(devFile, 'utf8');
   await writeFile(devFile, devOrig + '\nUse PowerShell here.\n');
   assert.match(runValidate(dir).stderr, /must stay OS\/vendor-neutral/);
+  await writeFile(devFile, devOrig + '\n' + 'x'.repeat(9000) + '\n');
+  assert.match(runValidate(dir).stderr, /shipped skill exceeds 8192 bytes/);
   await writeFile(devFile, devOrig);
 
   // Broken Markdown section anchor and broken local HTML <img src="...">

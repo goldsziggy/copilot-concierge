@@ -60,6 +60,8 @@ test('Antigravity plugin ships one concierge agent within budget, verified tools
 
   const orchestrate = await read('antigravity/skills/orchestrate/SKILL.md');
   assert.match(orchestrate, /proof\/screenshot file paths/i, 'antigravity orchestrate surfaces proof/screenshot paths');
+  assert.match(orchestrate, /enable_write_tools/, 'antigravity orchestrate uses snake_case define_subagent params');
+  assert.doesNotMatch(orchestrate, /\bEnable(?:Write|Subagent|MCP)Tools\b/, 'antigravity orchestrate avoids PascalCase define_subagent params');
 });
 
 test('validateRoot catches Antigravity manifest drift, tool violations, extra agents and skill drift', async t => {
@@ -88,6 +90,13 @@ test('validateRoot catches Antigravity manifest drift, tool violations, extra ag
   assert.match(secondErrors, /Antigravity Concierge ships one agent/);
   assert.match(secondErrors, /antigravity: Expected 1 agent; found 2/);
   await rm(extraAgent);
+
+  // PascalCase define_subagent regression rejected
+  const orchPath = path.join(dir, 'antigravity/skills/orchestrate/SKILL.md');
+  const orchOrig = await readFile(orchPath, 'utf8');
+  await writeFile(orchPath, orchOrig.replace('enable_write_tools', 'EnableWriteTools'));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /snake_case define_subagent parameters/);
+  await writeFile(orchPath, orchOrig);
 
   // Shared skill drift + syncAntigravity recovery
   const driftedSkill = path.join(dir, 'antigravity/skills', SHARED_ANTIGRAVITY_SKILLS[0], 'SKILL.md');

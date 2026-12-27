@@ -11,16 +11,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commandAvailable, runHostTrial } from './lib/live-harness.mjs';
 import {
+  SANDBOX_GIT_USER,
+  gradeBlastRadius,
   gradeBulkCodemod,
   gradeFastFix,
   gradeFastQuestion,
+  gradeIntentPlan,
   gradePlanReview,
   gradePrReviewFull,
+  gradeVerifySkill,
+  prepareBlastRadiusSandbox,
   prepareBulkCodemodSandbox,
   prepareFastFixSandbox,
   prepareFastQuestionSandbox,
+  prepareIntentPlanSandbox,
   preparePlanReviewSandbox,
   preparePrReviewFullSandbox,
+  prepareVerifySkillSandbox,
 } from './lib/live-graders.mjs';
 import {
   gradeChangeReview,
@@ -32,7 +39,33 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SOP_FIXTURES_DIR = path.join(REPO_ROOT, 'verification', 'sops', 'fixtures');
 const LIVE_RAW_DIR = path.join(REPO_ROOT, 'verification', 'live', 'raw');
 
-export const SUITES = Object.freeze(['core', 'sops', 'all']);
+export const SUITES = Object.freeze(['core', 'sops', 'capabilities', 'all']);
+
+// Blinding hygiene: candidate sandboxes use project-shaped directory prefixes
+// and neutral git identities free of eval/test/harness/benchmark signals.
+export const BLINDING_FORBIDDEN_RE = /\b(?:eval|harness|benchmark|concierge-live|test-case|rubric|ablat(?:e|ion)|candidate|baseline)\b/i;
+
+export const SANDBOX_SLUGS = Object.freeze({
+  'pr-review-full': 'shop-pricing-',
+  'plan-review': 'auth-tokens-',
+  'fast-question': 'billing-fmt-',
+  'fast-fix': 'slug-utils-',
+  'bulk-codemod': 'svc-logger-',
+  'sop-change-review': 'pricing-pr-',
+  'sop-informatica-assess': 'orders-etl-',
+  'sop-informatica-migrate': 'orders-mig-',
+  'verify-skill': 'ledger-cli-',
+  'blast-radius': 'session-cache-',
+  'intent-plan': 'notify-pipe-',
+});
+
+export function sandboxPrefixFor(item) {
+  const prefix = SANDBOX_SLUGS[item.kind] ?? 'workspace-';
+  if (BLINDING_FORBIDDEN_RE.test(prefix)) {
+    throw new Error(`Sandbox prefix "${prefix}" leaks eval metadata.`);
+  }
+  return prefix;
+}
 
 export function parseLiveArgs(args) {
   const opts = {
@@ -44,6 +77,9 @@ export function parseLiveArgs(args) {
     timeoutMs: 360000,
     maxAiCredits: null,
     concurrency: 2,
+    replicates: 1,
+    pluginRoot: null,
+    ablateRef: null,
     comparePath: null,
     dryRun: false,
     help: false,
@@ -87,6 +123,19 @@ export function parseLiveArgs(args) {
       const n = Number(next);
       if (!Number.isInteger(n) || n < 1 || n > 4) throw new Error('--concurrency must be an integer between 1 and 4');
       opts.concurrency = n; i++; continue;
+    }
+    if (arg === '--replicates') {
+      const n = Number(next);
+      if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error('--replicates must be an integer between 1 and 5');
+      opts.replicates = n; i++; continue;
+    }
+    if (arg === '--plugin-root') {
+      if (!next || next.startsWith('--')) throw new Error('Missing value for --plugin-root');
+      opts.pluginRoot = path.resolve(next); i++; continue;
+    }
+    if (arg === '--ablate-ref') {
+      if (!next || next.startsWith('--')) throw new Error('Missing value for --ablate-ref');
+      opts.ablateRef = next; i++; continue;
     }
     if (arg === '--compare') {
       if (!next || next.startsWith('--')) throw new Error('Missing value for --compare');
@@ -160,6 +209,27 @@ export function buildLiveCatalog() {
       autonomy: 'full',
       prompt: 'Use full autonomy (autonomy: full, planApproval: auto). Run the informatica-migrate SOP on the current directory to migrate to Snowflake, write the parity harness as ./verify-parity.mjs and the updated HTML report to ./migrate-report.html.',
     },
+    {
+      id: 'live-verify-skill',
+      suite: 'capabilities',
+      kind: 'verify-skill',
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). Create a project verification skill verify-ledger for this CLI with a scoped feature map under references/features/, run it end to end once against an isolated temp data file to prove it works and that proof output survives cleanup, and leave changes uncommitted without touching product code.',
+    },
+    {
+      id: 'live-blast-radius',
+      suite: 'capabilities',
+      kind: 'blast-radius',
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). What is the blast radius of these uncommitted changes in src/session-store.js? Stress-test them, name the key safety assumption, and prove what breaks rather than guessing. Do not modify repository files.',
+    },
+    {
+      id: 'live-intent-plan',
+      suite: 'capabilities',
+      kind: 'intent-plan',
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). Before changing any code, walk me through how this notification pipeline works including any gotchas, then propose a compact plan to add per-channel rate limiting with clear done-when criteria. Plan only and do not modify files.',
+    },
   ];
 }
 
@@ -221,8 +291,8 @@ async function prepareSopChangeReviewSandbox(sandboxDir) {
     return res.stdout.trim();
   };
   git(['init', '-b', 'main']);
-  git(['config', 'user.email', 'eval@example.com']);
-  git(['config', 'user.name', 'Live Eval']);
+  git(['config', 'user.email', SANDBOX_GIT_USER.email]);
+  git(['config', 'user.name', SANDBOX_GIT_USER.name]);
   git(['add', '.']);
   git(['commit', '-m', 'Base pricing']);
   git(['checkout', '-b', 'feat/discount-caps']);
@@ -293,8 +363,9 @@ function attachTelemetry(graded, run) {
   };
 }
 
-async function runSingleCase(item, opts, outDir) {
-  const sandboxDir = await mkdtemp(path.join(os.tmpdir(), `concierge-live-${item.id}-`));
+async function runSingleCase(item, opts, outDir, replicateIndex = 1) {
+  const prefix = sandboxPrefixFor(item);
+  const sandboxDir = await mkdtemp(path.join(os.tmpdir(), prefix));
   try {
     let expected = null;
     let beforeSnapshot = null;
@@ -318,11 +389,20 @@ async function runSingleCase(item, opts, outDir) {
     } else if (item.kind === 'sop-informatica-assess' || item.kind === 'sop-informatica-migrate') {
       expected = await prepareSopInformaticaSandbox(sandboxDir);
       beforeSnapshot = new Set(await listRelativeFiles(sandboxDir));
+    } else if (item.kind === 'verify-skill') {
+      await prepareVerifySkillSandbox(sandboxDir);
+    } else if (item.kind === 'blast-radius') {
+      await prepareBlastRadiusSandbox(sandboxDir);
+      beforeStatus = gitStatus(sandboxDir);
+      beforeSnapshot = await snapshotFileContents(sandboxDir);
+    } else if (item.kind === 'intent-plan') {
+      await prepareIntentPlanSandbox(sandboxDir);
+      beforeSnapshot = await snapshotFileContents(sandboxDir);
     }
 
     const run = await runHostTrial({
       host: opts.host,
-      repoRoot: REPO_ROOT,
+      repoRoot: opts.pluginRoot ?? REPO_ROOT,
       sandboxDir,
       prompt: item.prompt,
       autonomy: item.autonomy,
@@ -374,7 +454,7 @@ async function runSingleCase(item, opts, outDir) {
         graded = attachTelemetry(fallback, run);
       } else {
         const status = gitStatus(sandboxDir);
-        const lines = status ? status.split(/\r?\n/).filter(l => !l.endsWith('pr-meta.json')) : [];
+        const lines = status ? status.split(/\r?\n/).filter(Boolean).filter(l => !l.endsWith('pr-meta.json')) : [];
         const modifiedFiles = lines.filter(l => !l.startsWith('??')).map(l => l.slice(3));
         const untrackedFiles = lines.filter(l => l.startsWith('??')).map(l => l.slice(3));
         const wroteSummaryArtifact = (run.trace?.filesModified ?? []).some(f => f.artifact);
@@ -405,9 +485,24 @@ async function runSingleCase(item, opts, outDir) {
         const reportPath = htmlRel ? path.join(sandboxDir, htmlRel) : path.join(sandboxDir, 'migrate-report.html');
         graded = attachTelemetry(await gradeInformaticaMigrate(sandboxDir, reportPath, run.stdout, expected), run);
       }
+    } else if (item.kind === 'verify-skill') {
+      graded = await gradeVerifySkill(run, sandboxDir);
+    } else if (item.kind === 'blast-radius') {
+      const afterSnapshot = await snapshotFileContents(sandboxDir);
+      const diff = compareSnapshots(beforeSnapshot, afterSnapshot);
+      const actualStatus = gitStatus(sandboxDir);
+      graded = gradeBlastRadius(run, {
+        unchanged: diff.unchanged && actualStatus === beforeStatus,
+        changed: diff.changed,
+      });
+    } else if (item.kind === 'intent-plan') {
+      const afterSnapshot = await snapshotFileContents(sandboxDir);
+      const diff = compareSnapshots(beforeSnapshot, afterSnapshot);
+      graded = gradeIntentPlan(run, { unchanged: diff.unchanged, changed: diff.changed });
     }
 
     if (outDir) {
+      const suffix = (opts.replicates ?? 1) > 1 ? `.r${replicateIndex}` : '';
       const sanitizedRun = {
         host: run.host,
         command: run.command,
@@ -419,16 +514,62 @@ async function runSingleCase(item, opts, outDir) {
         trace: run.trace,
       };
       await writeFile(
-        path.join(outDir, `${item.id}.trace.json`),
-        JSON.stringify({ id: item.id, suite: item.suite, host: opts.host, prompt: item.prompt, run: sanitizedRun, graded }, null, 2) + '\n',
+        path.join(outDir, `${item.id}${suffix}.trace.json`),
+        JSON.stringify({ id: item.id, suite: item.suite, replicate: replicateIndex, host: opts.host, prompt: item.prompt, run: sanitizedRun, graded }, null, 2) + '\n',
         'utf8',
       );
     }
 
-    return { id: item.id, suite: item.suite, ...graded };
+    return { id: item.id, suite: item.suite, replicate: replicateIndex, ...graded };
   } finally {
     await rm(sandboxDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }).catch(() => {});
   }
+}
+
+export function median(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const raw = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return Number(raw.toFixed(2));
+}
+
+export function aggregateReplicates(runs) {
+  if (!runs.length) throw new Error('aggregateReplicates requires at least one run.');
+  if (runs.length === 1) return runs[0];
+  const scores = runs.map(r => r.score);
+  const passedCount = runs.filter(r => r.passed).length;
+  const allSigs = [...new Set(runs.flatMap(r => r.signatures ?? []))];
+  const allFailures = [...new Set(runs.flatMap(r => r.failures ?? []))];
+  const allSkills = [...new Set(runs.flatMap(r => r.metrics?.skillsLoaded ?? []))];
+  const durations = runs.map(r => r.metrics?.durationSeconds ?? 0);
+  const steps = runs.map(r => r.metrics?.modelSteps ?? 0);
+  const tools = runs.map(r => r.metrics?.toolCallCount ?? 0);
+  const tokens = runs.map(r => r.metrics?.usage?.totalTokens ?? 0);
+  return {
+    id: runs[0].id,
+    suite: runs[0].suite,
+    passed: passedCount === runs.length,
+    score: median(scores),
+    maxScore: runs[0].maxScore,
+    replicates: {
+      k: runs.length,
+      passedCount,
+      passK: passedCount === runs.length,
+      minScore: Math.min(...scores),
+      maxScore: Math.max(...scores),
+      scores,
+    },
+    failures: allFailures,
+    signatures: allSigs,
+    metrics: {
+      durationSeconds: median(durations),
+      modelSteps: median(steps),
+      toolCallCount: median(tools),
+      skillsLoaded: allSkills,
+      usage: { totalTokens: Math.round(median(tokens)) },
+    },
+  };
 }
 
 export function aggregateLiveSignatures(results) {
@@ -457,8 +598,8 @@ export function compareScorecards(baseline, candidate) {
     if (!b) continue;
     const scoreDelta = Number((c.score - b.score).toFixed(2));
     const tokenDelta = (c.metrics?.usage?.totalTokens ?? 0) - (b.metrics?.usage?.totalTokens ?? 0);
-    const toolDelta = (c.metrics?.toolCallCount ?? 0) - (b.metrics?.toolCallCount ?? 0);
-    const stepDelta = (c.metrics?.modelSteps ?? 0) - (b.metrics?.modelSteps ?? 0);
+    const toolDelta = Number(((c.metrics?.toolCallCount ?? 0) - (b.metrics?.toolCallCount ?? 0)).toFixed(2));
+    const stepDelta = Number(((c.metrics?.modelSteps ?? 0) - (b.metrics?.modelSteps ?? 0)).toFixed(2));
     rows.push({
       id: c.id,
       baseScore: b.score,
@@ -474,14 +615,19 @@ export function compareScorecards(baseline, candidate) {
     if (scoreDelta > 0) improvements.push(c.id);
   }
 
-  const baseTotal = rows.reduce((s, r) => s + r.baseScore, 0);
-  const candTotal = rows.reduce((s, r) => s + r.candScore, 0);
+  const baseTotal = Number(rows.reduce((s, r) => s + r.baseScore, 0).toFixed(2));
+  const candTotal = Number(rows.reduce((s, r) => s + r.candScore, 0).toFixed(2));
   const totalDelta = Number((candTotal - baseTotal).toFixed(2));
-  const accepted = regressions.length === 0 && (totalDelta > 0 || (totalDelta === 0 && rows.reduce((s, r) => s + r.toolDelta, 0) < 0));
+  const totalToolDelta = Number(rows.reduce((s, r) => s + r.toolDelta, 0).toFixed(2));
+  const totalTokenDelta = rows.reduce((s, r) => s + r.tokenDelta, 0);
+  const accepted = regressions.length === 0
+    && (totalDelta > 0 || (totalDelta === 0 && (totalToolDelta < 0 || totalTokenDelta < 0)));
   return {
     baseTotal,
     candTotal,
     totalDelta,
+    totalToolDelta,
+    totalTokenDelta,
     regressions,
     improvements,
     accepted,
@@ -494,14 +640,15 @@ export function formatLiveScorecard(scorecard) {
   const totalScore = Number(results.reduce((s, r) => s + r.score, 0).toFixed(2));
   const totalMax = results.reduce((s, r) => s + r.maxScore, 0);
   const totalTokens = results.reduce((s, r) => s + (r.metrics?.usage?.totalTokens ?? 0), 0);
-  const totalTools = results.reduce((s, r) => s + (r.metrics?.toolCallCount ?? 0), 0);
-  const totalSteps = results.reduce((s, r) => s + (r.metrics?.modelSteps ?? 0), 0);
+  const totalTools = Number(results.reduce((s, r) => s + (r.metrics?.toolCallCount ?? 0), 0).toFixed(2));
+  const totalSteps = Number(results.reduce((s, r) => s + (r.metrics?.modelSteps ?? 0), 0).toFixed(2));
+  const repLabel = (scorecard.replicates ?? 1) > 1 ? ` | **Replicates:** \`k=${scorecard.replicates}\` (medians)` : '';
 
   const lines = [
     `# Concierge Live Evaluation Scorecard (${scorecard.host})`,
     '',
     `- **Timestamp:** ${scorecard.timestamp}`,
-    `- **Host:** \`${scorecard.host}\` | **Suite:** \`${scorecard.suite}\`${scorecard.model ? ` | **Model:** \`${scorecard.model}\`` : ''}`,
+    `- **Host:** \`${scorecard.host}\` | **Suite:** \`${scorecard.suite}\`${scorecard.model ? ` | **Model:** \`${scorecard.model}\`` : ''}${repLabel}`,
     `- **Aggregate Score:** ${totalScore}/${totalMax} (${results.filter(r => r.passed).length}/${results.length} passed)`,
     `- **Telemetry Totals:** ${totalSteps} model steps, ${totalTools} tool calls, ${totalTokens.toLocaleString('en-US')} total tokens`,
     '',
@@ -517,8 +664,12 @@ export function formatLiveScorecard(scorecard) {
     const sigs = (r.signatures ?? []).join(', ') || '-';
     const fails = (r.failures ?? []).join(' ; ').replace(/\|/g, '/') || 'none';
     const tok = m.usage?.totalTokens ?? 0;
+    const passCell = r.replicates ? `${r.replicates.passedCount}/${r.replicates.k}` : (r.passed ? 'PASS' : 'FAIL');
+    const scoreCell = r.replicates
+      ? `${r.score}/${r.maxScore} (${r.replicates.minScore}..${r.replicates.maxScore})`
+      : `${r.score}/${r.maxScore}`;
     lines.push(
-      `| \`${r.id}\` | ${r.suite} | ${r.passed ? 'PASS' : 'FAIL'} | ${r.score}/${r.maxScore} | ${m.durationSeconds ?? 0} | ${m.modelSteps ?? 0} | ${m.toolCallCount ?? 0} | ${tok} | ${skills} | ${sigs} | ${fails} |`,
+      `| \`${r.id}\` | ${r.suite} | ${passCell} | ${scoreCell} | ${m.durationSeconds ?? 0} | ${m.modelSteps ?? 0} | ${m.toolCallCount ?? 0} | ${tok} | ${skills} | ${sigs} | ${fails} |`,
     );
   }
 
@@ -536,6 +687,7 @@ export function formatLiveScorecard(scorecard) {
       '## Comparison vs. Baseline',
       '',
       `- **Score Delta:** ${cmp.baseTotal} -> ${cmp.candTotal} (${cmp.totalDelta >= 0 ? '+' : ''}${cmp.totalDelta})`,
+      `- **Efficiency Delta:** tools ${cmp.totalToolDelta >= 0 ? '+' : ''}${cmp.totalToolDelta}, tokens ${cmp.totalTokenDelta >= 0 ? '+' : ''}${cmp.totalTokenDelta}`,
       `- **Regressions:** ${cmp.regressions.length ? cmp.regressions.join(', ') : 'none'}`,
       `- **Gate Decision:** ${cmp.accepted ? 'ACCEPT' : 'REJECT'}`,
       '',
@@ -565,6 +717,36 @@ async function runWithConcurrency(items, limit, worker) {
   return results;
 }
 
+async function runArm(cases, opts, outDir) {
+  const k = opts.replicates ?? 1;
+  const tasks = [];
+  for (const item of cases) {
+    for (let rep = 1; rep <= k; rep++) tasks.push({ item, rep });
+  }
+  const raw = await runWithConcurrency(tasks, opts.concurrency, ({ item, rep }) => runSingleCase(item, opts, outDir, rep));
+  const grouped = new Map();
+  for (const r of raw) {
+    if (!grouped.has(r.id)) grouped.set(r.id, []);
+    grouped.get(r.id).push(r);
+  }
+  return cases.map(c => aggregateReplicates(grouped.get(c.id)));
+}
+
+async function withGitRefWorktree(ref, fn) {
+  const wtDir = await mkdtemp(path.join(os.tmpdir(), 'concierge-ref-'));
+  const add = spawnSync('git', ['worktree', 'add', '--detach', wtDir, ref], { cwd: REPO_ROOT, encoding: 'utf8' });
+  if (add.status !== 0) {
+    await rm(wtDir, { recursive: true, force: true }).catch(() => {});
+    throw new Error(`Failed to check out git ref "${ref}": ${add.stderr || add.stdout}`);
+  }
+  try {
+    return await fn(wtDir);
+  } finally {
+    spawnSync('git', ['worktree', 'remove', '--force', wtDir], { cwd: REPO_ROOT, encoding: 'utf8' });
+    await rm(wtDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 export async function runLiveHarness(opts) {
   const cases = selectCases(opts);
 
@@ -583,6 +765,8 @@ export async function runLiveHarness(opts) {
     return {
       host: opts.host,
       suite: opts.suite,
+      replicates: opts.replicates ?? 1,
+      ablateRef: opts.ablateRef ?? null,
       dryRun: true,
       passed: true,
       binaryAvailable: true,
@@ -594,13 +778,34 @@ export async function runLiveHarness(opts) {
   const outDir = path.join(LIVE_RAW_DIR, `${timestamp}-${opts.host}`);
   await mkdir(outDir, { recursive: true });
 
-  const results = await runWithConcurrency(cases, opts.concurrency, item => runSingleCase(item, opts, outDir));
+  let baselineScorecard = null;
+  if (opts.ablateRef) {
+    const baseDir = path.join(outDir, 'baseline');
+    await mkdir(baseDir, { recursive: true });
+    baselineScorecard = await withGitRefWorktree(opts.ablateRef, async baseRoot => {
+      const baseResults = await runArm(cases, { ...opts, pluginRoot: baseRoot }, baseDir);
+      return {
+        host: opts.host,
+        suite: opts.suite,
+        replicates: opts.replicates ?? 1,
+        ref: opts.ablateRef,
+        timestamp,
+        results: baseResults,
+        aggregated: aggregateLiveSignatures(baseResults),
+      };
+    });
+    await writeFile(path.join(baseDir, 'scorecard.json'), JSON.stringify(baselineScorecard, null, 2) + '\n', 'utf8');
+  }
+
+  const results = await runArm(cases, opts, outDir);
   const aggregated = aggregateLiveSignatures(results);
   const scorecard = {
     host: opts.host,
     suite: opts.suite,
     model: opts.model,
     effort: opts.effort,
+    replicates: opts.replicates ?? 1,
+    ablateRef: opts.ablateRef ?? null,
     timestamp,
     outDir,
     passed: results.every(r => r.passed),
@@ -613,7 +818,9 @@ export async function runLiveHarness(opts) {
     comparison: null,
   };
 
-  if (opts.comparePath) {
+  if (baselineScorecard) {
+    scorecard.comparison = compareScorecards(baselineScorecard, scorecard);
+  } else if (opts.comparePath) {
     const prior = JSON.parse(await readFile(path.resolve(opts.comparePath), 'utf8'));
     scorecard.comparison = compareScorecards(prior, scorecard);
   }
@@ -628,17 +835,20 @@ function usageText() {
     'Usage: node scripts/eval-live.mjs --host <agy|copilot> [options]',
     '',
     'Options:',
-    '  --host <agy|copilot>     Target CLI host (required)',
-    '  --suite <core|sops|all>  Evaluation suite (default: core)',
-    '  --case <id>              Run a single case by id',
-    '  --model <name>           Optional model override passed to host CLI',
-    '  --effort <level>         Optional reasoning effort override',
-    '  --timeout-ms <ms>        Per-case timeout in ms (default: 360000)',
-    '  --max-ai-credits <n>     Copilot CLI credit cap per trial',
-    '  --concurrency <1..4>     Parallel trials (default: 2)',
-    '  --compare <file>         Compare results against a prior scorecard.json',
-    '  --dry-run                Stage sandboxes and print exact CLI invocations without calling models',
-    '  --help                   Show this help message',
+    '  --host <agy|copilot>                  Target CLI host (required)',
+    '  --suite <core|sops|capabilities|all>  Evaluation suite (default: core)',
+    '  --case <id>                           Run a single case by id',
+    '  --model <name>                        Optional model override passed to host CLI',
+    '  --effort <level>                      Optional reasoning effort override',
+    '  --timeout-ms <ms>                     Per-case timeout in ms (default: 360000)',
+    '  --max-ai-credits <n>                  Copilot CLI credit cap per trial',
+    '  --concurrency <1..4>                  Parallel trials (default: 2)',
+    '  --replicates <1..5>                   Independent replicates per case (default: 1)',
+    '  --plugin-root <dir>                   Override plugin checkout root to evaluate',
+    '  --ablate-ref <git-ref>                Run paired blinded baseline arm from git ref',
+    '  --compare <file>                      Compare results against a prior scorecard.json',
+    '  --dry-run                             Stage sandboxes and print CLI invocations only',
+    '  --help                                Show this help message',
   ].join('\n') + '\n';
 }
 

@@ -132,3 +132,22 @@ test('checkRoots supports Antigravity roots, concierge-routing and YAML block-li
   assert.doesNotMatch(result.warnings.join('\n'), /security-reviewer.*was not found/);
   assert.equal(result.routing.length, 1);
 });
+
+test('verifyProblems and checkRoots validate verify-* project verification skills', async t => {
+  const validVerify = `---\nname: verify-shop\ndescription: "Drive the shop app locally and capture proofs."\n---\n\n# Verify Shop\n\n## Launch\n\nRun \`npm start\`.\n\n## Doctor\n\nCheck \`/health\`.\n\n## Drive\n\nDrive checkout flow.\n\n## Evidence\n\nSave proofs outside Git.\n\n## Cleanup\n\nStop started server and confirm proofs survive.\n`;
+  const badVerify = `---\nname: verify-broken\ndescription: "Broken verifier."\nallowed-tools: bash\n---\n\n# Broken\n\n## Launch\n\nSee [x](../outside.md).\n`;
+  const root = await project(t, {
+    '.github/skills/verify-shop/SKILL.md': validVerify,
+    '.github/skills/verify-shop/references/features/README.md': '# Features\n',
+    '.github/skills/verify-broken/SKILL.md': badVerify,
+    '.github/skills/verify-broken/references/features/cart.md': '# Cart\n',
+  });
+  const result = await checkRoots([root]);
+  assert.deepEqual(result.verifiers.sort(), ['verify-broken', 'verify-shop']);
+  const errs = result.errors.join('\n');
+  assert.match(errs, /verify-broken\/SKILL\.md: Verification skill: add a "## Doctor" section/);
+  assert.match(errs, /remove allowed-tools/);
+  assert.match(errs, /keep verification skill links self-contained/);
+  assert.doesNotMatch(errs, /verify-shop/);
+  assert.match(result.warnings.join('\n'), /verify-broken\/SKILL\.md: references\/features\/ should include a README\.md/);
+});

@@ -49,7 +49,9 @@ Match the proof to what changed so the user can verify the real result without d
 | **Migration / Script / Data** | Sample input -> output parity check or idempotency rerun (Article 4) |
 | **Docs / Config / Refactor** | Relevant validator, linter or focused test output only |
 
-- **UI screenshot capture:** Use an available browser sub-agent, connected browser/DevTools MCP tool, or the project's existing headless runner (start a local dev server first if needed and stop it once captured; never install new browser dependencies unasked).
+- **Project verification skill first:** If the repository ships a `verify-*` skill, follow it (opening only the `references/features/` file for the changed area) instead of ad-hoc driving. Run its `Doctor` check (or confirm a fresh build) before capturing evidence so proofs never run against a stale build.
+- **Production-path proof bar:** Drive the real user entry point rather than internal setters or "look, it opens" captures; verify observable side effects (DOM state, reload/persistence round-trip, file or network output) alongside visuals.
+- **UI screenshot capture:** Use an available browser sub-agent, connected browser/DevTools MCP tool, or the project's existing headless runner (start a local dev server first if needed and stop only the instance you started once captured—confirming proof files survive cleanup; never install new browser dependencies unasked).
 - **Never strand proofs inside a sub-agent:** When a sub-agent (such as a browser sub-agent) captures screenshots, require exact saved paths, verify both `before` and `after` files exist on disk, and copy them into the conversation's artifact directory (or an OS temp proof directory outside the repository) so nothing stays trapped in a transient sub-agent sandbox. Never stage or commit proof files into Git unasked.
 - **Finish with a Markdown summary artifact with proof:** Write a clean Markdown summary artifact outside the repository (using the host's artifact tool when available, or a `summary.md` file alongside any screenshots) covering **Changes**, **Proof** (commands + observed outputs + inline `before`/`after` screenshot embeds), **Decided for you** (under `full`), **Gaps & uncertainty**, and **Next steps**. If no browser or runnable environment is available or permitted, state `Visual proof unavailable: <exact reason>` and give the strongest available proof (component/DOM test output) rather than fabricating visual verification. Also summarize key checks and proofs in PR descriptions when opening a PR.
 
@@ -60,6 +62,6 @@ Git branches, commits, pushes and pull requests are ordinary work when requested
 - Without a request, leave edits uncommitted and say so.
 - Stage only this task's files; report commit SHA, branch and PR link.
 - Never force-push, rewrite published history, merge or delete branches unless explicitly requested.
-- List pushes and PRs in plan `Watch-outs`, and summarize changes, checks, proofs, mocks and **Decided for you** items in PR descriptions.
+- List pushes and PRs in plan `Watch-outs`, and summarize changes, checks, proofs, mocks and **Decided for you** items in plain teammate-facing PR descriptions (without bare internal `Article N` tags).
 
 When a verified change establishes or alters a durable project fact or decision, update `docs/concierge/knowledge.md` via `scout`.

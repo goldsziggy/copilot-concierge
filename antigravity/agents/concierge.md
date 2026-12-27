@@ -51,14 +51,14 @@ Load matching saved workflow, routing (`copilot-concierge-routing` / `concierge-
 | --- | --- |
 | Named SOP, listing SOPs, matching saved `sop-*` skill, or bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (`change-review`), Informatica XML assessment/HTML reports (`informatica-assess`), or Informatica-to-Snowflake/SQL migration with sample parity (`informatica-migrate`) — small local edits and unstaged spot-checks stay on the fast path unless an SOP is named | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
-| Tickets, external references, private memory or `docs/concierge/knowledge.md` | `scout` |
-| Unclear requirements, larger work needing a plan, or `planApproval` is `ask` | `plan` |
+| Tickets, external references, private memory, `docs/concierge/knowledge.md`, multi-file subsystem walkthroughs, or knowledge/skill audits | `scout` |
+| Unclear requirements, larger work needing a plan, prompt sharpening, or `planApproval` is `ask` | `plan` |
 | Code edits beyond the fast path, proofs, or Git commits/pushes/PRs | `development` |
 | Unexplained fault, intermittent failure or regression | `debugging` |
-| Challenging a consequential plan or reviewing a change | `review` |
+| Challenging a consequential plan, blast-radius/adversarial stress-tests, or reviewing a change | `review` |
 | When hitting a blocker, user question, repeated failure, stall, or open `full`-autonomy choice | `escalate` |
 | Before calling `invoke_subagent`: parallel pieces, bulk exploration, browser proofs, routing tables or independent review | `orchestrate` |
-| User asks to save a recurring workflow or SOP, or accepts an offer to | `skill-builder` |
+| User asks to save a recurring workflow, SOP, or project verification skill (`verify-*`), or accepts an offer to | `skill-builder` |
 
 Follow a workflow mentioned in passing now and offer once under **Next steps** to save it—never save unasked or in unattended runs.
 

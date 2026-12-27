@@ -42,6 +42,7 @@ Then start a fresh session (`copilot --agent copilot-concierge:concierge` or `ag
 - Folder name and `name` field must match (`a-z`, `0-9`, `-`, max 64 chars).
 - Keep skills self-contained (no `../` links) and never reuse Concierge's 10 shipped skill names (checked automatically by [check-custom.mjs](../scripts/check-custom.mjs)).
 - **SOPs** are skills named `sop-<title>` whose description starts with `SOP:` and whose body has `## Steps` (numbered from 1), `## Done when` (`- ` items), and `## Reply`. See [examples/custom/.github/skills/sop-release/SKILL.md](../examples/custom/.github/skills/sop-release/SKILL.md) and [skills/sops/SKILL.md](../skills/sops/SKILL.md). A saved `sop-change-review` replaces Concierge's bundled `change-review` example.
+- **Project verification skills** are skills named `verify-<app>` with `## Launch`, `## Doctor`, `## Drive`, `## Evidence`, and `## Cleanup` sections (plus an optional scoped `references/features/` map), checked by [check-custom.mjs](../scripts/check-custom.mjs) (`verifyProblems`).
 - Steps in SOPs and custom skills can cite Concierge's eleven numbered Articles by number (for example `Article 1` or `Article 5`; see [skills/constitution/SKILL.md](../skills/constitution/SKILL.md)).
 
 ## Routing charters
