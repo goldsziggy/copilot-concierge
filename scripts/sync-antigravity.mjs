@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
-import { copyFile, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { copyEntry } from './lib/package.mjs';
+import { copyEntry, GAME_DIRECTOR_DIR } from './lib/package.mjs';
 
 // Shared skills copied byte-for-byte from root skills/ into antigravity/skills/.
 // Host-specific skills (orchestrate, skill-builder) live directly
@@ -19,9 +19,34 @@ export const SHARED_ANTIGRAVITY_SKILLS = Object.freeze([
   'sops',
 ]);
 
-export const SHARED_ANTIGRAVITY_FILES = Object.freeze([
-  ['assets/concierge-copilot.png', 'antigravity/assets/logo.png'],
+export const CORE_SKILLS = Object.freeze([
+  ...SHARED_ANTIGRAVITY_SKILLS,
+  'orchestrate',
+  'skill-builder',
+].sort());
+
+// Game-specific skills authored under plugins/game-director/skills/ and synced into
+// plugins/game-director/antigravity/skills/ alongside the synced core zstack skills.
+export const GAME_DIRECTOR_SKILLS = Object.freeze([
+  'engine-godot',
+  'engine-threejs',
+  'engine-unity',
+  'engine-unreal',
+  'game-architecture',
+  'game-design',
+  'game-economy-and-loops',
+  'game-feel-and-levels',
+  'sop-balance-pass',
+  'sop-perf-audit',
+  'sop-reference-study',
+  'sop-vertical-slice',
 ]);
+
+export const SHARED_ANTIGRAVITY_FILES = Object.freeze([
+  ['assets/ziggy-logo.png', 'antigravity/assets/logo.png'],
+]);
+
+async function exists(file) { try { await access(file); return true; } catch { return false; } }
 
 async function listFiles(dir, base = dir) {
   const entries = [];
@@ -41,35 +66,95 @@ function normalizeTextComparison(rel, bytes) {
     : bytes;
 }
 
+async function compareDir(srcDir, dstDir, srcLabel, dstLabel, drift) {
+  let srcFiles;
+  let dstFiles;
+  try { srcFiles = await listFiles(srcDir); } catch (error) { drift.push(`${srcLabel}: ${error.message}`); return; }
+  try { dstFiles = await listFiles(dstDir); } catch { drift.push(`${dstLabel}: missing (run npm run sync:antigravity)`); return; }
+  if (srcFiles.join('\n') !== dstFiles.join('\n')) {
+    drift.push(`${dstLabel}: file list differs from ${srcLabel} (run npm run sync:antigravity)`);
+    return;
+  }
+  for (const rel of srcFiles) {
+    const a = normalizeTextComparison(rel, await readFile(path.join(srcDir, rel)));
+    const b = normalizeTextComparison(rel, await readFile(path.join(dstDir, rel)));
+    if (!a.equals(b)) drift.push(`${dstLabel}/${rel}: differs from ${srcLabel}/${rel} (run npm run sync:antigravity)`);
+  }
+}
+
+async function compareFile(srcFile, dstFile, srcLabel, dstLabel, drift) {
+  try {
+    const a = await readFile(srcFile);
+    const b = await readFile(dstFile);
+    if (!a.equals(b)) drift.push(`${dstLabel}: differs from ${srcLabel} (run npm run sync:antigravity)`);
+  } catch {
+    drift.push(`${dstLabel}: missing (run npm run sync:antigravity)`);
+  }
+}
+
 export async function compareSharedAntigravity(root) {
   const drift = [];
   for (const skill of SHARED_ANTIGRAVITY_SKILLS) {
-    const srcDir = path.join(root, 'skills', skill);
-    const dstDir = path.join(root, 'antigravity', 'skills', skill);
-    let srcFiles;
-    let dstFiles;
-    try { srcFiles = await listFiles(srcDir); } catch (error) { drift.push(`skills/${skill}: ${error.message}`); continue; }
-    try { dstFiles = await listFiles(dstDir); } catch { drift.push(`antigravity/skills/${skill}: missing (run npm run sync:antigravity)`); continue; }
-    if (srcFiles.join('\n') !== dstFiles.join('\n')) {
-      drift.push(`antigravity/skills/${skill}: file list differs from skills/${skill} (run npm run sync:antigravity)`);
-      continue;
-    }
-    for (const rel of srcFiles) {
-      const a = normalizeTextComparison(rel, await readFile(path.join(srcDir, rel)));
-      const b = normalizeTextComparison(rel, await readFile(path.join(dstDir, rel)));
-      if (!a.equals(b)) drift.push(`antigravity/skills/${skill}/${rel}: differs from skills/${skill}/${rel} (run npm run sync:antigravity)`);
-    }
+    await compareDir(
+      path.join(root, 'skills', skill),
+      path.join(root, 'antigravity', 'skills', skill),
+      `skills/${skill}`,
+      `antigravity/skills/${skill}`,
+      drift,
+    );
   }
   for (const [srcRel, dstRel] of SHARED_ANTIGRAVITY_FILES) {
-    try {
-      const a = await readFile(path.join(root, srcRel));
-      const b = await readFile(path.join(root, dstRel));
-      if (!a.equals(b)) drift.push(`${dstRel}: differs from ${srcRel} (run npm run sync:antigravity)`);
-    } catch {
-      drift.push(`${dstRel}: missing (run npm run sync:antigravity)`);
+    await compareFile(path.join(root, srcRel), path.join(root, dstRel), srcRel, dstRel, drift);
+  }
+
+  const gdRoot = path.join(root, GAME_DIRECTOR_DIR);
+  if (await exists(gdRoot)) {
+    for (const skill of CORE_SKILLS) {
+      await compareDir(
+        path.join(root, 'skills', skill),
+        path.join(gdRoot, 'skills', skill),
+        `skills/${skill}`,
+        `${GAME_DIRECTOR_DIR}/skills/${skill}`,
+        drift,
+      );
+      await compareDir(
+        path.join(root, 'antigravity', 'skills', skill),
+        path.join(gdRoot, 'antigravity', 'skills', skill),
+        `antigravity/skills/${skill}`,
+        `${GAME_DIRECTOR_DIR}/antigravity/skills/${skill}`,
+        drift,
+      );
     }
+    for (const skill of GAME_DIRECTOR_SKILLS) {
+      await compareDir(
+        path.join(gdRoot, 'skills', skill),
+        path.join(gdRoot, 'antigravity', 'skills', skill),
+        `${GAME_DIRECTOR_DIR}/skills/${skill}`,
+        `${GAME_DIRECTOR_DIR}/antigravity/skills/${skill}`,
+        drift,
+      );
+    }
+    await compareFile(
+      path.join(root, 'assets/ziggy-logo.png'),
+      path.join(gdRoot, 'antigravity/assets/logo.png'),
+      'assets/ziggy-logo.png',
+      `${GAME_DIRECTOR_DIR}/antigravity/assets/logo.png`,
+      drift,
+    );
   }
   return drift;
+}
+
+async function syncVersion(manifestPath, version) {
+  try {
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    if (manifest.version !== version) {
+      manifest.version = version;
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
 }
 
 export async function syncAntigravity(root) {
@@ -85,17 +170,40 @@ export async function syncAntigravity(root) {
     await mkdir(path.dirname(dst), { recursive: true });
     await copyFile(path.join(root, srcRel), dst);
   }
-  const agyManifestPath = path.join(root, 'antigravity', 'plugin.json');
-  try {
-    const agyManifest = JSON.parse(await readFile(agyManifestPath, 'utf8'));
-    if (agyManifest.version !== copilotManifest.version) {
-      agyManifest.version = copilotManifest.version;
-      await writeFile(agyManifestPath, `${JSON.stringify(agyManifest, null, 2)}\n`);
+  await syncVersion(path.join(root, 'antigravity', 'plugin.json'), copilotManifest.version);
+
+  let companionSynced = 0;
+  const gdRoot = path.join(root, GAME_DIRECTOR_DIR);
+  if (await exists(gdRoot)) {
+    for (const skill of CORE_SKILLS) {
+      const dstCopilot = path.join(gdRoot, 'skills', skill);
+      await rm(dstCopilot, { recursive: true, force: true });
+      await copyEntry(path.join(root, 'skills', skill), dstCopilot);
+
+      const dstAgy = path.join(gdRoot, 'antigravity', 'skills', skill);
+      await rm(dstAgy, { recursive: true, force: true });
+      await copyEntry(path.join(root, 'antigravity', 'skills', skill), dstAgy);
+      companionSynced++;
     }
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    for (const skill of GAME_DIRECTOR_SKILLS) {
+      const dstAgy = path.join(gdRoot, 'antigravity', 'skills', skill);
+      await rm(dstAgy, { recursive: true, force: true });
+      await copyEntry(path.join(gdRoot, 'skills', skill), dstAgy);
+      companionSynced++;
+    }
+    const gdLogo = path.join(gdRoot, 'antigravity', 'assets', 'logo.png');
+    await mkdir(path.dirname(gdLogo), { recursive: true });
+    await copyFile(path.join(root, 'assets/ziggy-logo.png'), gdLogo);
+    await syncVersion(path.join(gdRoot, 'plugin.json'), copilotManifest.version);
+    await syncVersion(path.join(gdRoot, 'antigravity', 'plugin.json'), copilotManifest.version);
   }
-  return { skills: SHARED_ANTIGRAVITY_SKILLS.length, files: SHARED_ANTIGRAVITY_FILES.length, version: copilotManifest.version };
+
+  return {
+    skills: SHARED_ANTIGRAVITY_SKILLS.length,
+    files: SHARED_ANTIGRAVITY_FILES.length,
+    companionSkills: companionSynced,
+    version: copilotManifest.version,
+  };
 }
 
 function isEntrypoint(url, argv1 = process.argv[1]) {
@@ -108,7 +216,8 @@ if (isEntrypoint(import.meta.url)) {
   const root = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
   try {
     const result = await syncAntigravity(root);
-    console.log(`Synced ${result.skills} shared skills and ${result.files} asset(s) to antigravity/ (version ${result.version}).`);
+    const companionMsg = result.companionSkills ? ` + ${result.companionSkills} game-director skills` : '';
+    console.log(`Synced ${result.skills} shared skills${companionMsg} and ${result.files} asset(s) (version ${result.version}).`);
   } catch (error) {
     console.error(`Sync failed: ${error.message}`);
     process.exitCode = 1;

@@ -21,7 +21,7 @@ async function convertMarkdown(directory, eol) {
 }
 
 async function fixture(t, eol = '\n') {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'concierge-validate-'));
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'zstack-validate-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await copyPackage(root, directory);
   if (eol !== '\n') await convertMarkdown(directory, eol);
@@ -49,18 +49,18 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   assert.match(runValidate(dir).stderr, /marketplace\.json differs/);
   await writeFile(catalogFile, catalogOrig);
 
-  // Narrowed concierge tools
-  const conciergeFile = path.join(dir, 'com.github.copilot/agents/concierge.agent.md');
-  const conciergeOrig = await readFile(conciergeFile, 'utf8');
-  await writeFile(conciergeFile, conciergeOrig.replace('user-invocable: true', 'user-invocable: true\ntools: [view]'));
-  assert.match(runValidate(dir).stderr, /concierge must not restrict tools/);
-  await writeFile(conciergeFile, conciergeOrig);
+  // Narrowed ziggy tools
+  const ziggyFile = path.join(dir, 'com.github.copilot/agents/ziggy.agent.md');
+  const ziggyOrig = await readFile(ziggyFile, 'utf8');
+  await writeFile(ziggyFile, ziggyOrig.replace('user-invocable: true', 'user-invocable: true\ntools: [view]'));
+  assert.match(runValidate(dir).stderr, /ziggy must not restrict tools/);
+  await writeFile(ziggyFile, ziggyOrig);
 
   // Second shipped agent
   const extraAgent = path.join(dir, 'com.github.copilot/agents/reviewer.agent.md');
-  await writeFile(extraAgent, conciergeOrig.replace('name: concierge', 'name: reviewer'));
+  await writeFile(extraAgent, ziggyOrig.replace('name: ziggy', 'name: reviewer'));
   const second = runValidate(dir).stderr;
-  assert.match(second, /Concierge ships one agent/);
+  assert.match(second, /Ziggy ships one agent/);
   assert.match(second, /Expected 1 agent; found 2/);
   await rm(extraAgent);
 
@@ -103,7 +103,7 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   const readmeOrig = await readFile(readmeFile, 'utf8');
   await writeFile(readmeFile, readmeOrig.replace('references/install.md', 'references/install.md#nonexistent-section'));
   assert.match(runValidate(dir).stderr, /missing Markdown anchor #nonexistent-section/);
-  await writeFile(readmeFile, readmeOrig.replace('assets/concierge-copilot.png', 'assets/missing-logo.png'));
+  await writeFile(readmeFile, readmeOrig.replace('assets/ziggy-logo.png', 'assets/missing-logo.png'));
   assert.match(runValidate(dir).stderr, /missing local image assets\/missing-logo\.png/);
   await writeFile(readmeFile, readmeOrig + '\n<img src="https://example.com/ok.png" alt="ext">\n');
   assert.equal(runValidate(dir).status, 0);

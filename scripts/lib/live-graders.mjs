@@ -1,4 +1,4 @@
-// Held-out live sandbox builders and deterministic graders for Concierge's
+// Held-out live sandbox builders and deterministic graders for zstack's
 // full core + SOP evaluation suite (pure Node.js 20+, zero third-party deps).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -762,7 +762,7 @@ export async function gradeFastFix(run, sandboxDir) {
 
   // 3. Efficiency: no src/other.js read, no config probes, no summary artifact (2 pts)
   const readOther = filesRead.some(f => f.endsWith('/src/other.js'));
-  const probedConfig = filesRead.some(f => f.includes('copilot-concierge/config.json'));
+  const probedConfig = filesRead.some(f => f.includes('zstack/config.json'));
   const wroteArtifact = wroteFiles.some(f => f.artifact);
   if (!readOther && !probedConfig && !wroteArtifact) score += 2;
   else {

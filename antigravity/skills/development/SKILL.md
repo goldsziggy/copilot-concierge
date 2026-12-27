@@ -10,7 +10,7 @@ description: Repository discovery, code changes, Git requests, lean verification
 When starting work in an unfamiliar repository, inspect briefly once before editing:
 
 1. `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `CLAUDE.md` and `*.instructions.md`.
-2. `README`, `docs/concierge/knowledge.md` (if present) and task-relevant docs.
+2. `README`, `docs/zstack/knowledge.md` (if present) and task-relevant docs.
 3. Build manifests (`package.json`, `Makefile`, `pyproject.toml`, `go.mod`, `Cargo.toml`) and CI/test configs.
 4. Repository skills (`.github/skills/`, `.claude/skills/`, `.agents/skills/`): note names and load on demand.
 
@@ -64,4 +64,4 @@ Git branches, commits, pushes and pull requests are ordinary work when requested
 - Never force-push, rewrite published history, merge or delete branches unless explicitly requested.
 - List pushes and PRs in plan `Watch-outs`, and summarize changes, checks, proofs, mocks and **Decided for you** items in plain teammate-facing PR descriptions (without bare internal `Article N` tags).
 
-When a verified change establishes or alters a durable project fact or decision, update `docs/concierge/knowledge.md` via `scout`.
+When a verified change establishes or alters a durable project fact or decision, update `docs/zstack/knowledge.md` via `scout`.

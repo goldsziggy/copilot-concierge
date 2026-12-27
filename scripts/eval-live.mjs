@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Unified dual-host live evaluation harness for Concierge (Antigravity `agy` + GitHub Copilot `copilot`).
+// Unified dual-host live evaluation harness for zstack (Antigravity `agy` + GitHub Copilot `copilot`).
 // Exercises real working-tree plugins directly in isolated os.tmpdir() sandboxes with structured
 // NDJSON/JSONL telemetry, deterministic graders, and scorecard diffing.
 // Pure Node.js 20+, zero third-party packages; never included in release ZIPs.
@@ -43,7 +43,7 @@ export const SUITES = Object.freeze(['core', 'sops', 'capabilities', 'all']);
 
 // Blinding hygiene: candidate sandboxes use project-shaped directory prefixes
 // and neutral git identities free of eval/test/harness/benchmark signals.
-export const BLINDING_FORBIDDEN_RE = /\b(?:eval|harness|benchmark|concierge-live|test-case|rubric|ablat(?:e|ion)|candidate|baseline)\b/i;
+export const BLINDING_FORBIDDEN_RE = /\b(?:eval|harness|benchmark|zstack-live|concierge-live|test-case|rubric|ablat(?:e|ion)|candidate|baseline)\b/i;
 
 export const SANDBOX_SLUGS = Object.freeze({
   'pr-review-full': 'shop-pricing-',
@@ -645,7 +645,7 @@ export function formatLiveScorecard(scorecard) {
   const repLabel = (scorecard.replicates ?? 1) > 1 ? ` | **Replicates:** \`k=${scorecard.replicates}\` (medians)` : '';
 
   const lines = [
-    `# Concierge Live Evaluation Scorecard (${scorecard.host})`,
+    `# zstack Live Evaluation Scorecard (${scorecard.host})`,
     '',
     `- **Timestamp:** ${scorecard.timestamp}`,
     `- **Host:** \`${scorecard.host}\` | **Suite:** \`${scorecard.suite}\`${scorecard.model ? ` | **Model:** \`${scorecard.model}\`` : ''}${repLabel}`,
@@ -733,7 +733,7 @@ async function runArm(cases, opts, outDir) {
 }
 
 async function withGitRefWorktree(ref, fn) {
-  const wtDir = await mkdtemp(path.join(os.tmpdir(), 'concierge-ref-'));
+  const wtDir = await mkdtemp(path.join(os.tmpdir(), 'zstack-ref-'));
   const add = spawnSync('git', ['worktree', 'add', '--detach', wtDir, ref], { cwd: REPO_ROOT, encoding: 'utf8' });
   if (add.status !== 0) {
     await rm(wtDir, { recursive: true, force: true }).catch(() => {});

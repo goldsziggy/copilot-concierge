@@ -1,6 +1,6 @@
 ---
 name: constitution
-description: Concierge's constitution - eleven Articles of engineering judgment that apply to all work beyond the fast path and that SOPs and saved skills cite by number. Use before designing, changing or reviewing code, and whenever a step or skill cites an Article.
+description: zstack's constitution - eleven Articles of engineering judgment that apply to all work beyond the fast path and that SOPs and saved skills cite by number. Use before designing, changing or reviewing code, and whenever a step or skill cites an Article.
 ---
 
 # Constitution

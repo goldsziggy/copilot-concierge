@@ -53,7 +53,7 @@ test('parseAgyStreamJson parses real Antigravity NDJSON stream events, tools, sk
     JSON.stringify({
       event: 'init',
       conversation_id: 'conv-agy-1',
-      init: { cwd: '/tmp/sandbox', agent: 'concierge', tools: ['read_file', 'run_command'], permission_mode: 'auto' },
+      init: { cwd: '/tmp/sandbox', agent: 'ziggy', tools: ['read_file', 'run_command'], permission_mode: 'auto' },
     }),
     JSON.stringify({
       event: 'step_update',
@@ -63,7 +63,7 @@ test('parseAgyStreamJson parses real Antigravity NDJSON stream events, tools, sk
         state: 'ACTIVE',
         step_type: 'tool',
         tool_name: 'read_file',
-        tool_info: { name: 'read_file', parameters: { Path: 'C:\\tmp\\sb\\.agents\\plugins\\concierge\\skills\\sops\\procedures\\change-review.md' } },
+        tool_info: { name: 'read_file', parameters: { Path: 'C:\\tmp\\sb\\.agents\\plugins\\ziggy\\skills\\sops\\procedures\\change-review.md' } },
       },
     }),
     JSON.stringify({
@@ -77,7 +77,7 @@ test('parseAgyStreamJson parses real Antigravity NDJSON stream events, tools, sk
         duration_seconds: 0.12,
         tool_info: {
           name: 'read_file',
-          parameters: { Path: 'C:\\tmp\\sb\\.agents\\plugins\\concierge\\skills\\sops\\procedures\\change-review.md' },
+          parameters: { Path: 'C:\\tmp\\sb\\.agents\\plugins\\ziggy\\skills\\sops\\procedures\\change-review.md' },
           output: '60 lines',
         },
       },
@@ -108,7 +108,7 @@ test('parseAgyStreamJson parses real Antigravity NDJSON stream events, tools, sk
 
   const ok = parseAgyStreamJson(sampleSuccess);
   assert.equal(ok.status, 'SUCCESS');
-  assert.equal(ok.agent, 'concierge');
+  assert.equal(ok.agent, 'ziggy');
   assert.equal(ok.conversationId, 'conv-agy-1');
   assert.equal(ok.response, 'Final review reply.');
   assert.equal(ok.modelSteps, 1);
@@ -169,7 +169,7 @@ test('parseCopilotJsonl parses real Copilot CLI JSONL events, tools, usage file,
 });
 
 test('core live graders distinguish passing trials from defects, false positives, manual bulk edits, and crashes', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-live-grade-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-live-grade-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   // 1. PR review full: pass vs crash vs defects
@@ -329,15 +329,15 @@ test('core live graders distinguish passing trials from defects, false positives
 });
 
 test('stageAntigravityPlugin and dual-host dry-run stage real working-tree plugins for both agy and copilot', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-stage-test-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-stage-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const sbAgy = path.join(dir, 'sb-agy');
   await preparePrReviewFullSandbox(sbAgy);
   const pluginDir = await stageAntigravityPlugin(REPO_ROOT, sbAgy);
   const manifest = JSON.parse(await readFile(path.join(pluginDir, 'plugin.json'), 'utf8'));
-  assert.equal(manifest.name, 'concierge');
-  await stat(path.join(pluginDir, 'agents', 'concierge.md'));
+  assert.equal(manifest.name, 'ziggy');
+  await stat(path.join(pluginDir, 'agents', 'ziggy.md'));
   const excludeText = await readFile(path.join(sbAgy, '.git', 'info', 'exclude'), 'utf8');
   assert.ok(excludeText.includes('.agents/'));
 
@@ -454,7 +454,7 @@ test('eval-live.mjs CLI arg parsing, catalog, blinding, replicates, and scorecar
 });
 
 test('Wave 2 capability graders validate verify-skill, blast-radius, and intent-plan sandboxes', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-cap-grade-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-cap-grade-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   // 1. verify-skill sandbox + pass/fail grading

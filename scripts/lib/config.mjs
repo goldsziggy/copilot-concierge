@@ -6,7 +6,7 @@ import os from 'node:os';
 export const DEFAULTS = Object.freeze({
   planApproval: 'auto',
   autonomy: 'guided',
-  models: Object.freeze({ concierge: 'auto' }),
+  models: Object.freeze({ ziggy: 'auto' }),
   extraDirectories: Object.freeze([]),
 });
 
@@ -47,7 +47,7 @@ export function validateConfig(config, source = 'configuration') {
 // Extra directories accumulate across scopes.
 export function resolveConfig(layers = []) {
   const value = { planApproval: DEFAULTS.planApproval, autonomy: DEFAULTS.autonomy, models: { ...DEFAULTS.models }, extraDirectories: [] };
-  const source = { planApproval: 'default', autonomy: 'default', models: { concierge: 'default' }, extraDirectories: [] };
+  const source = { planApproval: 'default', autonomy: 'default', models: { ziggy: 'default' }, extraDirectories: [] };
   for (const layer of layers) {
     validateConfig(layer.value, layer.source);
     if (Object.hasOwn(layer.value, 'planApproval')) {
@@ -93,8 +93,8 @@ async function readLayer(file, scope, required) {
 export async function loadConfig(options = {}) {
   const project = path.resolve(options.project ?? process.cwd());
   const candidates = [
-    [options.userConfig ?? path.join(os.homedir(), '.config/copilot-concierge/config.json'), 'user', Boolean(options.userConfig)],
-    [options.projectConfig ?? path.join(project, '.copilot-concierge/config.json'), 'project', Boolean(options.projectConfig)],
+    [options.userConfig ?? path.join(os.homedir(), '.config/zstack/config.json'), 'user', Boolean(options.userConfig)],
+    [options.projectConfig ?? path.join(project, '.zstack/config.json'), 'project', Boolean(options.projectConfig)],
   ];
   if (options.sessionConfig) candidates.push([options.sessionConfig, 'session', true]);
   const layers = [];

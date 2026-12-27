@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1034" viewBox="0 0 1120 1034" role="img" aria-labelledby="title description">
-  <title id="title">How Concierge gets work done</title>
-  <desc id="description">You talk to one native agent, Concierge. Concierge answers simple questions directly, takes a fast path for small clear changes, loads task-specific skills on demand for larger work, and optionally delegates to generic sub-agents (at most three at once) when a separate context earns its cost. Verified project work finishes with a clean Markdown summary artifact with proof (including before and after screenshots for UI changes), lists what was decided for you under full autonomy, and offers concrete next steps. Host permissions and your restrictions always apply on both GitHub Copilot and Google Antigravity.</desc>
+  <title id="title">How Ziggy gets work done</title>
+  <desc id="description">You talk to one native agent, Ziggy. Ziggy answers simple questions directly, takes a fast path for small clear changes, loads task-specific skills on demand for larger work, and optionally delegates to generic sub-agents (at most three at once) when a separate context earns its cost. Verified project work finishes with a clean Markdown summary artifact with proof (including before and after screenshots for UI changes), lists what was decided for you under full autonomy, and offers concrete next steps. Host permissions and your restrictions always apply on both GitHub Copilot and Google Antigravity.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M1 1 L9 5 L1 9" fill="none" stroke="#007e87" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -10,7 +10,7 @@
   <rect width="1120" height="1034" rx="24" fill="#f3f9fa"/>
   <rect x="40" y="40" width="8" height="46" rx="4" fill="#00bfc3"/>
   <text x="65" y="71" fill="#062342" font-size="34" font-weight="750">One agent. Ten skills. Proof you can check.</text>
-  <text x="65" y="107" class="body">Concierge answers directly, loads skills on demand, and finishes with a Markdown summary artifact.</text>
+  <text x="65" y="107" class="body">Ziggy answers directly, loads skills on demand, and finishes with a Markdown summary artifact.</text>
 
   <rect x="40" y="145" width="320" height="160" rx="18" fill="white" stroke="#b9cdd4"/>
   <text x="65" y="184" class="label">YOU</text>
@@ -20,11 +20,11 @@
   <path d="M376 225 H434" class="line" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
   <rect x="450" y="145" width="630" height="160" rx="18" fill="#062342"/>
   <text x="476" y="184" class="onDarkLabel">SINGLE NATIVE AGENT · COPILOT &amp; ANTIGRAVITY</text>
-  <text x="476" y="219" fill="white" font-size="27" font-weight="700">Concierge</text>
+  <text x="476" y="219" fill="white" font-size="27" font-weight="700">Ziggy</text>
   <text x="476" y="249" class="onDark">Answers simple questions · plans, executes &amp; verifies directly</text>
   <text x="476" y="279" fill="#55e1db" font-size="16">10 skills loaded on demand: sops · constitution · scout · plan · development · debugging · review · escalate · orchestrate · skill-builder</text>
 
-  <text x="40" y="350" class="body" font-weight="700">Concierge picks the lightest path that finishes the job</text>
+  <text x="40" y="350" class="body" font-weight="700">Ziggy picks the lightest path that finishes the job</text>
   <path d="M765 305 V372 H200 V393 M560 372 V393 M920 372 V393" class="line"/>
   <path d="M200 383 V393" class="line" marker-end="url(#arrow)"/>
   <path d="M560 383 V393" class="line" marker-end="url(#arrow)"/>
@@ -79,5 +79,5 @@
   <text x="784" y="902" class="onDark">Same plugin, summary artifact</text>
 
   <text x="560" y="974" text-anchor="middle" class="body">Host tool permissions and your restrictions apply in every mode.</text>
-  <text x="560" y="1004" text-anchor="middle" class="small">Concierge works directly unless a generic or routed sub-agent earns its cost.</text>
+  <text x="560" y="1004" text-anchor="middle" class="small">Ziggy works directly unless a generic or routed sub-agent earns its cost.</text>
 </svg>

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { agentId, checkRoots, CONCIERGE_AGENTS, CONCIERGE_ROLES, CONCIERGE_SKILLS, frontmatter, routingRows, sopChainProblems, sopChainTargets, sopProblems } from '../scripts/check-custom.mjs';
+import { agentId, checkRoots, ZSTACK_AGENTS, ZSTACK_ROLES, ZSTACK_SKILLS, frontmatter, routingRows, sopChainProblems, sopChainTargets, sopProblems } from '../scripts/check-custom.mjs';
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const agent = (description, extra = '') => `---\nname: x\ndescription: ${description}\nmodel: gpt-6-luna\n${extra}---\n\nCharter.\n`;
@@ -12,7 +12,7 @@ const skill = name => `---\nname: ${name}\ndescription: A skill for testing the 
 const validSop = '# Release\n\n## Steps\n\n1. Test.\n2. Tag.\n\n## Done when\n\n- The tag exists.\n\n## Reply\n\nThe tag.\n';
 
 async function project(t, files) {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'concierge-custom-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'zstack-custom-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const [file, text] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });
@@ -75,33 +75,33 @@ test('examples/custom starter passes checkRoots with zero errors and warnings', 
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.warnings, []);
   assert.deepEqual(result.agents, ['team-reviewer']);
-  assert.deepEqual(result.skills.sort(), ['copilot-concierge-routing', 'sop-release', 'team-review-rules']);
+  assert.deepEqual(result.skills.sort(), ['sop-release', 'team-review-rules', 'zstack-routing']);
   assert.deepEqual(result.sops, ['sop-release']);
 });
 
 test('checkRoots catches invalid YAML, reserved name collisions, duplicates, missing routes and bundled SOP overrides', async t => {
   const root = await project(t, {
     '.github/agents/bad.agent.md': agent('Internal: unquoted colon'),
-    '.github/agents/concierge.agent.md': agent('"Collision with concierge."'),
+    '.github/agents/ziggy.agent.md': agent('"Collision with ziggy."'),
     '.github/skills/review/SKILL.md': skill('review'),
     '.github/skills/mismatch/SKILL.md': skill('other-name'),
     '.github/skills/sop-change-review/SKILL.md': `---\nname: sop-change-review\ndescription: "SOP: custom change review."\n---\n\n${validSop}`,
-    '.github/skills/copilot-concierge-routing/SKILL.md': `${skill('copilot-concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| worker | copilot-concierge:concierge | development, missing-skill | |\n| payments | acme-pay | | |\n`,
+    '.github/skills/zstack-routing/SKILL.md': `${skill('zstack-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| worker | ziggy:ziggy | development, missing-skill | |\n| payments | acme-pay | | |\n`,
   });
   const result = await checkRoots([root]);
   const errors = result.errors.join('\n');
   const warnings = result.warnings.join('\n');
   assert.match(errors, /quote the value of "description"/);
-  assert.match(errors, /agent ID "concierge" is a Concierge agent name/);
-  assert.match(errors, /"review" is a Concierge skill name/);
+  assert.match(errors, /agent ID "ziggy" is a zstack agent name/);
+  assert.match(errors, /"review" is a zstack skill name/);
   assert.match(errors, /name must match its folder/);
-  assert.match(warnings, /replaces Concierge's bundled "change-review" SOP/);
+  assert.match(warnings, /replaces zstack's bundled "change-review" SOP/);
   assert.match(warnings, /skill "missing-skill" was not found/);
   assert.match(warnings, /agent "acme-pay" was not found/);
   assert.match(warnings, /new role "payments" needs a "Use when"/);
-  assert.deepEqual(CONCIERGE_AGENTS, ['concierge']);
-  assert.ok(CONCIERGE_ROLES.includes('reviewer'));
-  assert.ok(CONCIERGE_SKILLS.includes('development'));
+  assert.deepEqual(ZSTACK_AGENTS, ['ziggy']);
+  assert.ok(ZSTACK_ROLES.includes('reviewer'));
+  assert.ok(ZSTACK_SKILLS.includes('development'));
 });
 
 test('plugin namespaces resolve cleanly for team plugins', async t => {
@@ -109,7 +109,7 @@ test('plugin namespaces resolve cleanly for team plugins', async t => {
     'plugin.json': JSON.stringify({ name: 'team-tools', version: '0.1.0' }),
     'com.github.copilot/agents/auditor.agent.md': agent('"Auditor."'),
     'skills/team-rules/SKILL.md': skill('team-rules'),
-    'skills/copilot-concierge-routing-team/SKILL.md': `${skill('copilot-concierge-routing-team')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | team-tools:auditor | team-rules | Security reviews |\n`,
+    'skills/zstack-routing-team/SKILL.md': `${skill('zstack-routing-team')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | team-tools:auditor | team-rules | Security reviews |\n`,
   });
   const result = await checkRoots([root]);
   assert.deepEqual(result.errors, []);
@@ -117,18 +117,18 @@ test('plugin namespaces resolve cleanly for team plugins', async t => {
   assert.deepEqual(result.agents, ['team-tools:auditor']);
 });
 
-test('checkRoots supports Antigravity roots, concierge-routing and YAML block-list tools', async t => {
+test('checkRoots supports Antigravity roots, zstack-routing and YAML block-list tools', async t => {
   const root = await project(t, {
     '.agents/agents/security-reviewer.md': `---\nname: security-reviewer\ndescription: "Read-only security reviewer."\nmodel: inherit\ntools:\n  - read_file\n---\n\nCharter.\n`,
     '.agents/agents/bad-subagent.md': `---\nname: bad-subagent\ndescription: "Over-privileged subagent."\nmodel: inherit\ntools:\n  - read_file\n  - invoke_subagent\n---\n\nCharter.\n`,
-    '.agents/agents/concierge.md': agent('"Reserved collision."'),
+    '.agents/agents/ziggy.md': agent('"Reserved collision."'),
     '.agents/skills/sec-rules/SKILL.md': skill('sec-rules'),
-    '.agents/skills/concierge-routing/SKILL.md': `${skill('concierge-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | security-reviewer | sec-rules | Security checks |\n| worker | concierge | development | Default implementation |\n`,
+    '.agents/skills/zstack-routing/SKILL.md': `${skill('zstack-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| reviewer | security-reviewer | sec-rules | Security checks |\n| worker | ziggy | development | Default implementation |\n`,
   });
   const result = await checkRoots([root]);
-  assert.match(result.errors.join('\n'), /agent ID "concierge" is a Concierge agent name/);
-  assert.match(result.warnings.join('\n'), /bad-subagent\.md: sub-agents should report to Concierge/);
-  assert.doesNotMatch(result.warnings.join('\n'), /concierge.*was not found/);
+  assert.match(result.errors.join('\n'), /agent ID "ziggy" is a zstack agent name/);
+  assert.match(result.warnings.join('\n'), /bad-subagent\.md: sub-agents should report to the root agent/);
+  assert.doesNotMatch(result.warnings.join('\n'), /ziggy.*was not found/);
   assert.doesNotMatch(result.warnings.join('\n'), /security-reviewer.*was not found/);
   assert.equal(result.routing.length, 1);
 });

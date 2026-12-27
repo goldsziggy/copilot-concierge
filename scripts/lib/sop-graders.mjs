@@ -1,4 +1,4 @@
-// Deterministic, pure-Node graders for Concierge SOP evaluation.
+// Deterministic, pure-Node graders for zstack SOP evaluation.
 // Every grader returns { passed, score, maxScore, failures, signatures, metrics }.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';

@@ -1,4 +1,4 @@
-# Concierge Constitution: Articles 1–11
+# zstack Constitution: Articles 1–11
 
 Open this reference only when applying an Article from `SKILL.md` is contested or unclear.
 

@@ -10,7 +10,7 @@ Planning never authorizes implementation or external writes. Read the user's req
 ## Build the smallest useful plan
 
 1. **Restate intent first:** On ambiguous, multi-file, or `planApproval: ask` requests, restate the user's goal and observable done-when criteria in 1–2 sentences in your own words before listing steps so wrong assumptions are caught before editing (fast-path requests skip `plan`).
-2. Ground every step in actual files, symbols, tests and existing seams (check `docs/concierge/knowledge.md`'s `Codebase map` or run `scout`'s `repomap.mjs` on unfamiliar multi-file repos before reading full files)—never invent requirements or speculative layers.
+2. Ground every step in actual files, symbols, tests and existing seams (check `docs/zstack/knowledge.md`'s `Codebase map` or run `scout`'s `repomap.mjs` on unfamiliar multi-file repos before reading full files)—never invent requirements or speculative layers.
 3. Separate confirmed facts and user decisions from recommendations, assumptions and unknowns.
 4. Map each acceptance criterion to an observable check and evidence proof (including capturing a `before` screenshot prior to edits and an `after` screenshot for UI/frontend changes), noting file/contract ownership when splitting work. When running an SOP under `planApproval: ask`, align `Steps` with the SOP's steps for this objective.
 5. Ask via `escalate` only when different answers materially change outcome, scope, risk or verification (check repo sources first; clear requests need no interview).

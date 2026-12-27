@@ -5,13 +5,19 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
-import { copyAntigravityPackage, copyPackage, createZip } from './lib/package.mjs';
+import {
+  copyAntigravityPackage,
+  copyGameDirectorAntigravityPackage,
+  copyGameDirectorPackage,
+  copyPackage,
+  createZip,
+} from './lib/package.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const stages = [];
 
 async function buildArchive(stageFn, archivePath, prefix) {
-  const stage = await mkdtemp(path.join(os.tmpdir(), 'concierge-release-'));
+  const stage = await mkdtemp(path.join(os.tmpdir(), 'zstack-release-'));
   stages.push(stage);
   await stageFn(root, stage);
   await createZip(stage, archivePath, prefix);
@@ -25,9 +31,11 @@ try {
   const { version } = JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8'));
   const destination = path.join(root, 'dist');
   await mkdir(destination, { recursive: true });
-  const copilot = await buildArchive(copyPackage, path.join(destination, `copilot-concierge-${version}.zip`), 'copilot-concierge');
-  const antigravity = await buildArchive(copyAntigravityPackage, path.join(destination, `concierge-antigravity-${version}.zip`), 'concierge');
-  console.log(JSON.stringify({ copilot, antigravity }, null, 2));
+  const copilot = await buildArchive(copyPackage, path.join(destination, `ziggy-${version}.zip`), 'ziggy');
+  const antigravity = await buildArchive(copyAntigravityPackage, path.join(destination, `ziggy-antigravity-${version}.zip`), 'ziggy');
+  const gameDirector = await buildArchive(copyGameDirectorPackage, path.join(destination, `game-director-${version}.zip`), 'game-director');
+  const gameDirectorAntigravity = await buildArchive(copyGameDirectorAntigravityPackage, path.join(destination, `game-director-antigravity-${version}.zip`), 'game-director');
+  console.log(JSON.stringify({ copilot, antigravity, gameDirector, gameDirectorAntigravity }, null, 2));
 } catch (error) { console.error(`Packaging failed: ${error.message}`); process.exitCode = 1; }
 finally {
   for (const stage of stages) await rm(stage, { recursive: true, force: true });

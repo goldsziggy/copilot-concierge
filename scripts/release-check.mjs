@@ -7,9 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const localStatePaths = [
-  '.copilot-concierge/project-notes.md',
-  '.copilot-concierge/memory.json',
-  '.config/copilot-concierge/memory.json',
+  '.zstack/project-notes.md',
+  '.zstack/memory.json',
+  '.config/zstack/memory.json',
 ];
 
 export function assertNoTrackedLocalState(root) {
@@ -56,8 +56,8 @@ if (isEntrypoint(import.meta.url)) {
 
     const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
     const plugin = JSON.parse(await readFile(path.join(root, 'plugin.json'), 'utf8'));
-    if (pkg.name !== 'copilot-concierge' || plugin.name !== 'copilot-concierge' || pkg.version !== plugin.version) {
-      throw new Error('package.json and plugin.json must have matching copilot-concierge identity and version');
+    if (pkg.name !== 'zstack' || plugin.name !== 'ziggy' || pkg.version !== plugin.version) {
+      throw new Error('package.json (zstack) and plugin.json (ziggy) must have valid zstack identity and matching version');
     }
     if (typeof pkg.version !== 'string' || !semver.test(pkg.version) || tag !== `v${pkg.version}`) {
       throw new Error('Tag must be v followed by the exact valid SemVer in package.json and plugin.json');
@@ -66,21 +66,42 @@ if (isEntrypoint(import.meta.url)) {
     const agyManifestPath = path.join(root, 'antigravity/plugin.json');
     if (artifacts || await exists(agyManifestPath)) {
       const agy = JSON.parse(await readFile(agyManifestPath, 'utf8'));
-      if (agy.name !== 'concierge' || agy.version !== pkg.version) {
-        throw new Error('antigravity/plugin.json must declare name concierge and match package.json version');
+      if (agy.name !== 'ziggy' || agy.version !== pkg.version) {
+        throw new Error('antigravity/plugin.json must declare name ziggy and match package.json version');
+      }
+    }
+    const gdManifestPath = path.join(root, 'plugins/game-director/plugin.json');
+    const gdAgyManifestPath = path.join(root, 'plugins/game-director/antigravity/plugin.json');
+    const hasGameDirector = await exists(gdManifestPath);
+    if (hasGameDirector) {
+      const gd = JSON.parse(await readFile(gdManifestPath, 'utf8'));
+      const gdAgy = JSON.parse(await readFile(gdAgyManifestPath, 'utf8'));
+      if (gd.name !== 'game-director' || gd.version !== pkg.version) {
+        throw new Error('plugins/game-director/plugin.json must declare name game-director and match package.json version');
+      }
+      if (gdAgy.name !== 'game-director' || gdAgy.version !== pkg.version) {
+        throw new Error('plugins/game-director/antigravity/plugin.json must declare name game-director and match package.json version');
       }
     }
     const commit = git('rev-parse', '--verify', `refs/tags/${tag}^{commit}`);
     if (commit !== git('rev-parse', '--verify', 'HEAD')) throw new Error('Release tag does not point to the checked-out commit');
     if (git('status', '--porcelain', '--untracked-files=normal')) throw new Error('Release source must be clean, including nonignored untracked files');
 
-    const archive = `dist/copilot-concierge-${pkg.version}.zip`;
-    const antigravityArchive = `dist/concierge-antigravity-${pkg.version}.zip`;
+    const archive = `dist/ziggy-${pkg.version}.zip`;
+    const antigravityArchive = `dist/ziggy-antigravity-${pkg.version}.zip`;
+    const gameDirectorArchive = `dist/game-director-${pkg.version}.zip`;
+    const gameDirectorAntigravityArchive = `dist/game-director-antigravity-${pkg.version}.zip`;
     let sha256;
     let antigravitySha256;
+    let gameDirectorSha256;
+    let gameDirectorAntigravitySha256;
     if (artifacts) {
       sha256 = await verifyArchiveChecksum(root, archive);
       antigravitySha256 = await verifyArchiveChecksum(root, antigravityArchive);
+      if (hasGameDirector) {
+        gameDirectorSha256 = await verifyArchiveChecksum(root, gameDirectorArchive);
+        gameDirectorAntigravitySha256 = await verifyArchiveChecksum(root, gameDirectorAntigravityArchive);
+      }
     }
     console.log(JSON.stringify({
       tag,
@@ -88,7 +109,8 @@ if (isEntrypoint(import.meta.url)) {
       commit,
       archive,
       antigravityArchive,
-      ...(sha256 && { sha256, antigravitySha256 }),
+      ...(hasGameDirector && { gameDirectorArchive, gameDirectorAntigravityArchive }),
+      ...(sha256 && { sha256, antigravitySha256, ...(gameDirectorSha256 && { gameDirectorSha256, gameDirectorAntigravitySha256 }) }),
     }, null, 2));
   } catch (error) {
     console.error(`Release check failed: ${error.message}`);

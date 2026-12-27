@@ -14,7 +14,7 @@ export function nativeArguments(configured) {
   const args = [
     '--no-auto-update', '--plugin-dir', configured.pluginDirectory,
     ...extraDirectoryArguments(configured.value.extraDirectories),
-    '--agent', 'copilot-concierge:concierge', '--model', configured.value.models.concierge,
+    '--agent', 'ziggy:ziggy', '--model', configured.value.models.ziggy,
   ];
   if (configured.value.autonomy === 'full') args.push('--no-ask-user');
   return args;
@@ -52,7 +52,7 @@ function isEntrypoint(url, argv1 = process.argv[1]) {
 if (isEntrypoint(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.includes('--help')) {
-    console.log('Start an interactive Copilot CLI session with Concierge loaded from a fresh configured copy.\nConfiguration flags are the same as scripts/configure.mjs.\nNo global installation or permission bypass flags are used.');
+    console.log('Start an interactive Copilot CLI session with Ziggy (zstack) loaded from a fresh configured copy.\nConfiguration flags are the same as scripts/configure.mjs.\nNo global installation or permission bypass flags are used.');
   } else {
     let sessionDir;
     const cleanup = () => sessionDir ? rm(sessionDir, { recursive: true, force: true }).catch(() => {}) : Promise.resolve();

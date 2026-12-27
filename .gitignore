@@ -4,6 +4,6 @@ node_modules/
 verification/**/native-state/
 verification/**/raw/
 .DS_Store
-/.copilot-concierge/project-notes.md
-/.copilot-concierge/memory.json
-/.config/copilot-concierge/memory.json
+/.zstack/project-notes.md
+/.zstack/memory.json
+/.config/zstack/memory.json

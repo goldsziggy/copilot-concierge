@@ -4,33 +4,33 @@ import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { DEFAULTS } from '../scripts/lib/config.mjs';
 import { PACKAGE_FILES, RUNTIME_FILES } from '../scripts/lib/package.mjs';
-import { ARTICLE_COUNT, BUNDLED_SOPS, CONCIERGE_SKILLS, frontmatter, sopProblems } from '../scripts/check-custom.mjs';
+import { ARTICLE_COUNT, BUNDLED_SOPS, ZSTACK_SKILLS, frontmatter, sopProblems } from '../scripts/check-custom.mjs';
 
 // Structural source-contract checks (no live model calls, no verbatim prose regexes).
 const read = async rel => (await readFile(new URL(`../${rel}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const tableSkills = body => [...body.matchAll(/^\| [^|\n]+ \| ((?:`[a-z-]+`(?:, )?)+) \|$/gm)]
   .flatMap(row => [...row[1].matchAll(/`([a-z-]+)`/g)].map(match => match[1]));
 
-test('single concierge agent ships within byte budget, unrestricted tools and model default', async () => {
+test('single ziggy agent ships within byte budget, unrestricted tools and model default', async () => {
   const agentsDir = fileURLToPath(new URL('../com.github.copilot/agents/', import.meta.url));
   const files = (await readdir(agentsDir)).filter(f => f.endsWith('.agent.md')).sort();
-  assert.deepEqual(files, ['concierge.agent.md']);
+  assert.deepEqual(files, ['ziggy.agent.md']);
 
-  const concierge = await read('com.github.copilot/agents/concierge.agent.md');
-  const meta = frontmatter(concierge);
+  const ziggy = await read('com.github.copilot/agents/ziggy.agent.md');
+  const meta = frontmatter(ziggy);
   assert.deepEqual(meta.problems, []);
-  assert.equal(meta.fields.model, DEFAULTS.models.concierge);
+  assert.equal(meta.fields.model, DEFAULTS.models.ziggy);
   assert.equal(meta.fields['user-invocable'], 'true');
-  assert.equal(meta.fields.tools, undefined, 'concierge must not restrict tools so sub-agents inherit them');
-  assert.ok(Buffer.byteLength(concierge) < 16000, 'concierge profile stays under 16 KB');
+  assert.equal(meta.fields.tools, undefined, 'ziggy must not restrict tools so sub-agents inherit them');
+  assert.ok(Buffer.byteLength(ziggy) < 16000, 'ziggy profile stays under 16 KB');
 });
 
-test('every shipped skill is self-contained, OS/vendor-neutral and reachable from concierge', async () => {
+test('every shipped skill is self-contained, OS/vendor-neutral and reachable from ziggy', async () => {
   const shipped = (await readdir(new URL('../skills/', import.meta.url))).sort();
-  assert.deepEqual([...CONCIERGE_SKILLS], shipped);
+  assert.deepEqual([...ZSTACK_SKILLS], shipped);
   assert.equal(shipped.length, 10);
 
-  const listed = tableSkills(await read('com.github.copilot/agents/concierge.agent.md'));
+  const listed = tableSkills(await read('com.github.copilot/agents/ziggy.agent.md'));
   assert.deepEqual([...new Set(listed)].sort(), shipped);
 
   for (const name of shipped) {
@@ -49,16 +49,16 @@ test('every shipped skill is self-contained, OS/vendor-neutral and reachable fro
   for (const name of shipped) assert.ok(builder.includes(`\`${name}\``), `skill-builder reserves ${name}`);
 });
 
-test('concierge finishes with a proof-backed Markdown summary artifact and omits retired relay protocols', async () => {
-  const concierge = await read('com.github.copilot/agents/concierge.agent.md');
+test('ziggy finishes with a proof-backed Markdown summary artifact and omits retired relay protocols', async () => {
+  const ziggy = await read('com.github.copilot/agents/ziggy.agent.md');
   const orchestrate = await read('skills/orchestrate/SKILL.md');
 
   for (const section of ['## Changes', '## Proof', '## Next steps']) {
-    assert.ok(concierge.includes(section), `summary artifact template includes ${section}`);
+    assert.ok(ziggy.includes(section), `summary artifact template includes ${section}`);
   }
-  assert.doesNotMatch(concierge, /CONCIERGE-RESULT|CONCIERGE-BRIEF|CONCIERGE-REPORT/, 'retired relay markers are gone');
-  assert.doesNotMatch(concierge, /COPILOT_CONCIERGE_AUTONOMY/, 'concierge does not shell-probe env vars');
-  assert.doesNotMatch(concierge, /\bINSERT INTO todos\b/, 'concierge does not mirror raw SQL todos');
+  assert.doesNotMatch(ziggy, /CONCIERGE-RESULT|CONCIERGE-BRIEF|CONCIERGE-REPORT/, 'retired relay markers are gone');
+  assert.doesNotMatch(ziggy, /COPILOT_CONCIERGE_AUTONOMY|ZSTACK_AUTONOMY/, 'ziggy does not shell-probe env vars');
+  assert.doesNotMatch(ziggy, /\bINSERT INTO todos\b/, 'ziggy does not mirror raw SQL todos');
   assert.match(orchestrate, /proof\/screenshot file paths/i, 'orchestrate surfaces proof/screenshot paths from sub-agents');
 });
 
@@ -88,7 +88,7 @@ test('constitution articles, bundled SOPs and development evidence proofs stay c
     'informatica-migrate': /Informatica/i,
   };
   assert.deepEqual(Object.keys(sopDomainSignals).sort(), [...BUNDLED_SOPS].sort(), 'update sopDomainSignals and agent sops rows when BUNDLED_SOPS changes');
-  for (const agentPath of ['com.github.copilot/agents/concierge.agent.md', 'antigravity/agents/concierge.md']) {
+  for (const agentPath of ['com.github.copilot/agents/ziggy.agent.md', 'antigravity/agents/ziggy.md']) {
     const row = (await read(agentPath)).match(/^\| ([^|\n]+) \| `sops` \|$/m)?.[1];
     assert.ok(row, `${agentPath} lists sops trigger row`);
     for (const [sop, pattern] of Object.entries(sopDomainSignals)) {

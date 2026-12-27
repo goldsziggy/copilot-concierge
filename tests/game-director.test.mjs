@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  copyAntigravityPackage,
+  copyEntry,
+  copyGameDirectorAntigravityPackage,
+  copyGameDirectorPackage,
+  copyPackage,
+  createZip,
+  GAME_DIRECTOR_DIR,
+} from '../scripts/lib/package.mjs';
+import { CORE_SKILLS, GAME_DIRECTOR_SKILLS, syncAntigravity } from '../scripts/sync-antigravity.mjs';
+import { validateRoot } from '../scripts/validate.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const read = async rel => (await readFile(new URL(`../${rel}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+
+async function fullRepoFixture(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-gd-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await copyPackage(root, dir);
+  await copyAntigravityPackage(root, path.join(dir, 'antigravity'));
+  await copyEntry(path.join(root, GAME_DIRECTOR_DIR), path.join(dir, GAME_DIRECTOR_DIR));
+  // Restore multi-plugin marketplace catalog matching full repo root.
+  await writeFile(path.join(dir, '.github/plugin/marketplace.json'), await readFile(path.join(root, '.github/plugin/marketplace.json')));
+  return dir;
+}
+
+test('game-director companion plugin ships 1 agent, 22 skills (10 synced core + 12 game skills) and exact Constitution parity', async () => {
+  const result = await validateRoot(root);
+  assert.deepEqual(result.errors, []);
+  assert.ok(result.gameDirector, 'validateRoot checks plugins/game-director');
+  assert.equal(result.gameDirector.agents, 1);
+  assert.equal(result.gameDirector.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
+  assert.equal(result.gameDirector.antigravity.agents, 1);
+  assert.equal(result.gameDirector.antigravity.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
+
+  // Exact Constitution parity across root, Copilot game-director, and Antigravity game-director.
+  const rootArticles = await read('skills/constitution/articles.md');
+  const rootConst = await read('skills/constitution/SKILL.md');
+  assert.equal(await read(`${GAME_DIRECTOR_DIR}/skills/constitution/articles.md`), rootArticles);
+  assert.equal(await read(`${GAME_DIRECTOR_DIR}/skills/constitution/SKILL.md`), rootConst);
+  assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/constitution/articles.md`), rootArticles);
+  assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/constitution/SKILL.md`), rootConst);
+
+  // All 4 engines + economy/loops + 4 SOPs present and reachable.
+  const copilotAgent = await read(`${GAME_DIRECTOR_DIR}/com.github.copilot/agents/game-director.agent.md`);
+  const agyAgent = await read(`${GAME_DIRECTOR_DIR}/antigravity/agents/game-director.md`);
+  for (const skill of ['constitution', 'game-design', 'game-economy-and-loops', 'game-architecture', 'game-feel-and-levels', 'engine-threejs', 'engine-unity', 'engine-unreal', 'engine-godot', 'sop-vertical-slice', 'sop-reference-study', 'sop-balance-pass', 'sop-perf-audit']) {
+    assert.ok(copilotAgent.includes(`\`${skill}\``), `Copilot game-director references ${skill}`);
+    assert.ok(agyAgent.includes(`\`${skill}\``), `Antigravity game-director references ${skill}`);
+  }
+});
+
+test('validateRoot catches game-director tool restrictions, SOP defects, manifest drift and skill drift', async t => {
+  const dir = await fullRepoFixture(t);
+
+  // Copilot tools restriction rejected
+  const copilotAgentPath = path.join(dir, GAME_DIRECTOR_DIR, 'com.github.copilot/agents/game-director.agent.md');
+  const copilotOrig = await readFile(copilotAgentPath, 'utf8');
+  await writeFile(copilotAgentPath, copilotOrig.replace('user-invocable: true', 'user-invocable: true\ntools: [view]'));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /game-director must not restrict tools/);
+  await writeFile(copilotAgentPath, copilotOrig);
+
+  // Antigravity unverified tool rejected
+  const agyAgentPath = path.join(dir, GAME_DIRECTOR_DIR, 'antigravity/agents/game-director.md');
+  const agyOrig = await readFile(agyAgentPath, 'utf8');
+  await writeFile(agyAgentPath, agyOrig.replace('  - list_plugin_accounts', '  - list_plugin_accounts\n  - fake_unity_tool'));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /unverified Antigravity tool "fake_unity_tool"/);
+  await writeFile(agyAgentPath, agyOrig);
+
+  // Broken game SOP Article citation rejected
+  const sopPath = path.join(dir, GAME_DIRECTOR_DIR, 'skills/sop-vertical-slice/SKILL.md');
+  const sopOrig = await readFile(sopPath, 'utf8');
+  await writeFile(sopPath, sopOrig.replace('Article 1', 'Article 99'));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /cites unknown Article 99/);
+  await writeFile(sopPath, sopOrig);
+
+  // Sync drift caught and recovered cleanly by syncAntigravity
+  const drifted = path.join(dir, GAME_DIRECTOR_DIR, 'antigravity/skills/game-economy-and-loops/SKILL.md');
+  await writeFile(drifted, (await readFile(drifted, 'utf8')) + '\nDrift.\n');
+  assert.match((await validateRoot(dir)).errors.join('\n'), /differs from plugins\/game-director\/skills\/game-economy-and-loops/);
+  await syncAntigravity(dir);
+  assert.deepEqual((await validateRoot(dir)).errors, []);
+});
+
+test('game-director packaging is deterministic and keeps ziggy standalone ZIP self-contained', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-gd-pkg-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const coreStage = path.join(dir, 'core');
+  await copyPackage(root, coreStage);
+  const coreCatalog = JSON.parse(await readFile(path.join(coreStage, '.github/plugin/marketplace.json'), 'utf8'));
+  assert.deepEqual(coreCatalog.plugins.map(p => p.name), ['ziggy'], 'standalone ziggy ZIP omits companion plugins');
+  await assert.rejects(access(path.join(coreStage, 'plugins')), { code: 'ENOENT' });
+
+  const gdStage = path.join(dir, 'gd');
+  await copyGameDirectorPackage(root, gdStage);
+  await access(path.join(gdStage, 'plugin.json'));
+  await access(path.join(gdStage, 'com.github.copilot/agents/game-director.agent.md'));
+  await access(path.join(gdStage, 'skills/constitution/articles.md'));
+  await access(path.join(gdStage, 'skills/scout/scripts/repomap.mjs'));
+  await access(path.join(gdStage, 'skills/game-economy-and-loops/SKILL.md'));
+  const gdCatalog = JSON.parse(await readFile(path.join(gdStage, '.github/plugin/marketplace.json'), 'utf8'));
+  assert.deepEqual(gdCatalog.plugins.map(p => p.name), ['game-director']);
+
+  const gdAgyStage = path.join(dir, 'gd-agy');
+  await copyGameDirectorAntigravityPackage(root, gdAgyStage);
+  await access(path.join(gdAgyStage, 'plugin.json'));
+  await access(path.join(gdAgyStage, 'agents/game-director.md'));
+  await access(path.join(gdAgyStage, 'skills/engine-unreal/SKILL.md'));
+
+  const zipA = path.join(dir, 'gd-a.zip');
+  const zipB = path.join(dir, 'gd-b.zip');
+  await createZip(gdStage, zipA, 'game-director');
+  await createZip(gdStage, zipB, 'game-director');
+  assert.deepEqual(await readFile(zipA), await readFile(zipB), 'game-director ZIP is deterministic');
+});

@@ -41,17 +41,17 @@ function readZipEntries(buffer) {
 }
 
 test('configureProfile pins role model, injects effective config idempotently and quotes YAML', () => {
-  const config = resolveConfig([{ source: 'session', value: { models: { concierge: 'm-concierge' }, planApproval: 'ask', autonomy: 'full' } }]);
-  const out = configureProfile(sampleProfile, 'concierge.agent.md', config);
-  assert.ok(out.includes('model: "m-concierge"\n'));
+  const config = resolveConfig([{ source: 'session', value: { models: { ziggy: 'm-ziggy' }, planApproval: 'ask', autonomy: 'full' } }]);
+  const out = configureProfile(sampleProfile, 'ziggy.agent.md', config);
+  assert.ok(out.includes('model: "m-ziggy"\n'));
   assert.ok(out.includes('"planApproval": "ask"'));
   assert.ok(out.includes('"autonomy": "full"'));
-  assert.equal(configureProfile(out, 'concierge.agent.md', config), out, 'idempotent');
-  assert.throws(() => configureProfile(sampleProfile.replace('model: authored-model', 'model: a\nmodel: b'), 'concierge.agent.md', config), /one authored model/);
+  assert.equal(configureProfile(out, 'ziggy.agent.md', config), out, 'idempotent');
+  assert.throws(() => configureProfile(sampleProfile.replace('model: authored-model', 'model: a\nmodel: b'), 'ziggy.agent.md', config), /one authored model/);
 });
 
 test('copyRuntime copies only runtime plugin files; copyPackage excludes tests, CI and local state', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-package-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-package-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const runtime = path.join(dir, 'runtime');
   const dist = path.join(dir, 'dist');
@@ -59,7 +59,7 @@ test('copyRuntime copies only runtime plugin files; copyPackage excludes tests, 
   await copyPackage(root, dist);
 
   await access(path.join(runtime, 'plugin.json'));
-  await access(path.join(runtime, 'com.github.copilot/agents/concierge.agent.md'));
+  await access(path.join(runtime, 'com.github.copilot/agents/ziggy.agent.md'));
   await access(path.join(runtime, 'skills/development/SKILL.md'));
   await access(path.join(runtime, 'skills/scout/scripts/memory.mjs'));
   await access(path.join(runtime, 'skills/scout/scripts/repomap.mjs'));
@@ -70,7 +70,7 @@ test('copyRuntime copies only runtime plugin files; copyPackage excludes tests, 
     await assert.rejects(access(path.join(runtime, omitted)), { code: 'ENOENT' });
   }
 
-  for (const included of ['plugin.json', 'LICENSE', 'NOTICE', '.github/plugin/marketplace.json', 'assets/concierge-copilot.png']) {
+  for (const included of ['plugin.json', 'LICENSE', 'NOTICE', '.github/plugin/marketplace.json', 'assets/ziggy-logo.png']) {
     await access(path.join(dist, included));
   }
   for (const excluded of ['tests', '.github/workflows', 'AGENTS.md', 'CHANGELOG.md', 'docs']) {
@@ -79,7 +79,7 @@ test('copyRuntime copies only runtime plugin files; copyPackage excludes tests, 
 });
 
 test('copyEntry rejects symlinks and recursive destinations', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-symlink-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-symlink-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await mkdir(path.join(dir, 'source'));
   await writeFile(path.join(dir, 'source/safe.txt'), 'ok');
@@ -92,7 +92,7 @@ test('copyEntry rejects symlinks and recursive destinations', async t => {
 });
 
 test('createZip builds a deterministic valid ZIP archive and refuses to overwrite', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'concierge-zip-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-zip-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const stage = path.join(dir, 'stage');
   await copyRuntime(root, stage);
@@ -107,6 +107,6 @@ test('createZip builds a deterministic valid ZIP archive and refuses to overwrit
   await assert.rejects(createZip(stage, zipA), { code: 'EEXIST' });
 
   const entries = readZipEntries(bytesA);
-  assert.deepEqual(entries.get('copilot-concierge/plugin.json'), await readFile(path.join(root, 'plugin.json')));
-  assert.deepEqual(entries.get('copilot-concierge/com.github.copilot/agents/concierge.agent.md'), await readFile(path.join(root, 'com.github.copilot/agents/concierge.agent.md')));
+  assert.deepEqual(entries.get('ziggy/plugin.json'), await readFile(path.join(root, 'plugin.json')));
+  assert.deepEqual(entries.get('ziggy/com.github.copilot/agents/ziggy.agent.md'), await readFile(path.join(root, 'com.github.copilot/agents/ziggy.agent.md')));
 });

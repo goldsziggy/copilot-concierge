@@ -1,9 +1,9 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-  "name": "concierge",
-  "displayName": "Concierge",
-  "version": "1.3.0",
-  "description": "Plan, challenge and execute work with one native agent, task-specific skills and proof-backed Markdown summaries.",
+  "name": "ziggy",
+  "displayName": "Ziggy",
+  "version": "2.0.0",
+  "description": "zstack's core agent: plan, challenge and execute work with one native agent, task-specific skills and proof-backed Markdown summaries.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Review my uncommitted changes for bugs and unnecessary complexity",
@@ -14,11 +14,12 @@
     "name": "goldsziggy",
     "url": "https://github.com/goldsziggy"
   },
-  "homepage": "https://github.com/goldsziggy/copilot-concierge",
-  "repository": "https://github.com/goldsziggy/copilot-concierge",
+  "homepage": "https://github.com/goldsziggy/zstack",
+  "repository": "https://github.com/goldsziggy/zstack",
   "license": "Apache-2.0",
   "keywords": [
-    "concierge",
+    "zstack",
+    "ziggy",
     "planning",
     "orchestration",
     "code-review"
