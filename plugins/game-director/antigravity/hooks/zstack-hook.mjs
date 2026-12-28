@@ -22,7 +22,7 @@ export const DEFAULT_ANTIGRAVITY_MODELS = Object.freeze({
 });
 
 export const MAX_CONSECUTIVE_STATUS_POLLS = 2;
-export const POLL_WINDOW_MS = 120_000;
+export const POLL_WINDOW_MS = 3_600_000;
 
 const COMPACTION_MARKER = '# Resuming from a compaction';
 const GD_ACTIVATE_RE = /\/game-director\b|plugins[/\\]game-director[/\\]skills[/\\]game-director[/\\]SKILL\.md|skills[/\\]game-director[/\\]SKILL\.md/i;
@@ -165,7 +165,7 @@ export function buildAnchorMessage(persona, models) {
     '- Constitution (11 Articles): 1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop. Cite only decisive Articles (`Title (Article N)`).',
     `- Summary artifact (beyond fast path): write a user-facing Markdown artifact outside Git containing: ${sections}.`,
     `- Sub-agent models (invoke_subagent): pass explicit Model — ${modelSummary}.`,
-    '- Shell & async discipline: never pipe away build/lint/test exit codes; write scratch scripts instead of multiline/nested-quote inline scripts; wait reactively on background tasks (do not poll manage_task status).',
+    '- Shell & async discipline: never mask build/lint/test exit codes via pipes or trailing `;` commands; write scratch files outside Git instead of quoted/multiline `-e`/`-c` inline scripts; wait reactively on background tasks (do not poll manage_task status).',
   ].join('\n');
 }
 
@@ -246,13 +246,20 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
       const action = String(args.Action ?? '').toLowerCase();
       if (action !== 'status') return { decision: 'allow' };
       const taskId = String(args.TaskId ?? '__any__');
+      const callKey = payload.toolCall?.id
+        ? `id:${payload.toolCall.id}`
+        : (payload.stepIdx !== undefined && payload.stepIdx !== null ? `step:${payload.stepIdx}` : null);
       const polls = state.statusPolls ?? {};
       const entry = polls[taskId];
       const fresh = entry && (now - entry.lastAt) <= POLL_WINDOW_MS;
-      const count = fresh ? entry.count + 1 : 1;
-      polls[taskId] = { count, lastAt: now };
-      state.statusPolls = polls;
-      saveState(statePath, state);
+      // Deduplicate same tool call when both ziggy and game-director plugins run this hook sequentially.
+      const isDuplicateInvocation = Boolean(callKey && entry && entry.lastCallKey === callKey);
+      const count = isDuplicateInvocation ? entry.count : (fresh ? entry.count + 1 : 1);
+      if (!isDuplicateInvocation) {
+        polls[taskId] = { count, lastAt: now, lastCallKey: callKey };
+        state.statusPolls = polls;
+        saveState(statePath, state);
+      }
       if (count > MAX_CONSECUTIVE_STATUS_POLLS) {
         return {
           decision: 'deny',

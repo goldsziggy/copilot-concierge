@@ -20,7 +20,7 @@ Start a generic sub-agent (at most **three** concurrent) only when a separate co
 ## Agent selection, model routing and companion agents
 
 - **Customer routing skills:** Read `zstack-routing` (and any `zstack-routing-<suffix>` variants; unsuffixed wins on conflict) first if present. Honor any row naming an available custom agent rather than bypassing it; naming `ziggy` / `ziggy:ziggy` (or `game-director` / `game-director:game-director`) keeps execution direct with the row's skills.
-- **Sub-agent model routing (explicit `Model` required):** Always pass `Model` explicitly on `invoke_subagent` rather than omitting it (omitting defaults to `inherit`, burning top-tier quota on read-only tasks). Resolve overrides from `.zstack/config.json` -> `~/.config/zstack/config.json` (`models.antigravity.<role>`), falling back to these defaults unless the user names another model:
+- **Sub-agent model routing (explicit `Model` required):** Always pass `Model` explicitly on `invoke_subagent` rather than omitting it (omitting defaults to `inherit`, burning top-tier quota on read-only tasks). Pass the defaults below directly without shell-probing missing config files; only override if `.zstack/config.json` is already present in the repo (`models.antigravity.<role>`) or the user names another model (Antigravity's `PreToolUse` hook enforces configured overrides automatically):
 
 | Role / `TypeName` | Default `Model` | Notes |
 | --- | --- | --- |

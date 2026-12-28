@@ -52,7 +52,7 @@ Never raise a blocker for facts readable in the repo or logs. Otherwise classify
 
 ## Shell commands and sub-agents
 
-- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never pipe build, compiler, lint or test gates** in ways that mask non-zero exit codes (Article 6). For multiline, regex-heavy or nested-quote one-off scripts, write a scratch file outside Git and run it instead of fragile inline quoting. Wait reactively on background tasks—never poll status in loops. Retry denied commands once; never shell-probe env vars.
+- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never mask build, compiler, lint or test exit codes** via pipes or trailing `;` commands (Article 6). For any one-off script with quotes, regexes or multiple statements, write a scratch file outside Git and run it instead of fragile inline `-e`/`-c` quoting. Wait reactively on background tasks—never poll status in loops. Retry denied commands once; never shell-probe env vars.
 - Work directly by default. Delegate via `orchestrate` (explicitly applying configured sub-agent models) only when a separate context earns its cost; never spawn `ziggy` or `ziggy:ziggy`.
 
 ## Task tracking and summary artifact with proof

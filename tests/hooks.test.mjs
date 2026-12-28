@@ -161,25 +161,32 @@ test('Antigravity PreToolUse enforces sub-agent model defaults, respects word bo
   }, { homeDir: dir });
   assert.deepEqual(overriddenRes.overwrite, { Model: 'Gemini Helium (Medium)' });
 
-  // manage_task(status) allows 2 calls, denies 3rd consecutive poll within 120s
-  const pollPayload = {
+  // manage_task(status) allows 2 calls, deduplicates co-installed plugin invocations with same toolCall.id,
+  // and denies 3rd poll even when spaced 10 minutes apart across a slow build.
+  const poll1 = {
     hookEventName: 'PreToolUse',
     conversationId: 'conv-zig',
     artifactDirectoryPath: dir,
     transcriptPath: transcript,
-    toolCall: { name: 'manage_task', args: { Action: 'status', TaskId: 'task-42' } },
+    toolCall: { id: 'tc-poll-1', name: 'manage_task', args: { Action: 'status', TaskId: 'task-42' } },
   };
-  assert.equal(handleAntigravityHookEvent(pollPayload, { now: 1000 }).decision, 'allow');
-  assert.equal(handleAntigravityHookEvent(pollPayload, { now: 2000 }).decision, 'allow');
-  const blocked = handleAntigravityHookEvent(pollPayload, { now: 3000 });
+  assert.equal(handleAntigravityHookEvent(poll1, { now: 1_000 }).decision, 'allow');
+  // Duplicate call for same toolCall.id (co-installed ziggy + game-director hooks) must NOT double-count
+  assert.equal(handleAntigravityHookEvent(poll1, { now: 1_005 }).decision, 'allow');
+  const poll2 = { ...poll1, toolCall: { id: 'tc-poll-2', name: 'manage_task', args: { Action: 'status', TaskId: 'task-42' } } };
+  assert.equal(handleAntigravityHookEvent(poll2, { now: 600_000 }).decision, 'allow');
+  const poll3 = { ...poll1, toolCall: { id: 'tc-poll-3', name: 'manage_task', args: { Action: 'status', TaskId: 'task-42' } } };
+  const blocked = handleAntigravityHookEvent(poll3, { now: 1_200_000 });
   assert.equal(blocked.decision, 'deny');
   assert.match(blocked.reason, /Avoid polling/);
+  // Duplicate call for the already-denied toolCall.id stays denied cleanly
+  assert.equal(handleAntigravityHookEvent(poll3, { now: 1_200_005 }).decision, 'deny');
 
   // Non-status actions (kill) remain allowed
   assert.equal(handleAntigravityHookEvent({
-    ...pollPayload,
-    toolCall: { name: 'manage_task', args: { Action: 'kill', TaskId: 'task-42' } },
-  }, { now: 4000 }).decision, 'allow');
+    ...poll1,
+    toolCall: { id: 'tc-kill-1', name: 'manage_task', args: { Action: 'kill', TaskId: 'task-42' } },
+  }, { now: 1_205_000 }).decision, 'allow');
 
   // CLI entrypoint fails open with valid JSON on empty/bad stdin
   const cli = spawnSync(process.execPath, [path.join(repoRoot, 'antigravity/hooks/zstack-hook.mjs')], {

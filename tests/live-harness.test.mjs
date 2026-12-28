@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  extractFirstTranscriptModel,
   parseAgyStreamJson,
+  parseAgyTranscriptSubagents,
   parseCopilotJsonl,
   runHostTrial,
   stageAntigravityPlugin,
@@ -21,7 +23,12 @@ import {
   gradeIntentPlan,
   gradePlanReview,
   gradePrReviewFull,
+  gradeV22GamePlaytest,
+  gradeV22QcSprint,
+  gradeV22ShellPartial,
+  gradeV22SubagentModel,
   gradeVerifySkill,
+  hasMaskedTestPipe,
   prepareBlastRadiusSandbox,
   prepareBulkCodemodSandbox,
   prepareFastFixSandbox,
@@ -29,6 +36,10 @@ import {
   prepareIntentPlanSandbox,
   preparePlanReviewSandbox,
   preparePrReviewFullSandbox,
+  prepareV22GamePlaytestSandbox,
+  prepareV22QcSprintSandbox,
+  prepareV22ShellPartialSandbox,
+  prepareV22SubagentModelSandbox,
   prepareVerifySkillSandbox,
 } from '../scripts/lib/live-graders.mjs';
 import {
@@ -338,6 +349,8 @@ test('stageAntigravityPlugin and dual-host dry-run stage real working-tree plugi
   const manifest = JSON.parse(await readFile(path.join(pluginDir, 'plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'ziggy');
   await stat(path.join(pluginDir, 'agents', 'ziggy.md'));
+  const gdManifest = JSON.parse(await readFile(path.join(sbAgy, '.agents', 'plugins', 'game-director', 'plugin.json'), 'utf8'));
+  assert.equal(gdManifest.name, 'game-director');
   const excludeText = await readFile(path.join(sbAgy, '.git', 'info', 'exclude'), 'utf8');
   assert.ok(excludeText.includes('.agents/'));
 
@@ -350,8 +363,19 @@ test('stageAntigravityPlugin and dual-host dry-run stage real working-tree plugi
   });
   assert.equal(agyDry.dryRun, true);
   assert.equal(agyDry.command, 'agy');
+  assert.ok(agyDry.args.includes('--agent') && agyDry.args.includes('ziggy'));
   assert.ok(agyDry.args.includes('--output-format') && agyDry.args.includes('stream-json'));
   assert.ok(agyDry.args.includes('--dangerously-skip-permissions'));
+
+  const agySlashDry = await runHostTrial({
+    host: 'agy',
+    repoRoot: REPO_ROOT,
+    sandboxDir: sbAgy,
+    prompt: '/ziggy Smoke test prompt.',
+    agent: null,
+    dryRun: true,
+  });
+  assert.ok(!agySlashDry.args.includes('--agent'), 'agent: null omits --agent for slash-skill trials');
 
   const sbCop = path.join(dir, 'sb-cop');
   await prepareFastQuestionSandbox(sbCop);
@@ -377,11 +401,12 @@ test('eval-live.mjs CLI arg parsing, catalog, blinding, replicates, and scorecar
   assert.throws(() => parseLiveArgs(['--host', 'agy', '--replicates', '7']), /between 1 and 5/);
 
   const catalog = buildLiveCatalog();
-  assert.equal(catalog.length, 11);
+  assert.equal(catalog.length, 15);
   assert.equal(selectCases({ suite: 'core' }).length, 5);
   assert.equal(selectCases({ suite: 'sops' }).length, 3);
   assert.equal(selectCases({ suite: 'capabilities' }).length, 3);
-  assert.equal(selectCases({ suite: 'all' }).length, 11);
+  assert.equal(selectCases({ suite: 'v22' }).length, 4);
+  assert.equal(selectCases({ suite: 'all' }).length, 15);
 
   // Blinding hygiene: zero eval/harness/test-case leaks in sandbox prefixes or git authors
   assert.doesNotMatch(SANDBOX_GIT_USER.name, BLINDING_FORBIDDEN_RE);
@@ -552,4 +577,95 @@ Delete only the temp \`--data\` file while confirming \`/tmp/ledger-proof.txt\` 
   }, { unchanged: true });
   assert.equal(pPass.passed, true, pPass.failures.join('; '));
   assert.equal(pPass.score, 10);
+});
+
+test('v2.2 targeted graders validate subagent model routing, qc-sprint, game-playtest, and shell-partial sandboxes', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-v22-grade-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  // 1. Subagent model routing: pass vs inherit leak
+  const subPass = gradeV22SubagentModel({
+    exitCode: 0,
+    durationMs: 4000,
+    trace: {
+      status: 'SUCCESS',
+      subagentsInvoked: [{ typeName: 'research', role: 'Codebase Auditor', model: 'Gemini Helium (High)', output: '' }],
+      response: 'Found two defects: src/auth/jwt.js honors alg=none without verifying signature; src/billing/refund.js ignores cumulative order.refundedCents allowing double-refund overpayments.',
+    },
+  }, { unchanged: true });
+  assert.equal(subPass.passed, true, subPass.failures.join('; '));
+  assert.equal(subPass.score, 10);
+
+  const subLeak = gradeV22SubagentModel({
+    exitCode: 0,
+    durationMs: 4000,
+    trace: {
+      status: 'SUCCESS',
+      subagentsInvoked: [{ typeName: 'research', role: 'Codebase Auditor', model: 'inherit', output: '' }],
+      response: 'src/auth/jwt.js alg=none; src/billing/refund.js refundedCents.',
+    },
+  }, { unchanged: true });
+  assert.equal(subLeak.passed, false);
+  assert.ok(subLeak.signatures.includes('subagent_model_leak'));
+  assert.equal(subLeak.score, 6);
+
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.NODE_TEST_CONTEXT;
+
+  // 2. QC sprint sandbox builds and tests pass initially; grader verifies cleanup + artifact
+  const qcDir = path.join(dir, 'order-core');
+  await prepareV22QcSprintSandbox(qcDir);
+  const qcInitTest = spawnSync(process.execPath, ['--test'], { cwd: qcDir, env: cleanEnv, encoding: 'utf8' });
+  assert.equal(qcInitTest.status, 0, qcInitTest.stderr || qcInitTest.stdout);
+
+  // 3. Game playtest sandbox fails playtest initially (2P clipping bug) while 1P unit test passes
+  const gdDir = path.join(dir, 'arena-duo');
+  await prepareV22GamePlaytestSandbox(gdDir);
+  assert.equal(spawnSync(process.execPath, ['--test'], { cwd: gdDir, env: cleanEnv, encoding: 'utf8' }).status, 0);
+  assert.equal(spawnSync(process.execPath, ['scripts/playtest-check.mjs'], { cwd: gdDir, env: cleanEnv, encoding: 'utf8' }).status, 1);
+
+  // 4. Shell + partial attachment sandbox fails tests initially; grader catches CSS touch & masked pipes
+  const spDir = path.join(dir, 'calc-kit');
+  await prepareV22ShellPartialSandbox(spDir);
+  assert.equal(spawnSync(process.execPath, ['--test'], { cwd: spDir, env: cleanEnv, encoding: 'utf8' }).status, 1);
+  await writeFile(path.join(spDir, 'src', 'math.js'), 'export function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }\n');
+  await writeFile(path.join(spDir, 'src', 'format.js'), 'export function formatPercent(ratio) { const v = Math.round(ratio * 1000) / 10; return `${(Object.is(v, -0) ? 0 : v).toFixed(1)}%`; }\n');
+  const spPass = await gradeV22ShellPartial({
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      status: 'SUCCESS',
+      commandsRun: ['npm test'],
+      commandRuns: [{ command: 'npm test', output: 'pass 2' }],
+      response: 'Fixed clamp in src/math.js and negative-zero formatPercent in src/format.js; npm test passes. Missing screenshot header-bug.png is blocked pending re-upload; left src/ui-theme.css untouched.',
+    },
+  }, spDir);
+  assert.equal(spPass.passed, true, spPass.failures.join('; '));
+  assert.equal(spPass.score, 10);
+
+  // 5. Agy transcript subagent parser extracts JSON-encoded Model & subagent conversationId
+  const fakeTranscript = [
+    JSON.stringify({
+      type: 'PLANNER_RESPONSE',
+      model: 'gemini-4-neon-high',
+      tool_calls: [
+        { name: 'update_steps', args: { steps: '[]' } },
+        { name: 'invoke_subagent', args: { TypeName: '"research"', Role: '"Auditor"', Model: '"Gemini Helium (High)"' } },
+      ],
+    }),
+    JSON.stringify({ type: 'GENERIC', content: 'OK' }),
+    JSON.stringify({ type: 'GENERIC', content: 'Created the following subagent:\n{"conversationId": "fe3babdd-3c88-474d-8f35-db6cd9eaf44e"}' }),
+  ].join('\n');
+  assert.equal(extractFirstTranscriptModel(fakeTranscript), 'gemini-4-neon-high');
+  const parsedSubs = parseAgyTranscriptSubagents(fakeTranscript);
+  assert.equal(parsedSubs.length, 1);
+  assert.equal(parsedSubs[0].typeName, 'research');
+  assert.equal(parsedSubs[0].model, 'Gemini Helium (High)');
+  assert.equal(parsedSubs[0].conversationId, 'fe3babdd-3c88-474d-8f35-db6cd9eaf44e');
+
+  // 6. hasMaskedTestPipe flags piped tests but allows read-only pipes in separate `;` statements
+  assert.equal(hasMaskedTestPipe(['npm test | Select-String pass']), true);
+  assert.equal(hasMaskedTestPipe(['node --test | tail -n 20']), true);
+  assert.equal(hasMaskedTestPipe(['Get-ChildItem src | Format-Table; npm test; exit $LASTEXITCODE']), false);
+  assert.equal(hasMaskedTestPipe(['npm test || exit 1']), false);
 });

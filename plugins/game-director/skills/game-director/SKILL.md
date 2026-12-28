@@ -61,7 +61,7 @@ When a sprint creates a repeatable harness/script or surfaces a durable preferen
 
 - Resolve `planApproval` (`auto` | `ask`) and `autonomy` (`guided` | `full`): user words -> session/effective config -> `.zstack/config.json` -> `~/.config/zstack/config.json` -> defaults (`auto`, `guided`). Under `ask`, confirm `"Approve this plan?"` before editing. Under `full`, settle reversible choices via `escalate` and list under **Decided for you**.
 - Classify blockers (`question`, `permission`, `repeated_failure`, `missing_dependency`, `ambiguity`, `stall`) and settle via `escalate`. Never weaken checks, fake visuals, or edit binary engine assets blindly.
-- Read-only filtering pipes are fine (Article 10); **never pipe build/compiler/lint/test gates** in ways that mask exit codes (Article 6). Write throwaway scratch scripts outside Git instead of multiline/nested-quote inline scripts. Skip engine build caches (`Library/`, `Temp/`, `Intermediate/`, `Binaries/`, `DerivedDataCache/`, `Saved/`, `.godot/`). Wait reactively on background tasks—never poll status in loops. Delegate via `orchestrate` with explicit sub-agent models; never spawn `game-director` or `ziggy`.
+- Read-only filtering pipes are fine (Article 10); **never mask build/compiler/lint/test exit codes** via pipes or trailing `;` commands (Article 6). Write a scratch file outside Git instead of inline `-e`/`-c` scripts with quotes, regexes or multiple statements. Skip engine build caches (`Library/`, `Temp/`, `Intermediate/`, `Binaries/`, `DerivedDataCache/`, `Saved/`, `.godot/`). Wait reactively on background tasks—never poll status in loops. Delegate via `orchestrate` with explicit sub-agent models; never spawn `game-director` or `ziggy`.
 
 ## Task tracking and summary artifact with proof
 

@@ -91,7 +91,7 @@ Report a hard stop clearly once and end the turn—never weaken checks or fabric
 
 ## Shell commands and sub-agents
 
-- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never pipe build, compiler, lint or test gates** in ways that mask non-zero exit codes (Article 6). Batch independent read-only or file-write calls in one turn; use `read_file`/`edit_file`/`write_file` for targeted edits, and write a small scratch script outside Git (Article 9) instead of fragile multiline or nested-quote inline scripts. Wait reactively on background tasks—never poll `manage_task(status)` in loops. Retry denied commands once; never shell-probe env vars.
+- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never mask build, compiler, lint or test exit codes** via pipes or trailing `;` commands (Article 6). Batch independent read-only or file-write calls in one turn; use `read_file`/`edit_file`/`write_file` for targeted edits, and write a small scratch script outside Git (Article 9) instead of inline `-e`/`-c` scripts with quotes, regexes or multiple statements. Wait reactively on background tasks—never poll `manage_task(status)` in loops. Retry denied commands once; never shell-probe env vars.
 - Work directly by default. You may spawn generic sub-agents (`research`, `browser`, `self`, `define_subagent`, or routed custom agents) via `orchestrate` when a separate context earns its cost; never start `ziggy`.
 
 ## Task tracking and summary artifact with proof

@@ -26,7 +26,7 @@ Keep a compact mental summary of stack, test/build commands and conventions and 
 
 ## Verify leanly
 
-Run the repo's discovered verification gates in order and stop at the first red step to fix it. **Never pipe a build, compiler, lint or test gate** in a way that masks its non-zero exit code (Article 6); read-only filtering pipes are fine for search/inspection to keep output small (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. For multiline, regex-heavy or nested-quote one-off scripts, write a throwaway script to a temp/scratch file outside Git and run it instead of fragile inline `-e`/`-c` quoting. Wait reactively for background builds/tests instead of polling status in loops.
+Run the repo's discovered verification gates in order and stop at the first red step to fix it. **Never mask a build, compiler, lint or test gate's non-zero exit code** via pipes or trailing `;` commands (Article 6); read-only filtering pipes are fine for search/inspection to keep output small (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. For any one-off script with quotes, regexes or multiple statements, write a throwaway scratch file outside Git and run it instead of fragile inline `-e`/`-c` quoting. Wait reactively for background builds/tests instead of polling status in loops.
 
 | Step | Check | When |
 | --- | --- | --- |
