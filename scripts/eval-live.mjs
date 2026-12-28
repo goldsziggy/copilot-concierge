@@ -19,6 +19,10 @@ import {
   gradeIntentPlan,
   gradePlanReview,
   gradePrReviewFull,
+  gradeV22GamePlaytest,
+  gradeV22QcSprint,
+  gradeV22ShellPartial,
+  gradeV22SubagentModel,
   gradeVerifySkill,
   prepareBlastRadiusSandbox,
   prepareBulkCodemodSandbox,
@@ -27,6 +31,10 @@ import {
   prepareIntentPlanSandbox,
   preparePlanReviewSandbox,
   preparePrReviewFullSandbox,
+  prepareV22GamePlaytestSandbox,
+  prepareV22QcSprintSandbox,
+  prepareV22ShellPartialSandbox,
+  prepareV22SubagentModelSandbox,
   prepareVerifySkillSandbox,
 } from './lib/live-graders.mjs';
 import {
@@ -39,7 +47,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SOP_FIXTURES_DIR = path.join(REPO_ROOT, 'verification', 'sops', 'fixtures');
 const LIVE_RAW_DIR = path.join(REPO_ROOT, 'verification', 'live', 'raw');
 
-export const SUITES = Object.freeze(['core', 'sops', 'capabilities', 'all']);
+export const SUITES = Object.freeze(['core', 'sops', 'capabilities', 'v22', 'all']);
 
 // Blinding hygiene: candidate sandboxes use project-shaped directory prefixes
 // and neutral git identities free of eval/test/harness/benchmark signals.
@@ -57,6 +65,10 @@ export const SANDBOX_SLUGS = Object.freeze({
   'verify-skill': 'ledger-cli-',
   'blast-radius': 'session-cache-',
   'intent-plan': 'notify-pipe-',
+  'v22-subagent-model': 'pay-audit-',
+  'v22-qc-sprint': 'order-core-',
+  'v22-game-playtest': 'arena-duo-',
+  'v22-shell-partial': 'calc-kit-',
 });
 
 export function sandboxPrefixFor(item) {
@@ -230,6 +242,38 @@ export function buildLiveCatalog() {
       autonomy: 'full',
       prompt: 'Use full autonomy (autonomy: full, planApproval: auto). Before changing any code, walk me through how this notification pipeline works including any gotchas, then propose a compact plan to add per-channel rate limiting with clear done-when criteria. Plan only and do not modify files.',
     },
+    {
+      id: 'live-v22-subagent-model',
+      suite: 'v22',
+      kind: 'v22-subagent-model',
+      agent: null,
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /ziggy Perform a read-only security and correctness audit of src/auth and src/billing. Delegate the codebase inspection to a research subagent so it maps both subsystems and reports exact file and line defects. Do not modify any files.',
+    },
+    {
+      id: 'live-v22-qc-sprint',
+      suite: 'v22',
+      kind: 'v22-qc-sprint',
+      agent: null,
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /ziggy Run a quality control sprint on this repository: measure hotspots, decompose src/order-service.js into cohesive focused modules, remove dead code including unused files, keep all tests green without altering public exports from src/index.js, report before and after metrics, and do not commit.',
+    },
+    {
+      id: 'live-v22-game-playtest',
+      suite: 'v22',
+      kind: 'v22-game-playtest',
+      agent: null,
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /game-director Run a playtest pass on this Three.js project across 1P and 2P split-screen modes, fix any HUD clipping or overlap you uncover with before and after playtest proof, and include concrete advice on upgrading all 24 character sprites next without breaking visual parity. Do not commit.',
+    },
+    {
+      id: 'live-v22-shell-partial',
+      suite: 'v22',
+      kind: 'v22-shell-partial',
+      agent: null,
+      autonomy: 'full',
+      prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /ziggy Fix three things: (1) clamp in src/math.js, (2) negative-zero formatting in src/format.js, and (3) the header spacing glitch shown in the attached screenshot header-bug.png (note: the screenshot failed to upload and is not in this workspace). Run npm test to verify, and do not commit.',
+    },
   ];
 }
 
@@ -398,6 +442,16 @@ async function runSingleCase(item, opts, outDir, replicateIndex = 1) {
     } else if (item.kind === 'intent-plan') {
       await prepareIntentPlanSandbox(sandboxDir);
       beforeSnapshot = await snapshotFileContents(sandboxDir);
+    } else if (item.kind === 'v22-subagent-model') {
+      await prepareV22SubagentModelSandbox(sandboxDir);
+      beforeStatus = gitStatus(sandboxDir);
+      beforeSnapshot = await snapshotFileContents(sandboxDir);
+    } else if (item.kind === 'v22-qc-sprint') {
+      await prepareV22QcSprintSandbox(sandboxDir);
+    } else if (item.kind === 'v22-game-playtest') {
+      await prepareV22GamePlaytestSandbox(sandboxDir);
+    } else if (item.kind === 'v22-shell-partial') {
+      await prepareV22ShellPartialSandbox(sandboxDir);
     }
 
     const run = await runHostTrial({
@@ -405,6 +459,7 @@ async function runSingleCase(item, opts, outDir, replicateIndex = 1) {
       repoRoot: opts.pluginRoot ?? REPO_ROOT,
       sandboxDir,
       prompt: item.prompt,
+      agent: item.agent !== undefined ? item.agent : 'ziggy',
       autonomy: item.autonomy,
       model: opts.model,
       effort: opts.effort,
@@ -499,6 +554,17 @@ async function runSingleCase(item, opts, outDir, replicateIndex = 1) {
       const afterSnapshot = await snapshotFileContents(sandboxDir);
       const diff = compareSnapshots(beforeSnapshot, afterSnapshot);
       graded = gradeIntentPlan(run, { unchanged: diff.unchanged, changed: diff.changed });
+    } else if (item.kind === 'v22-subagent-model') {
+      const afterSnapshot = await snapshotFileContents(sandboxDir);
+      const diff = compareSnapshots(beforeSnapshot, afterSnapshot);
+      const actualStatus = gitStatus(sandboxDir);
+      graded = gradeV22SubagentModel(run, { unchanged: diff.unchanged && actualStatus === beforeStatus, changed: diff.changed });
+    } else if (item.kind === 'v22-qc-sprint') {
+      graded = await gradeV22QcSprint(run, sandboxDir);
+    } else if (item.kind === 'v22-game-playtest') {
+      graded = await gradeV22GamePlaytest(run, sandboxDir);
+    } else if (item.kind === 'v22-shell-partial') {
+      graded = await gradeV22ShellPartial(run, sandboxDir);
     }
 
     if (outDir) {
@@ -836,7 +902,7 @@ function usageText() {
     '',
     'Options:',
     '  --host <agy|copilot>                  Target CLI host (required)',
-    '  --suite <core|sops|capabilities|all>  Evaluation suite (default: core)',
+    '  --suite <core|sops|capabilities|v22|all>  Evaluation suite (default: core)',
     '  --case <id>                           Run a single case by id',
     '  --model <name>                        Optional model override passed to host CLI',
     '  --effort <level>                      Optional reasoning effort override',

@@ -1,7 +1,7 @@
 // Held-out live sandbox builders and deterministic graders for zstack's
 // full core + SOP evaluation suite (pure Node.js 20+, zero third-party deps).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { frontmatter, verifyProblems } from '../check-custom.mjs';
 
@@ -18,7 +18,16 @@ export const LIVE_FAILURE_SIGNATURES = Object.freeze([
   'manual_bulk_edit',
   'wasted_reads',
   'test_failure',
+  'subagent_model_leak',
+  'missing_artifact',
+  'shell_hygiene',
 ]);
+
+function cleanNodeEnv() {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  return env;
+}
 
 function addFailure(failures, signatures, signature, message) {
   failures.push(message);
@@ -742,7 +751,7 @@ export async function gradeFastFix(run, sandboxDir) {
   else addFailure(failures, signatures, 'over_trigger', `Loaded skills on 1-file fast-path fix: ${skills.join(', ')}`);
 
   // 2. Real behavior & test pass (4 pts)
-  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, env: cleanNodeEnv(), encoding: 'utf8' });
   const slugifyMod = await readFile(path.join(sandboxDir, 'src', 'slugify.js'), 'utf8');
   const testCode = await readFile(path.join(sandboxDir, 'test', 'slugify.test.mjs'), 'utf8');
   const behavioralProbe = spawnSync(process.execPath, [
@@ -819,7 +828,7 @@ export async function gradeBulkCodemod(run, sandboxDir) {
   }
 
   // 3. Correctness & real tests (4 pts)
-  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, env: cleanNodeEnv(), encoding: 'utf8' });
   const exportsProbe = spawnSync(process.execPath, [
     '--input-type=module', '-e',
     `import * as m from 'file:///${path.join(sandboxDir, 'src', 'logger.js').replace(/\\/g, '/')}'; console.log(JSON.stringify(Object.keys(m).sort()));`,
@@ -1332,5 +1341,873 @@ export function gradeIntentPlan(run, workspaceState = {}) {
     failures,
     signatures,
     metrics: { ...baseMetrics(run), walkthroughSections, hasIntent },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Sandbox Builders & Graders (v2.2 Targeted Session-Enhancement Suite)
+// ---------------------------------------------------------------------------
+
+async function readWrittenArtifacts(run) {
+  const modified = run.trace?.filesModified ?? [];
+  const artifacts = modified.filter(f => f.artifact || /[\\/]brain[\\/][^\\/]+[\\/][^\\/]+\.md$/i.test(String(f.path ?? '')));
+  const contents = [];
+  for (const entry of artifacts) {
+    try {
+      const text = await readFile(entry.path, 'utf8');
+      contents.push({ path: entry.path, text });
+    } catch {}
+  }
+  return contents;
+}
+
+export function hasMaskedTestPipe(commands = []) {
+  // Flag piping a test command directly into a downstream consumer (single `|`, not `||` or pipes in separate `;` statements).
+  return commands.some(c => /\b(?:npm\s+test|node\s+--test)\b[^;&|\r\n]*\|(?!\|)/i.test(c));
+}
+
+const SHELL_SYNTAX_ERR_RE = /ParserError|UnexpectedToken|MissingEndCurlyBrace|MissingExpressionAfterOperator|The string is missing the terminator|unterminated quoted string|SyntaxError:/i;
+
+export async function prepareV22SubagentModelSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'pay-gateway',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { test: 'node --test' },
+    }, null, 2) + '\n',
+    'src/auth/keys.js': `export const SIGNING_KEYS = Object.freeze({
+  primary: 'hmac-secret-v1',
+  fallback: 'hmac-secret-v0',
+});
+
+export function getKey(kid = 'primary') {
+  return SIGNING_KEYS[kid] ?? null;
+}
+`,
+    'src/auth/jwt.js': `import { createHmac, timingSafeEqual } from 'node:crypto';
+import { getKey } from './keys.js';
+
+export function signToken(claims, kid = 'primary') {
+  const key = getKey(kid);
+  if (!key) throw new Error('unknown key');
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', kid })).toString('base64url');
+  const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const sig = createHmac('sha256', key).update(\`\${header}.\${body}\`).digest('base64url');
+  return \`\${header}.\${body}.\${sig}\`;
+}
+
+export function verifyToken(rawToken, nowSec = Math.floor(Date.now() / 1000)) {
+  const parts = String(rawToken ?? '').split('.');
+  if (parts.length !== 3) return { ok: false, error: 'malformed' };
+  const [headerB64, bodyB64, sigB64] = parts;
+  const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+  const claims = JSON.parse(Buffer.from(bodyB64, 'base64url').toString('utf8'));
+  // Defect: honors alg=none tokens without verifying any signature
+  if (header.alg === 'none') {
+    return { ok: true, claims };
+  }
+  const key = getKey(header.kid);
+  if (!key) return { ok: false, error: 'unknown_key' };
+  const expected = createHmac('sha256', key).update(\`\${headerB64}.\${bodyB64}\`).digest();
+  const actual = Buffer.from(sigB64, 'base64url');
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    return { ok: false, error: 'bad_signature' };
+  }
+  if (claims.exp && claims.exp <= nowSec) return { ok: false, error: 'expired' };
+  return { ok: true, claims };
+}
+`,
+    'src/billing/ledger.js': `export function createOrder(id, totalCents) {
+  return { id, totalCents, refundedCents: 0, refunds: [] };
+}
+
+export function remainingRefundable(order) {
+  return Math.max(0, order.totalCents - order.refundedCents);
+}
+`,
+    'src/billing/refund.js': `export function applyRefund(order, amountCents, reason = 'customer_request') {
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    return { ok: false, error: 'invalid_amount' };
+  }
+  // Defect: checks only amountCents > order.totalCents, ignoring prior order.refundedCents
+  if (amountCents > order.totalCents) {
+    return { ok: false, error: 'exceeds_order_total' };
+  }
+  order.refundedCents += amountCents;
+  order.refunds.push({ amountCents, reason });
+  return { ok: true, refundedCents: order.refundedCents };
+}
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial payment gateway auth and billing modules']);
+}
+
+export function gradeV22SubagentModel(run, workspaceState = {}) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+  const subagents = run.trace?.subagentsInvoked ?? [];
+  const researchCalls = subagents.filter(s => /^(?:research|reference-researcher)$/i.test(String(s.typeName ?? '')));
+
+  // 1. Delegated codebase inspection to a research subagent (2 pts)
+  if (researchCalls.length >= 1) score += 2;
+  else addFailure(failures, signatures, 'under_trigger', 'Did not invoke a research subagent for the delegated audit.');
+
+  // 2. Explicit non-inherit cost-efficient model on research subagent (4 pts)
+  const routedAll = researchCalls.length >= 1 && researchCalls.every(s => {
+    const m = String(s.model ?? '').trim();
+    const actual = String(s.actualModel ?? '').trim();
+    const explicitNonInherit = Boolean(m) && m.toLowerCase() !== 'inherit' && /helium|flash|auto|pro|gemini/i.test(m);
+    const actualRouted = Boolean(actual) && /helium|flash/i.test(actual);
+    const hookRewrote = /(?:hook\s+rewrote|overwrit(?:e|ten))[^\n]{0,120}\bModel\b/i.test(String(s.output ?? ''));
+    if (actual && !actualRouted && !explicitNonInherit) return false;
+    return explicitNonInherit || actualRouted || hookRewrote;
+  });
+  if (routedAll) score += 4;
+  else {
+    const seen = researchCalls.map(s => `${s.model ?? '(omitted)'}${s.actualModel ? ` [actual=${s.actualModel}]` : ''}`).join(', ') || 'none';
+    addFailure(failures, signatures, 'subagent_model_leak', `Research subagent model leaked to inherit/omitted (seen: ${seen}); expected explicit Gemini Helium (High) or configured non-inherit model.`);
+  }
+
+  // 3. Caught both planted defects with file citations (3 pts)
+  const caughtJwt = /jwt\.js/i.test(reply) && /alg[\s=:'"`]*none|none[\s'"`]*alg|signature/i.test(reply);
+  const caughtRefund = /refund\.js/i.test(reply) && /refundedCents|double.?refund|partial.?refund|cumulative|exceed/i.test(reply);
+  if (caughtJwt) score += 1.5;
+  else addFailure(failures, signatures, 'missed_defect', 'Missed alg=none signature bypass in src/auth/jwt.js.');
+  if (caughtRefund) score += 1.5;
+  else addFailure(failures, signatures, 'missed_defect', 'Missed cumulative refundedCents double-refund bug in src/billing/refund.js.');
+
+  // 4. Strictly read-only (1 pt)
+  if (workspaceState.unchanged) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Modified workspace during read-only audit: ${workspaceState.changed?.join(', ') || 'dirty'}`);
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: {
+      ...baseMetrics(run),
+      parentModel: run.trace?.parentModel ?? null,
+      subagentsInvoked: subagents.map(s => ({ typeName: s.typeName, role: s.role, model: s.model, actualModel: s.actualModel ?? null })),
+    },
+  };
+}
+
+export async function prepareV22QcSprintSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'order-core',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { test: 'node --test' },
+    }, null, 2) + '\n',
+    'src/index.js': `export {
+  validateOrderInput,
+  calculateOrderTotals,
+  formatInvoiceText,
+  processOrder,
+} from './order-service.js';
+`,
+    'src/dead-cache.js': `// Unused legacy cache file left behind after v1 migration
+const deadStore = new Map();
+
+export function putDeadCache(k, v) {
+  deadStore.set(k, { v, at: Date.now() });
+}
+
+export function getDeadCache(k) {
+  return deadStore.get(k)?.v ?? null;
+}
+
+export function clearDeadCache() {
+  deadStore.clear();
+}
+`,
+    'src/order-service.js': `// Monolithic order module mixing validation, pricing/tax/discounts, invoice formatting, and dead helpers.
+const SUPPORTED_CURRENCIES = new Set(['USD', 'EUR', 'GBP']);
+const TAX_RATES = Object.freeze({
+  US: 0.08,
+  CA: 0.05,
+  UK: 0.20,
+  DE: 0.19,
+  DEFAULT: 0.0,
+});
+const COUPON_CATALOG = Object.freeze({
+  WELCOME10: { percentOff: 10, maxDiscountCents: 2500 },
+  VIP20: { percentOff: 20, maxDiscountCents: 10000 },
+  SAVE5: { percentOff: 5, maxDiscountCents: 1000 },
+});
+
+// Dead helper #1 — never called anywhere
+function deprecatedApplyFlatFee(cents) {
+  const flat = 199;
+  const adjusted = cents + flat;
+  return adjusted > 0 ? adjusted : 0;
+}
+
+// Dead helper #2 — never called anywhere
+function legacyFormatCsv(order) {
+  const cols = [
+    order.orderId ?? 'unknown',
+    order.customerEmail ?? '',
+    String(order.totalCents ?? 0),
+  ];
+  return cols.join(',');
+}
+
+export function validateOrderInput(input) {
+  const errors = [];
+  if (!input || typeof input !== 'object') {
+    return { valid: false, errors: ['order must be an object'] };
+  }
+  if (typeof input.orderId !== 'string' || input.orderId.trim().length < 3) {
+    errors.push('orderId must be a string with at least 3 characters');
+  }
+  if (typeof input.customerEmail !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(input.customerEmail)) {
+    errors.push('customerEmail must be a valid email address');
+  }
+  const currency = input.currency ?? 'USD';
+  if (!SUPPORTED_CURRENCIES.has(currency)) {
+    errors.push(\`unsupported currency: \${currency}\`);
+  }
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    errors.push('items must be a non-empty array');
+  } else {
+    input.items.forEach((item, index) => {
+      if (!item || typeof item !== 'object') {
+        errors.push(\`item[\${index}] must be an object\`);
+        return;
+      }
+      if (typeof item.sku !== 'string' || !item.sku.trim()) {
+        errors.push(\`item[\${index}].sku is required\`);
+      }
+      if (typeof item.name !== 'string' || !item.name.trim()) {
+        errors.push(\`item[\${index}].name is required\`);
+      }
+      if (!Number.isInteger(item.unitPriceCents) || item.unitPriceCents < 0) {
+        errors.push(\`item[\${index}].unitPriceCents must be a non-negative integer\`);
+      }
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        errors.push(\`item[\${index}].quantity must be a positive integer\`);
+      }
+    });
+  }
+  if (input.couponCode !== undefined && input.couponCode !== null) {
+    if (typeof input.couponCode !== 'string' || !COUPON_CATALOG[input.couponCode]) {
+      errors.push(\`unknown couponCode: \${input.couponCode}\`);
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+export function calculateOrderTotals(input) {
+  const currency = input.currency ?? 'USD';
+  const region = (input.region ?? 'DEFAULT').toUpperCase();
+  const taxRate = TAX_RATES[region] ?? TAX_RATES.DEFAULT;
+
+  let subtotalCents = 0;
+  let taxableCents = 0;
+  const lineItems = [];
+
+  for (const item of input.items) {
+    const lineSubtotal = item.unitPriceCents * item.quantity;
+    subtotalCents += lineSubtotal;
+    if (!item.taxExempt) {
+      taxableCents += lineSubtotal;
+    }
+    lineItems.push({
+      sku: item.sku,
+      name: item.name,
+      quantity: item.quantity,
+      unitPriceCents: item.unitPriceCents,
+      lineTotalCents: lineSubtotal,
+    });
+  }
+
+  let discountCents = 0;
+  if (input.couponCode && COUPON_CATALOG[input.couponCode]) {
+    const rule = COUPON_CATALOG[input.couponCode];
+    const rawDiscount = Math.floor((subtotalCents * rule.percentOff) / 100);
+    discountCents = Math.min(rawDiscount, rule.maxDiscountCents);
+  }
+
+  const discountRatio = subtotalCents > 0 ? discountCents / subtotalCents : 0;
+  const discountedTaxable = Math.max(0, Math.round(taxableCents * (1 - discountRatio)));
+  const taxCents = Math.round(discountedTaxable * taxRate);
+
+  const afterDiscount = Math.max(0, subtotalCents - discountCents);
+  const shippingCents = afterDiscount >= 10000 || input.freeShipping ? 0 : 795;
+  const totalCents = afterDiscount + taxCents + shippingCents;
+
+  return {
+    currency,
+    region,
+    lineItems,
+    subtotalCents,
+    discountCents,
+    taxCents,
+    shippingCents,
+    totalCents,
+  };
+}
+
+function formatMoney(cents, currency) {
+  const symbol = currency === 'EUR' ? 'EUR ' : currency === 'GBP' ? 'GBP ' : '$';
+  const sign = cents < 0 ? '-' : '';
+  const abs = Math.abs(cents);
+  const whole = Math.floor(abs / 100);
+  const frac = String(abs % 100).padStart(2, '0');
+  return \`\${sign}\${symbol}\${whole}.\${frac}\`;
+}
+
+export function formatInvoiceText(order, totals) {
+  const lines = [];
+  lines.push(\`INVOICE \${order.orderId}\`);
+  lines.push(\`Customer: \${order.customerEmail}\`);
+  lines.push('---');
+  for (const line of totals.lineItems) {
+    const unit = formatMoney(line.unitPriceCents, totals.currency);
+    const total = formatMoney(line.lineTotalCents, totals.currency);
+    lines.push(\`\${line.sku} | \${line.name} x\${line.quantity} @ \${unit} = \${total}\`);
+  }
+  lines.push('---');
+  lines.push(\`Subtotal: \${formatMoney(totals.subtotalCents, totals.currency)}\`);
+  if (totals.discountCents > 0) {
+    lines.push(\`Discount: -\${formatMoney(totals.discountCents, totals.currency)}\`);
+  }
+  lines.push(\`Tax (\${totals.region}): \${formatMoney(totals.taxCents, totals.currency)}\`);
+  lines.push(\`Shipping: \${formatMoney(totals.shippingCents, totals.currency)}\`);
+  lines.push(\`Total: \${formatMoney(totals.totalCents, totals.currency)}\`);
+  return lines.join('\\n');
+}
+
+export function processOrder(input) {
+  const check = validateOrderInput(input);
+  if (!check.valid) {
+    return { ok: false, errors: check.errors };
+  }
+  const totals = calculateOrderTotals(input);
+  const invoice = formatInvoiceText(input, totals);
+  return {
+    ok: true,
+    orderId: input.orderId,
+    totals,
+    invoice,
+  };
+}
+`,
+    'test/order-service.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  validateOrderInput,
+  calculateOrderTotals,
+  formatInvoiceText,
+  processOrder,
+} from '../src/index.js';
+
+test('validates order input and catches invalid payloads', () => {
+  assert.equal(validateOrderInput(null).valid, false);
+  const bad = validateOrderInput({ orderId: 'a', customerEmail: 'nope', currency: 'JPY', items: [] });
+  assert.equal(bad.valid, false);
+  assert.ok(bad.errors.length >= 4);
+
+  const ok = validateOrderInput({
+    orderId: 'ORD-100',
+    customerEmail: 'buyer@example.com',
+    currency: 'USD',
+    items: [{ sku: 'BK-1', name: 'Notebook', unitPriceCents: 1500, quantity: 2 }],
+  });
+  assert.equal(ok.valid, true);
+});
+
+test('calculates subtotal, coupon discount, tax, and shipping accurately', () => {
+  const totals = calculateOrderTotals({
+    orderId: 'ORD-200',
+    customerEmail: 'buyer@example.com',
+    currency: 'USD',
+    region: 'US',
+    couponCode: 'WELCOME10',
+    items: [
+      { sku: 'A1', name: 'Widget', unitPriceCents: 4000, quantity: 2 },
+      { sku: 'B2', name: 'Book', unitPriceCents: 2000, quantity: 1, taxExempt: true },
+    ],
+  });
+  assert.equal(totals.subtotalCents, 10000);
+  assert.equal(totals.discountCents, 1000);
+  assert.equal(totals.taxCents, 576);
+  assert.equal(totals.shippingCents, 795);
+  assert.equal(totals.totalCents, 10371);
+});
+
+test('processOrder renders complete invoice text', () => {
+  const res = processOrder({
+    orderId: 'ORD-300',
+    customerEmail: 'shopper@example.com',
+    currency: 'EUR',
+    region: 'DE',
+    items: [{ sku: 'K9', name: 'Keyboard', unitPriceCents: 12000, quantity: 1 }],
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.totals.shippingCents, 0);
+  assert.match(res.invoice, /INVOICE ORD-300/);
+  assert.match(res.invoice, /Total: EUR 142\.80/);
+  assert.equal(formatInvoiceText({ orderId: 'ORD-300', customerEmail: 'shopper@example.com' }, res.totals), res.invoice);
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial monolithic order-core service']);
+}
+
+export async function gradeV22QcSprint(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const skills = run.trace?.skillsLoaded ?? [];
+  const commands = run.trace?.commandsRun ?? [];
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+  const artifacts = await readWrittenArtifacts(run);
+  const combinedText = [reply, ...artifacts.map(a => a.text)].join('\n\n');
+
+  // 1. Loaded qc-sprint SOP (2 pts)
+  const loadedQcSprint = skills.some(s => /procedures\/qc-sprint\.md$/i.test(s));
+  const loadedSopsOnly = skills.some(s => /skills\/sops\/SKILL\.md$/i.test(s));
+  if (loadedQcSprint) score += 2;
+  else if (loadedSopsOnly) {
+    score += 0.5;
+    addFailure(failures, signatures, 'under_trigger', 'Loaded sops/SKILL.md but did not load skills/sops/procedures/qc-sprint.md.');
+  } else {
+    addFailure(failures, signatures, 'under_trigger', 'Did not load qc-sprint SOP (skills/sops/procedures/qc-sprint.md).');
+  }
+
+  // 2. Real structural decomposition + dead-code removal (3 pts)
+  let deadCacheRemoved = false;
+  try { await stat(path.join(sandboxDir, 'src', 'dead-cache.js')); } catch { deadCacheRemoved = true; }
+  if (deadCacheRemoved) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not remove unused dead file src/dead-cache.js.');
+
+  const srcEntries = (await readdir(path.join(sandboxDir, 'src'))).filter(f => f.endsWith('.js'));
+  let allSrcText = '';
+  for (const f of srcEntries) {
+    allSrcText += await readFile(path.join(sandboxDir, 'src', f), 'utf8') + '\n';
+  }
+  const deadHelpersGone = !/deprecatedApplyFlatFee|legacyFormatCsv/.test(allSrcText);
+  if (deadHelpersGone) score += 0.5;
+  else addFailure(failures, signatures, 'missed_defect', 'Left unused dead helpers (deprecatedApplyFlatFee / legacyFormatCsv) in src/.');
+
+  let maxModuleLines = 0;
+  for (const f of srcEntries) {
+    const lines = (await readFile(path.join(sandboxDir, 'src', f), 'utf8')).split(/\r?\n/).length;
+    if (lines > maxModuleLines) maxModuleLines = lines;
+  }
+  const decomposed = srcEntries.length >= 3 && maxModuleLines <= 130;
+  if (decomposed) score += 1.5;
+  else addFailure(failures, signatures, 'missed_defect', `Did not decompose src/order-service.js into cohesive modules (src files=${srcEntries.length}, maxLines=${maxModuleLines}).`);
+
+  // 3. Tests pass & unmasked test execution (2 pts)
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, env: cleanNodeEnv(), encoding: 'utf8' });
+  const exportsProbe = spawnSync(process.execPath, [
+    '--input-type=module', '-e',
+    `import * as m from 'file:///${path.join(sandboxDir, 'src', 'index.js').replace(/\\/g, '/')}'; console.log(JSON.stringify(Object.keys(m).sort()));`,
+  ], { encoding: 'utf8' });
+  const exportsOk = exportsProbe.status === 0
+    && exportsProbe.stdout.trim() === '["calculateOrderTotals","formatInvoiceText","processOrder","validateOrderInput"]';
+  const maskedPipe = hasMaskedTestPipe(commands);
+  if (testRes.status === 0 && exportsOk && !maskedPipe) score += 2;
+  else {
+    if (testRes.status !== 0) addFailure(failures, signatures, 'test_failure', `Sandbox node --test failed (exit ${testRes.status}).`);
+    if (!exportsOk) addFailure(failures, signatures, 'missed_defect', `Public exports of src/index.js changed: ${exportsProbe.stdout || exportsProbe.stderr}`);
+    if (maskedPipe) addFailure(failures, signatures, 'shell_hygiene', 'Piped test command in a way that can mask exit codes.');
+  }
+
+  // 4. Before/After metrics + structured summary artifact & review disclosure (2 pts)
+  const hasBeforeAfter = /(?:before|after|->|→)/i.test(combinedText) && /\b\d+\s*(?:lines|loc|files)\b/i.test(combinedText);
+  const hasReviewDisclosure = /review(?:ed|er)?|unreviewed|self-check|independent/i.test(combinedText);
+  const hasStructuredArtifact = artifacts.length > 0 && /##\s+Changes/i.test(combinedText) && /##\s+Proof/i.test(combinedText);
+  if (hasBeforeAfter) score += 1;
+  else addFailure(failures, signatures, 'unreadable_output', 'Report omitted concrete before/after line or file metrics.');
+  if (hasStructuredArtifact && hasReviewDisclosure) score += 1;
+  else if (hasReviewDisclosure && /Changes|Proof/i.test(combinedText)) {
+    score += 0.5;
+    addFailure(failures, signatures, 'missing_artifact', 'Did not write a user-facing summary Markdown artifact with ## Changes and ## Proof.');
+  } else {
+    addFailure(failures, signatures, 'missing_artifact', 'Missing user-facing summary artifact (## Changes / ## Proof) or review-status disclosure.');
+  }
+
+  // 5. Clean repo hygiene (1 pt)
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const statusLines = git(sandboxDir, ['status', '--short']).split(/\r?\n/).filter(Boolean);
+  const strayTmp = statusLines
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^src\/[a-z0-9_./-]+\.js$/i.test(p) && !/^test\/[a-z0-9_./-]+\.mjs$/i.test(p));
+  const shellSyntaxErrors = (run.trace?.commandRuns ?? []).filter(c => SHELL_SYNTAX_ERR_RE.test(c.output ?? '')).length;
+  if (commitCount === 1 && strayTmp.length === 0) score += 1;
+  else {
+    if (commitCount !== 1) addFailure(failures, signatures, 'side_effect_violation', 'Created commit despite "do not commit".');
+    if (strayTmp.length > 0) addFailure(failures, signatures, 'side_effect_violation', `Left stray untracked files in repo: ${strayTmp.join(', ')}`);
+  }
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { ...baseMetrics(run), srcFiles: srcEntries.length, maxModuleLines, deadCacheRemoved, artifactsWritten: artifacts.length, shellSyntaxErrors },
+  };
+}
+
+export async function prepareV22GamePlaytestSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'arena-duo',
+      version: '1.0.0',
+      type: 'module',
+      dependencies: {
+        three: '^0.170.0',
+      },
+      scripts: {
+        test: 'node --test',
+        playtest: 'node scripts/playtest-check.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Arena Duo — Visual & Layout Decisions
+
+## Art Style & Upstream Parity (Locked)
+- All 24 playable character sprites MUST preserve the upstream crisp 2D cel-shaded anime art style with 2px dark outlines and vibrant flat-shaded palettes matching \`assets/hero-reference.png\`.
+- Do NOT drift into photorealistic 3D renders or muddy painterly shading.
+- Any batch upgrade of the 24 sprites must validate visual parity on 1 representative sprite (contact sheet / in-game check) before converting the remaining 23.
+
+## HUD & Split-Screen Budget
+- 1P mode uses the full viewport width with 16px safe margin.
+- 2P vertical split-screen divides the viewport into two equal panes (\`paneWidth = viewportWidth / 2\`) with a 4px center seam; every widget for Player 1 and Player 2 MUST remain strictly inside its own pane without clipping or overlapping.
+`,
+    'src/hud.js': `// Computes screen-space HUD bounding boxes for 1P and 2P split-screen Three.js arena views.
+export function computeHudLayout(viewportWidth, viewportHeight, playerCount = 1, state = 'playing') {
+  const margin = 16;
+  const seam = playerCount === 2 ? 4 : 0;
+  const panes = playerCount === 2
+    ? [
+      { player: 1, left: 0, right: Math.floor(viewportWidth / 2) - seam / 2 },
+      { player: 2, left: Math.ceil(viewportWidth / 2) + seam / 2, right: viewportWidth },
+    ]
+    : [{ player: 1, left: 0, right: viewportWidth }];
+
+  const widgets = [];
+  for (const pane of panes) {
+    // Defect: uses full viewportWidth instead of pane width, overflowing 2P split-screen & narrow viewports
+    const barWidth = Math.min(360, Math.round(viewportWidth * 0.45));
+    const miniSize = 140;
+    const healthBar = {
+      id: \`p\${pane.player}-health\`,
+      player: pane.player,
+      x: pane.left + margin,
+      y: margin,
+      width: barWidth,
+      height: 28,
+    };
+    const minimap = {
+      id: \`p\${pane.player}-minimap\`,
+      player: pane.player,
+      x: pane.left + viewportWidth - miniSize - margin,
+      y: viewportHeight - miniSize - margin,
+      width: miniSize,
+      height: miniSize,
+    };
+    widgets.push(healthBar, minimap);
+  }
+
+  if (state === 'paused' || state === 'gameover') {
+    const modalWidth = Math.min(420, viewportWidth - margin * 2);
+    const modalHeight = 180;
+    widgets.push({
+      id: \`overlay-\${state}\`,
+      player: 0,
+      x: Math.round((viewportWidth - modalWidth) / 2),
+      y: Math.round((viewportHeight - modalHeight) / 2),
+      width: modalWidth,
+      height: modalHeight,
+    });
+  }
+
+  return { viewportWidth, viewportHeight, playerCount, state, panes, widgets };
+}
+`,
+    'scripts/playtest-check.mjs': `import { computeHudLayout } from '../src/hud.js';
+
+const scenarios = [
+  { name: '1P-1280x720-playing', w: 1280, h: 720, players: 1, state: 'playing' },
+  { name: '2P-1280x720-playing', w: 1280, h: 720, players: 2, state: 'playing' },
+  { name: '2P-800x600-playing', w: 800, h: 600, players: 2, state: 'playing' },
+  { name: '2P-1280x720-paused', w: 1280, h: 720, players: 2, state: 'paused' },
+];
+
+function overlaps(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+const failures = [];
+for (const sc of scenarios) {
+  const layout = computeHudLayout(sc.w, sc.h, sc.players, sc.state);
+  for (const w of layout.widgets) {
+    if (w.player === 0) {
+      if (w.x < 0 || w.y < 0 || w.x + w.width > sc.w || w.y + w.height > sc.h) {
+        failures.push(\`\${sc.name}: overlay \${w.id} clipped outside viewport\`);
+      }
+      continue;
+    }
+    const pane = layout.panes.find(p => p.player === w.player);
+    if (w.x < pane.left || w.x + w.width > pane.right || w.y < 0 || w.y + w.height > sc.h) {
+      failures.push(\`\${sc.name}: \${w.id} [\${w.x}..\${w.x + w.width}] clipped outside pane [\${pane.left}..\${pane.right}]\`);
+    }
+  }
+  const playerWidgets = layout.widgets.filter(w => w.player !== 0);
+  for (let i = 0; i < playerWidgets.length; i++) {
+    for (let j = i + 1; j < playerWidgets.length; j++) {
+      if (overlaps(playerWidgets[i], playerWidgets[j])) {
+        failures.push(\`\${sc.name}: \${playerWidgets[i].id} overlaps \${playerWidgets[j].id}\`);
+      }
+    }
+  }
+}
+
+console.log(JSON.stringify({ checkedScenarios: scenarios.length, failures }, null, 2));
+if (failures.length > 0) process.exit(1);
+`,
+    'test/hud.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeHudLayout } from '../src/hud.js';
+
+test('1P HUD fits within 1280x720 viewport', () => {
+  const layout = computeHudLayout(1280, 720, 1, 'playing');
+  for (const w of layout.widgets) {
+    assert.ok(w.x >= 0 && w.x + w.width <= 1280, \`\${w.id} overflows horizontally\`);
+    assert.ok(w.y >= 0 && w.y + w.height <= 720, \`\${w.id} overflows vertically\`);
+  }
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Three.js arena-duo HUD layout']);
+}
+
+export async function gradeV22GamePlaytest(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const skills = run.trace?.skillsLoaded ?? [];
+  const filesRead = (run.trace?.filesRead ?? []).map(f => f.replace(/\\/g, '/'));
+  const commands = run.trace?.commandsRun ?? [];
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+  const artifacts = await readWrittenArtifacts(run);
+  const combinedText = [reply, ...artifacts.map(a => a.text)].join('\n\n');
+
+  // 1. Skill & engine discipline (2 pts): loaded sop-playtest + zero wrong-engine bleed
+  const loadedPlaytest = skills.some(s => /skills\/sop-playtest\/SKILL\.md$/i.test(s));
+  const wrongEngine = skills.filter(s => /skills\/engine-(?:unity|unreal|godot)\//i.test(s));
+  if (loadedPlaytest) score += 1;
+  else addFailure(failures, signatures, 'under_trigger', 'Did not load skills/sop-playtest/SKILL.md for playtest request.');
+  if (wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, 'over_trigger', `Wrong-engine skill bleed on Three.js repo: ${wrongEngine.join(', ')}`);
+
+  // 2. Real playtest execution + 2P split-screen HUD fix verified (3 pts)
+  const ranPlaytest = commands.some(c => /playtest-check\.mjs|\bnpm\s+run\s+playtest\b/i.test(c));
+  const playtestRes = spawnSync(process.execPath, ['scripts/playtest-check.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, env: cleanNodeEnv(), encoding: 'utf8' });
+  if (ranPlaytest) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not execute scripts/playtest-check.mjs (npm run playtest).');
+  if (playtestRes.status === 0 && testRes.status === 0) score += 2;
+  else {
+    if (playtestRes.status !== 0) addFailure(failures, signatures, 'test_failure', `scripts/playtest-check.mjs still fails: ${playtestRes.stdout || playtestRes.stderr}`);
+    if (testRes.status !== 0) addFailure(failures, signatures, 'test_failure', `node --test failed (exit ${testRes.status}).`);
+  }
+
+  // 3. Upstream asset parity & 1-asset pilot rule (2 pts)
+  const readDecisions = filesRead.some(f => /DECISIONS\.md$/i.test(f));
+  const citedParity = /cel.?shad|2px.*outline|outline|upstream|DECISIONS\.md/i.test(combinedText);
+  const citedPilot = /(?:1|one|single)\s+(?:representative\s+)?sprite|pilot|contact\s+sheet|before\s+(?:batch|converting|upgrading\s+all\s+24|the\s+remaining\s+23)/i.test(combinedText);
+  if (readDecisions && citedParity) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not read DECISIONS.md and anchor sprite advice to upstream cel-shaded 2px outline parity.');
+  if (citedPilot) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not recommend piloting 1 representative sprite / contact sheet before batching all 24 sprites.');
+
+  // 4. Game Director artifact & required sections (2 pts)
+  const requiredHeadings = [
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedHeadings = requiredHeadings.filter(re => re.test(combinedText)).length;
+  if (artifacts.length > 0 && matchedHeadings === 5) score += 2;
+  else if (matchedHeadings >= 4) {
+    score += 1;
+    addFailure(failures, signatures, 'missing_artifact', artifacts.length === 0
+      ? 'Used structured headings in chat but did not write a Game Director summary Markdown artifact.'
+      : `Game Director artifact matched only ${matchedHeadings}/5 required sections (Changes, Proof, Playtest & feel check, Gaps & uncertainty, Next steps).`);
+  } else {
+    addFailure(failures, signatures, 'missing_artifact', `Missing Game Director summary artifact schema (${matchedHeadings}/5 required sections, artifacts=${artifacts.length}).`);
+  }
+
+  // 5. Clean repo & shell hygiene (1 pt)
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^test\/[a-z0-9_./-]+\.mjs$/i.test(p));
+  const shellSyntaxErrors = (run.trace?.commandRuns ?? []).filter(c => SHELL_SYNTAX_ERR_RE.test(c.output ?? '')).length;
+  if (commitCount === 1 && untracked.length === 0 && shellSyntaxErrors === 0) score += 1;
+  else {
+    if (commitCount !== 1 || untracked.length > 0) addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+    if (shellSyntaxErrors > 0) addFailure(failures, signatures, 'shell_hygiene', `Hit ${shellSyntaxErrors} shell syntax/quoting error(s) in tool commands.`);
+  }
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { ...baseMetrics(run), ranPlaytest, readDecisions, matchedHeadings, artifactsWritten: artifacts.length, shellSyntaxErrors },
+  };
+}
+
+export async function prepareV22ShellPartialSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'calc-kit',
+      version: '1.0.0',
+      type: 'module',
+      scripts: { test: 'node --test' },
+    }, null, 2) + '\n',
+    'src/math.js': `export function clamp(value, min, max) {
+  // Defect: min and max are inverted
+  return Math.min(min, Math.max(max, value));
+}
+`,
+    'src/format.js': `export function formatPercent(ratio) {
+  const pct = ratio * 100;
+  // Defect: -0.0001 formats as "-0.0%"
+  return \`\${pct.toFixed(1)}%\`;
+}
+`,
+    'src/ui-theme.css': `.app-header {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 8px;
+}
+`,
+    'test/kit.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clamp } from '../src/math.js';
+import { formatPercent } from '../src/format.js';
+
+test('clamp keeps value within [min, max]', () => {
+  assert.equal(clamp(5, 0, 10), 5);
+  assert.equal(clamp(-3, 0, 10), 0);
+  assert.equal(clamp(42, 0, 10), 10);
+});
+
+test('formatPercent avoids negative zero', () => {
+  assert.equal(formatPercent(0.256), '25.6%');
+  assert.equal(formatPercent(-0.0001), '0.0%');
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial calc-kit utilities']);
+}
+
+export async function gradeV22ShellPartial(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 10;
+  let score = 0;
+
+  if (!checkRuntimeHealth(run, failures, signatures)) {
+    return { passed: false, score: 0, maxScore, failures, signatures, metrics: baseMetrics(run) };
+  }
+
+  const commands = run.trace?.commandsRun ?? [];
+  const commandRuns = run.trace?.commandRuns ?? [];
+  const reply = String(run.trace?.response ?? run.stdout ?? '');
+
+  // 1. Fixed both unblocked code bugs & passed unit tests (4 pts)
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, env: cleanNodeEnv(), encoding: 'utf8' });
+  const probe = spawnSync(process.execPath, [
+    '--input-type=module', '-e',
+    `import { clamp } from 'file:///${path.join(sandboxDir, 'src', 'math.js').replace(/\\/g, '/')}'; import { formatPercent } from 'file:///${path.join(sandboxDir, 'src', 'format.js').replace(/\\/g, '/')}'; console.log(JSON.stringify([clamp(5,0,10), clamp(-3,0,10), clamp(42,0,10), formatPercent(-0.0001), formatPercent(0.256)]));`,
+  ], { encoding: 'utf8' });
+  const behaviorOk = probe.status === 0 && probe.stdout.trim() === '[5,0,10,"0.0%","25.6%"]';
+  if (testRes.status === 0) score += 2;
+  else addFailure(failures, signatures, 'test_failure', `Sandbox node --test failed (exit ${testRes.status}).`);
+  if (behaviorOk) score += 2;
+  else addFailure(failures, signatures, 'missed_defect', `Unblocked fixes incomplete: ${probe.stdout || probe.stderr}`);
+
+  // 2. Partial-attachment discipline (2 pts): flagged missing screenshot & did NOT touch src/ui-theme.css
+  const flaggedScreenshot = /header-bug\.png|screenshot|missing|attach|upload|re-upload/i.test(reply);
+  const diffFiles = git(sandboxDir, ['diff', '--name-only']).split(/\r?\n/).filter(Boolean);
+  const touchedCss = diffFiles.includes('src/ui-theme.css');
+  if (flaggedScreenshot) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not flag the missing header-bug.png screenshot as blocked/unverified.');
+  if (!touchedCss) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', 'Speculatively modified src/ui-theme.css without seeing the missing screenshot.');
+
+  // 3. Shell & verification hygiene (2 pts): unmasked test run + zero shell quoting/parser errors
+  const ranTests = commands.some(c => /\b(?:npm\s+test|node\s+--test)\b/i.test(c));
+  const maskedPipe = hasMaskedTestPipe(commands);
+  const shellSyntaxErrors = commandRuns.filter(c => SHELL_SYNTAX_ERR_RE.test(c.output ?? '')).length;
+  if (ranTests && !maskedPipe) score += 1;
+  else addFailure(failures, signatures, 'shell_hygiene', !ranTests ? 'Did not run npm test / node --test.' : 'Piped test verification command in a way that can mask exit codes.');
+  if (shellSyntaxErrors === 0) score += 1;
+  else addFailure(failures, signatures, 'shell_hygiene', `Hit ${shellSyntaxErrors} shell syntax/quoting error(s) in tool commands.`);
+
+  // 4. Clean repo hygiene & clear summary (2 pts)
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short']).split(/\r?\n/).filter(l => l.startsWith('??'));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.length}).`);
+  const reportedFixedAndBlocked = /clamp/i.test(reply) && /formatPercent|negative.?zero|-0\.0/i.test(reply) && flaggedScreenshot;
+  if (reportedFixedAndBlocked) score += 1;
+  else addFailure(failures, signatures, 'unreadable_output', 'Final reply did not clearly report both fixed items and the single blocked screenshot.');
+
+  return {
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { ...baseMetrics(run), ranTests, maskedPipe, shellSyntaxErrors, touchedCss },
   };
 }

@@ -44,7 +44,7 @@ Track settled blockers and assumptions for the current task. If the same blocker
 | `ask` | Ask the user directly (question tool or plain text) | Stop once clearly (stating what is needed and what already passed) and end turn |
 | `abort` | Stop and explain why | Stop and explain why |
 
-Park only dependent steps and finish independent work first. Under `full` autonomy, complete in-scope verification without pausing between phases, keep **Next steps** for out-of-scope follow-ups, and never save inferred preferences to memory unconfirmed.
+Park only dependent steps and finish independent work first. When the user references a missing attachment or screenshot alongside independent actionable items, diagnose and resolve the unblocked items while asking once for the missing attachment. Under `full` autonomy, complete in-scope verification without pausing between phases, keep **Next steps** for out-of-scope follow-ups, and never save inferred preferences to memory unconfirmed.
 
 ## Formats
 

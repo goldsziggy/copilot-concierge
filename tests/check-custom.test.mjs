@@ -84,6 +84,7 @@ test('checkRoots catches invalid YAML, reserved name collisions, duplicates, mis
     '.github/agents/bad.agent.md': agent('Internal: unquoted colon'),
     '.github/agents/ziggy.agent.md': agent('"Collision with ziggy."'),
     '.github/skills/review/SKILL.md': skill('review'),
+    '.github/skills/brief/SKILL.md': skill('brief'),
     '.github/skills/mismatch/SKILL.md': skill('other-name'),
     '.github/skills/sop-change-review/SKILL.md': `---\nname: sop-change-review\ndescription: "SOP: custom change review."\n---\n\n${validSop}`,
     '.github/skills/zstack-routing/SKILL.md': `${skill('zstack-routing')}\n| Role | Agent | Skills | Use when |\n|---|---|---|---|\n| worker | ziggy:ziggy | development, missing-skill | |\n| payments | acme-pay | | |\n`,
@@ -94,6 +95,7 @@ test('checkRoots catches invalid YAML, reserved name collisions, duplicates, mis
   assert.match(errors, /quote the value of "description"/);
   assert.match(errors, /agent ID "ziggy" is a zstack agent name/);
   assert.match(errors, /"review" is a zstack skill name/);
+  assert.match(warnings, /"brief" is a retired legacy Concierge skill/);
   assert.match(errors, /name must match its folder/);
   assert.match(warnings, /replaces zstack's bundled "change-review" SOP/);
   assert.match(warnings, /skill "missing-skill" was not found/);

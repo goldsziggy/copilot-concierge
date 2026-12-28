@@ -92,6 +92,7 @@ test('constitution articles, bundled SOPs and development evidence proofs stay c
   }
   const sopDomainSignals = {
     'change-review': /PR\/MR|change review/i,
+    'qc-sprint': /qc-sprint|quality control/i,
     'informatica-assess': /Informatica/i,
     'informatica-migrate': /Informatica/i,
   };

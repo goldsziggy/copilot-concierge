@@ -1,0 +1,23 @@
+{
+  "zstack-runtime-guardrails": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/zstack-hook.mjs",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent|manage_task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/zstack-hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

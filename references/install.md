@@ -1,6 +1,6 @@
 # Install, start and remove zstack
 
-You need GitHub Copilot CLI 1.0.93 or later (1.0.104+ for Copilot Fusion) and/or the GitHub Copilot app, or Google Antigravity (`agy` CLI / Antigravity app), signed in. zstack adds no services, hooks or credentials.
+You need GitHub Copilot CLI 1.0.93 or later (1.0.104+ for Copilot Fusion) and/or the GitHub Copilot app, or Google Antigravity (`agy` CLI / Antigravity app), signed in. zstack adds no external services or credentials; its optional pure-Node lifecycle hooks (`hooks.json`) are fail-open and stay silent on non-zstack conversations.
 
 ## Install
 
@@ -15,11 +15,11 @@ copilot plugin install ziggy@zstack
 
 App: open **Customize → Plugins**, add `goldsziggy/zstack` as a marketplace, and install **ziggy**. Restart the app if a CLI installation does not appear.
 
-Pin a specific release with `goldsziggy/zstack#v2.1.0`.
+Pin a specific release with `goldsziggy/zstack#v2.2.0`.
 
 ### From a local copy or release ZIP
 
-Extract `ziggy-2.1.0.zip` or clone the repository, then register the folder:
+Extract `ziggy-2.2.0.zip` or clone the repository, then register the folder:
 
 ```sh
 copilot plugin marketplace add /path/to/zstack
@@ -91,7 +91,7 @@ agy plugin validate --strict /path/to/zstack/antigravity
 agy plugin install /path/to/zstack/antigravity
 ```
 
-Or extract `ziggy-antigravity-2.1.0.zip` from a GitHub Release and install the extracted `ziggy/` directory:
+Or extract `ziggy-antigravity-2.2.0.zip` (or the unified `zstack-antigravity-2.2.0.zip` bundle combining Ziggy + Game Director with deduplicated core skills) from a GitHub Release and install the extracted directory:
 
 ```sh
 agy plugin install /path/to/ziggy
@@ -120,9 +120,13 @@ agy plugin uninstall ziggy
 
 Re-run `agy plugin install /path/to/zstack/antigravity` after pulling repository updates, then start a fresh conversation.
 
+> **Windows in-place update note:** On Windows, `agy plugin install` may report `Access is denied` while renaming an active plugin directory if the Antigravity desktop app or daemon is running. Close Antigravity first, or run `node scripts/update-antigravity.mjs` (or `--unified` for the combined `zstack` bundle) to sync updated plugin files cleanly in place.
+>
+> **Migrating from legacy Concierge:** Remove stale Concierge skill copies from `~/.agents/skills/` (such as `brief`, `relay`, `discovery`, `constitution`, `development`, `orchestrate`) so they do not duplicate or shadow zstack skills; `npm run check:custom` flags retired Concierge folders automatically.
+
 ## Companion plugin: Game Director
 
-`plugins/game-director/` ships an opt-in companion plugin for game design, economy/engagement loops, architecture, feel/levels, and engine guardrails across **Three.js / WebGL / WebGPU**, **Unity**, **Unreal Engine**, and **Godot**. It inherits zstack's 11-Article Constitution and 10 operational core skills byte-for-byte (23 skills total, including its own `game-director` skill-based entry point) without adding game-dev skills to core `ziggy`.
+`plugins/game-director/` ships an opt-in companion plugin for game design, economy/engagement loops, architecture, feel/levels, and engine guardrails across **Three.js / WebGL / WebGPU**, **Unity**, **Unreal Engine**, and **Godot**. It inherits zstack's 11-Article Constitution and 10 operational core skills byte-for-byte (24 skills total, including its own `game-director` skill-based entry point and `sop-playtest`) without adding game-dev skills to core `ziggy`.
 
 ### Copilot CLI / app
 
@@ -140,12 +144,12 @@ agy plugin install /path/to/zstack/plugins/game-director/antigravity
 agy --agent game-director
 ```
 
-Deterministic release archives (`game-director-2.1.0.zip` and `game-director-antigravity-2.1.0.zip`) are packaged alongside zstack releases.
+Deterministic release archives (`game-director-2.2.0.zip`, `game-director-antigravity-2.2.0.zip`, and unified `zstack-antigravity-2.2.0.zip`) are packaged alongside zstack releases.
 
 ## Skill-based entry points (cloud & skill-only hosts)
 
 When running in an environment that supports custom skills but does not expose a custom agent picker (for example, Antigravity Cloud custom skills or default-agent sessions), install the skills directly and invoke the entry-point skill by name instead of selecting an agent file:
 
 - **Ziggy (11 skills):** `skills/ziggy` (entry point) plus the 10 operational skills (`sops`, `constitution`, `scout`, `plan`, `development`, `debugging`, `review`, `escalate`, `orchestrate`, `skill-builder` — use `antigravity/skills/` on Antigravity for host-adapted `orchestrate` and `skill-builder`).
-- **Game Director (23 skills):** `plugins/game-director/skills/game-director` (entry point) plus the 10 operational core skills and 12 game-dev skills (or `plugins/game-director/antigravity/skills/` on Antigravity).
-- **Full zstack (24 unique skills):** install both entry-point skills (`ziggy` and `game-director`) alongside the 10 operational core skills and 12 game-dev skills. Ask the host to `"run as ziggy"` or `"run as game-director"` (or explicitly load the `ziggy` / `game-director` skill) to activate that workflow on the active session.
+- **Game Director (24 skills):** `plugins/game-director/skills/game-director` (entry point) plus the 10 operational core skills and 13 game-dev skills (or `plugins/game-director/antigravity/skills/` on Antigravity).
+- **Full zstack (25 unique skills):** install the unified `zstack-antigravity` bundle (zero core-skill shadowing) or both entry-point skills (`ziggy` and `game-director`) alongside the 10 operational core skills and 13 game-dev skills. Ask the host to `"run as ziggy"` or `"run as game-director"` (or invoke `/ziggy` / `/game-director`) to activate that workflow on the active session.

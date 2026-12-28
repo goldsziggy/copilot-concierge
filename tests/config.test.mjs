@@ -7,22 +7,44 @@ import { AUTONOMY_MODES, DEFAULTS, extraDirectoryArguments, loadConfig, resolveC
 
 test('defaults and nearest-scope precedence work independently per setting', () => {
   assert.deepEqual(AUTONOMY_MODES, ['guided', 'full']);
-  assert.deepEqual(DEFAULTS.models, { ziggy: 'auto' });
+  assert.equal(DEFAULTS.models.ziggy, 'auto');
+  assert.equal(DEFAULTS.models.gameDirector, 'auto');
+  assert.deepEqual(DEFAULTS.models.antigravity, {
+    research: 'Gemini Helium (High)',
+    browser: 'Gemini Helium (High)',
+    reviewer: 'Gemini Helium (High)',
+    playtester: 'Gemini Helium (High)',
+    worker: 'inherit',
+  });
+  assert.deepEqual(DEFAULTS.models.copilot, {
+    research: 'auto',
+    browser: 'auto',
+    reviewer: 'auto',
+    playtester: 'auto',
+    worker: 'inherit',
+  });
   const base = resolveConfig();
   assert.equal(base.value.planApproval, 'auto');
   assert.equal(base.value.autonomy, 'guided');
   assert.deepEqual(base.value.extraDirectories, []);
 
   const result = resolveConfig([
-    { source: 'user', value: { planApproval: 'auto', autonomy: 'full', models: { ziggy: 'front-m' } } },
-    { source: 'project', value: { planApproval: 'ask', autonomy: 'guided' } },
+    { source: 'user', value: { planApproval: 'auto', autonomy: 'full', models: { ziggy: 'front-m', antigravity: { browser: 'flash' }, copilot: { reviewer: 'gpt-5-mini' } } } },
+    { source: 'project', value: { planApproval: 'ask', autonomy: 'guided', models: { antigravity: { research: 'Gemini Helium (Medium)' } } } },
     { source: 'session', value: {} },
   ]);
   assert.equal(result.value.planApproval, 'ask');
   assert.equal(result.source.planApproval, 'project');
   assert.equal(result.value.autonomy, 'guided');
   assert.equal(result.source.autonomy, 'project');
-  assert.deepEqual(result.value.models, { ziggy: 'front-m' });
+  assert.equal(result.value.models.ziggy, 'front-m');
+  assert.equal(result.value.models.antigravity.browser, 'flash');
+  assert.equal(result.source.models.antigravity.browser, 'user');
+  assert.equal(result.value.models.antigravity.research, 'Gemini Helium (Medium)');
+  assert.equal(result.source.models.antigravity.research, 'project');
+  assert.equal(result.value.models.antigravity.worker, 'inherit');
+  assert.equal(result.value.models.copilot.reviewer, 'gpt-5-mini');
+  assert.equal(result.value.models.copilot.worker, 'inherit');
 });
 
 test('invalid settings and retired/unknown keys are rejected', () => {
@@ -32,6 +54,8 @@ test('invalid settings and retired/unknown keys are rejected', () => {
     { autonomy: 'Full' }, { autonomy: '' },
     { models: { frontdesk: 'auto' } }, { models: { orchestrator: 'auto' } },
     { models: { worker: 'auto' } }, { models: { concierge: 'auto' } }, { models: { ziggy: 'x\nInjected' } },
+    { models: { antigravity: 'flash' } }, { models: { antigravity: { unknownRole: 'flash' } } },
+    { models: { copilot: { worker: 'bad\nmodel' } } }, { models: { ziggy: 'auto   ' } },
     { extraDirectories: 'one' }, { extraDirectories: [''] }, { extraDirectories: ['a\nb'] },
   ];
   for (const input of bad) assert.throws(() => validateConfig(input), JSON.stringify(input));

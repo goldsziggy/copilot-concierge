@@ -97,6 +97,73 @@ export async function copyGameDirectorAntigravityPackage(source, destination) {
   await copyEntry(path.join(source, GAME_DIRECTOR_DIR, ANTIGRAVITY_DIR), destination);
 }
 
+// Unified Antigravity plugin bundling Ziggy + Game Director with deduplicated core skills
+// so installing both does not shadow shared core skills.
+export async function copyZstackAntigravityBundle(source, destination) {
+  const ziggyRoot = path.join(source, ANTIGRAVITY_DIR);
+  const gdRoot = path.join(source, GAME_DIRECTOR_DIR, ANTIGRAVITY_DIR);
+  const ziggyManifest = JSON.parse(await readFile(path.join(ziggyRoot, 'plugin.json'), 'utf8'));
+
+  await mkdir(destination, { recursive: true });
+  await copyEntry(path.join(ziggyRoot, 'assets'), path.join(destination, 'assets'));
+  await copyEntry(path.join(ziggyRoot, 'agents', 'ziggy.md'), path.join(destination, 'agents', 'ziggy.md'));
+  await copyEntry(path.join(gdRoot, 'agents', 'game-director.md'), path.join(destination, 'agents', 'game-director.md'));
+
+  // Copy core skills once (including ziggy entry point), then add unique game-director skills.
+  await copyEntry(path.join(ziggyRoot, 'skills'), path.join(destination, 'skills'));
+  const existingSkills = new Set(await readdir(path.join(destination, 'skills')));
+  for (const skill of (await readdir(path.join(gdRoot, 'skills'))).sort()) {
+    if (existingSkills.has(skill)) continue;
+    await copyEntry(path.join(gdRoot, 'skills', skill), path.join(destination, 'skills', skill));
+  }
+
+  // Copy unified hooks once when present; fail loudly if hooks.json exists without hooks/.
+  let hasHooksJson = false;
+  try {
+    await lstat(path.join(ziggyRoot, 'hooks.json'));
+    hasHooksJson = true;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  if (hasHooksJson) {
+    await copyEntry(path.join(ziggyRoot, 'hooks.json'), path.join(destination, 'hooks.json'));
+    await copyEntry(path.join(ziggyRoot, 'hooks'), path.join(destination, 'hooks'));
+  }
+
+  const combinedManifest = {
+    $schema: ziggyManifest.$schema,
+    name: 'zstack',
+    displayName: 'zstack (Ziggy + Game Director)',
+    version: ziggyManifest.version,
+    description: 'Unified zstack suite for Antigravity: Ziggy core engineering and Game Director game-dev agents with deduplicated Constitution, core skills, game SOPs, and compaction guardrails.',
+    logo: ziggyManifest.logo,
+    suggestedPrompts: [
+      'Review my uncommitted changes for bugs and unnecessary complexity',
+      'Design and build a greybox vertical slice for a new mechanic with visual proof',
+      'Run a quality control or performance audit sprint and prove the before/after delta',
+    ],
+    author: ziggyManifest.author,
+    homepage: ziggyManifest.homepage,
+    repository: ziggyManifest.repository,
+    license: ziggyManifest.license,
+    keywords: ['zstack', 'ziggy', 'game-director', 'gamedev', 'planning', 'code-review'],
+  };
+  await writeFile(path.join(destination, 'plugin.json'), `${JSON.stringify(combinedManifest, null, 2)}\n`);
+  await writeFile(path.join(destination, 'README.md'), [
+    '# zstack (Unified Antigravity Bundle)',
+    '',
+    'Combines **Ziggy** (`/ziggy`) and **Game Director** (`/game-director`) in one Antigravity plugin with deduplicated core skills (zero skill shadowing) and shared compaction/sub-agent guardrails.',
+    '',
+    '## Get started',
+    '',
+    '- Invoke `/ziggy` or select **ziggy** for general engineering, reviews, debugging, and QC sprints.',
+    '- Invoke `/game-director` or select **game-director** for Three.js, Unity, Unreal, and Godot design, playtesting, and vertical slices.',
+    '',
+    'Full documentation: [goldsziggy/zstack](https://github.com/goldsziggy/zstack).',
+    '',
+  ].join('\n'));
+}
+
 export function configureProfile(content, filename, config) {
   const begin = '<!-- zstack:effective-config:start -->';
   const end = '<!-- zstack:effective-config:end -->';
@@ -107,7 +174,7 @@ export function configureProfile(content, filename, config) {
     }
     content = content.slice(0, at).trimEnd() + '\n';
   }
-  const role = 'ziggy';
+  const role = filename === 'game-director.agent.md' ? 'gameDirector' : 'ziggy';
   const header = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!header) throw new Error(`${filename}: missing profile frontmatter`);
   if ((header[1].match(/^model:.*$/gm) ?? []).length !== 1) throw new Error(`${filename}: expected one authored model`);
@@ -119,8 +186,9 @@ export function configureProfile(content, filename, config) {
     autonomySource: config.source.autonomy,
     roleModel: config.value.models[role],
     roleModelSource: config.source.models[role],
+    subagentModels: config.value.models.copilot,
   };
-  return `${rewritten.trimEnd()}\n\n${begin}\n## Effective session configuration\n\n${JSON.stringify(policy, null, 2)}\n\nThis launch resolved the plan-approval and autonomy preferences from the user, project and session files and any task flag. The user's own words in this conversation still take precedence. Automatic plan approval never changes Copilot's tool permissions, and neither does full autonomy. The configured model is preferred. If unavailable, use a supported host fallback and report the actual model when known; never bypass host permissions.\n${end}\n`;
+  return `${rewritten.trimEnd()}\n\n${begin}\n## Effective session configuration\n\n${JSON.stringify(policy, null, 2)}\n\nThis launch resolved the plan-approval, autonomy, and model preferences from the user, project and session files and any task flag. The user's own words in this conversation still take precedence. Automatic plan approval never changes Copilot's tool permissions, and neither does full autonomy. The configured model is preferred. If unavailable, use a supported host fallback and report the actual model when known; never bypass host permissions.\n${end}\n`;
 }
 
 export async function configureProfiles(destination, config) {
@@ -162,7 +230,7 @@ async function collectFiles(root, current = root) {
 export async function createZip(sourceDir, targetZip, prefix = 'ziggy') {
   const source = await realpath(sourceDir);
   const target = await canonicalPath(path.resolve(targetZip));
-  if (target === source || target.startsWith(source + path.sep)) throw new Error('Archive must be outside staging tree');
+  if (target === source || target.startsWith(source + path.sep)) throw new Error('Archive must not be inside staging tree');
   const files = await collectFiles(source);
   const parts = [];
   const central = [];

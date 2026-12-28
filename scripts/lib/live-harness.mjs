@@ -63,11 +63,16 @@ function recordToolMetrics(state, name, parameters, output = '', durationSeconds
     }
   } else if (SHELL_TOOLS.has(name)) {
     const cmd = params.CommandLine ?? params.command ?? params.cmd;
-    if (typeof cmd === 'string' && cmd) state.commandsRun.push(cmd);
+    if (typeof cmd === 'string' && cmd) {
+      state.commandsRun.push(cmd);
+      state.commandRuns.push({ command: cmd, output: String(output ?? '').slice(0, 600) });
+    }
   } else if (SUBAGENT_TOOLS.has(name)) {
     state.subagentsInvoked.push({
       typeName: params.TypeName ?? params.agent_type ?? 'unknown',
       role: params.Role ?? params.description ?? '',
+      model: params.Model ?? params.model ?? null,
+      output: String(output ?? '').slice(0, 600),
     });
   } else if (name === 'skill') {
     const skillName = params.name ?? params.skill;
@@ -75,6 +80,98 @@ function recordToolMetrics(state, name, parameters, output = '', durationSeconds
       state.skillsLoaded.add(`skills/${skillName}/SKILL.md`);
     }
   }
+}
+
+function unwrapTranscriptArg(value) {
+  if (typeof value !== 'string') return value ?? null;
+  const trimmed = value.trim();
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    try { return JSON.parse(trimmed); } catch { return value; }
+  }
+  return value;
+}
+
+export function parseAgyTranscriptSubagents(transcriptText) {
+  const calls = [];
+  const entries = [];
+  for (const rawLine of String(transcriptText ?? '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('{')) continue;
+    try { entries.push(JSON.parse(line)); } catch {}
+  }
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry.type !== 'PLANNER_RESPONSE' || !Array.isArray(entry.tool_calls)) continue;
+    const toolCalls = entry.tool_calls;
+    for (let j = 0; j < toolCalls.length; j++) {
+      const tc = toolCalls[j];
+      if (!SUBAGENT_TOOLS.has(tc?.name)) continue;
+      const args = tc.args && typeof tc.args === 'object' ? tc.args : {};
+      // Tool outputs follow the PLANNER_RESPONSE in order as GENERIC steps.
+      const resultEntry = entries[i + 1 + j];
+      const output = typeof resultEntry?.content === 'string' ? resultEntry.content : '';
+      const convMatch = output.match(/"conversationId"\s*:\s*"([a-f0-9-]+)"/i);
+      calls.push({
+        typeName: unwrapTranscriptArg(args.TypeName ?? args.agent_type) ?? 'unknown',
+        role: unwrapTranscriptArg(args.Role ?? args.description) ?? '',
+        model: unwrapTranscriptArg(args.Model ?? args.model) ?? null,
+        conversationId: convMatch ? convMatch[1] : null,
+        actualModel: null,
+        output: output.slice(0, 600),
+      });
+    }
+  }
+  return calls;
+}
+
+export function extractFirstTranscriptModel(transcriptText) {
+  for (const rawLine of String(transcriptText ?? '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('{')) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (obj.type === 'PLANNER_RESPONSE' && typeof obj.model === 'string' && obj.model) {
+        return obj.model;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+async function enrichAgyTraceFromTranscript(trace, homeDir = os.homedir()) {
+  if (!trace?.conversationId) return trace;
+  const brainRoots = [
+    path.join(homeDir, '.gemini', 'antigravity-cli', 'brain'),
+    path.join(homeDir, '.gemini', 'antigravity', 'brain'),
+  ];
+  let parentTranscript = null;
+  let activeBrainRoot = null;
+  for (const root of brainRoots) {
+    const candidate = path.join(root, trace.conversationId, '.system_generated', 'logs', 'transcript.jsonl');
+    try {
+      parentTranscript = await readFile(candidate, 'utf8');
+      activeBrainRoot = root;
+      break;
+    } catch {}
+  }
+  if (!parentTranscript) return trace;
+
+  trace.parentModel = extractFirstTranscriptModel(parentTranscript);
+  const transcriptSubagents = parseAgyTranscriptSubagents(parentTranscript);
+  if (transcriptSubagents.length > 0) {
+    for (const sub of transcriptSubagents) {
+      if (sub.conversationId && activeBrainRoot) {
+        const subTranscriptPath = path.join(activeBrainRoot, sub.conversationId, '.system_generated', 'logs', 'transcript.jsonl');
+        try {
+          const subText = await readFile(subTranscriptPath, 'utf8');
+          sub.actualModel = extractFirstTranscriptModel(subText);
+        } catch {}
+      }
+    }
+    trace.subagentsInvoked = transcriptSubagents;
+    trace.toolBreakdown.invoke_subagent = Math.max(trace.toolBreakdown.invoke_subagent ?? 0, transcriptSubagents.length);
+  }
+  return trace;
 }
 
 function emptyTrace(host) {
@@ -103,6 +200,7 @@ function emptyTrace(host) {
     filesRead: [],
     filesModified: [],
     commandsRun: [],
+    commandRuns: [],
     subagentsInvoked: [],
   };
 }
@@ -116,6 +214,7 @@ export function parseAgyStreamJson(stdout, stderr = '') {
     skillsLoaded: new Set(),
     filesModified: [],
     commandsRun: [],
+    commandRuns: [],
     subagentsInvoked: [],
   };
   const activeTools = new Map();
@@ -216,6 +315,7 @@ export function parseAgyStreamJson(stdout, stderr = '') {
   trace.skillsLoaded = [...state.skillsLoaded];
   trace.filesModified = state.filesModified;
   trace.commandsRun = state.commandsRun;
+  trace.commandRuns = state.commandRuns;
   trace.subagentsInvoked = state.subagentsInvoked;
   return trace;
 }
@@ -229,6 +329,7 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
     skillsLoaded: new Set(),
     filesModified: [],
     commandsRun: [],
+    commandRuns: [],
     subagentsInvoked: [],
   };
   const messageChunks = [];
@@ -323,6 +424,7 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
   trace.skillsLoaded = [...state.skillsLoaded];
   trace.filesModified = state.filesModified;
   trace.commandsRun = state.commandsRun;
+  trace.commandRuns = state.commandRuns;
   trace.subagentsInvoked = state.subagentsInvoked;
   return trace;
 }
@@ -332,10 +434,18 @@ async function exists(filePath) {
 }
 
 export async function stageAntigravityPlugin(repoRoot, sandboxDir) {
-  const pluginDir = path.join(sandboxDir, '.agents', 'plugins', 'ziggy');
+  const pluginsRoot = path.join(sandboxDir, '.agents', 'plugins');
+  const pluginDir = path.join(pluginsRoot, 'ziggy');
   await rm(pluginDir, { recursive: true, force: true });
-  await mkdir(path.dirname(pluginDir), { recursive: true });
+  await mkdir(pluginsRoot, { recursive: true });
   await cp(path.join(repoRoot, 'antigravity'), pluginDir, { recursive: true });
+
+  const gdSrc = path.join(repoRoot, 'plugins', 'game-director', 'antigravity');
+  if (await exists(gdSrc)) {
+    const gdDir = path.join(pluginsRoot, 'game-director');
+    await rm(gdDir, { recursive: true, force: true });
+    await cp(gdSrc, gdDir, { recursive: true });
+  }
 
   const gitInfoDir = path.join(sandboxDir, '.git', 'info');
   if (await exists(gitInfoDir)) {
@@ -405,6 +515,7 @@ export async function runHostTrial({
   repoRoot,
   sandboxDir,
   prompt,
+  agent = 'ziggy',
   autonomy = 'full',
   model = null,
   effort = null,
@@ -424,11 +535,12 @@ export async function runHostTrial({
         outputParent: sessionTmp,
       }, repoRoot);
       const usagePath = path.join(sessionTmp, 'usage.json');
+      const copilotAgent = agent === 'game-director' ? 'game-director:game-director' : 'ziggy:ziggy';
       const args = [
         '--no-auto-update',
         '--trust-folder',
         '--plugin-dir', configured.pluginDirectory,
-        '--agent', 'ziggy:ziggy',
+        ...(agent !== null ? ['--agent', copilotAgent] : []),
         '--output-format', 'json',
         '--usage-output-file', usagePath,
         '--allow-all-tools',
@@ -481,7 +593,7 @@ export async function runHostTrial({
     const timeoutSec = Math.max(1, Math.ceil(timeoutMs / 1000));
     const args = [
       '-p', prompt,
-      '--agent', 'ziggy',
+      ...(agent ? ['--agent', agent] : []),
       '--output-format', 'stream-json',
       '--mode', 'auto',
       ...(path.resolve(sandboxDir) !== path.resolve(repoRoot) ? ['--dangerously-skip-permissions'] : []),
@@ -501,6 +613,7 @@ export async function runHostTrial({
     }
     const res = await spawnAsync('agy', args, { cwd: sandboxDir, timeoutMs });
     const trace = parseAgyStreamJson(res.stdout, res.stderr);
+    await enrichAgyTraceFromTranscript(trace);
     if (res.timedOut) {
       trace.status = 'TIMEOUT';
       trace.error = trace.error ?? `Timed out after ${timeoutMs}ms`;

@@ -4,7 +4,7 @@
 
 **zstack** is a personal, Constitution-driven suite of native plugins for **GitHub Copilot CLI / app** and **Google Antigravity**—led by **Ziggy** (your core engineering agent) and the opt-in **Game Director** companion plugin. It adds no service, no credentials and no permission bypass: each plugin ships **one agent** and task-specific skills loaded lazily on demand, running directly on the host's own tools and permissions.
 
-The main branch tracks **2.1.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
+The main branch tracks **2.2.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
 
 ## Why choose zstack
 
@@ -29,7 +29,7 @@ copilot --agent ziggy:ziggy
 
 ### Google Antigravity
 
-Clone this repository (or extract `ziggy-antigravity-2.1.0.zip` from a release), install the `antigravity/` plugin, and launch **ziggy**:
+Clone this repository (or extract `ziggy-antigravity-2.2.0.zip` — or the unified `zstack-antigravity-2.2.0.zip` bundle combining Ziggy and Game Director with deduplicated core skills — from a release), install the plugin, and launch **ziggy**:
 
 ```sh
 agy plugin install /path/to/zstack/antigravity
@@ -51,7 +51,7 @@ zstack's core plugin ships **one agent** (`ziggy:ziggy` for GitHub Copilot; `zig
 | Skill | Used for |
 | --- | --- |
 | `ziggy` | Skill-based entry point for Ziggy when a custom agent file cannot be selected (cloud chats or skill-only hosts) |
-| `sops` | Running named repeatable workflows (`sop-*` skills or bundled `change-review`, `informatica-assess`, `informatica-migrate`) |
+| `sops` | Running named repeatable workflows (`sop-*` skills or bundled `change-review`, `qc-sprint`, `informatica-assess`, `informatica-migrate`) |
 | `constitution` | Eleven numbered Articles of engineering judgment (`skills/constitution/articles.md`) |
 | `scout` | Tickets, external references, private preferences (`memory.json`), `docs/zstack/knowledge.md`, and ephemeral `repomap.mjs` |
 | `plan` | Short, source-grounded plans and `ask`/`auto` approval format |
@@ -66,10 +66,10 @@ Skills supply procedures, never tools or permissions. [Workflow & delegation gui
 
 ## Control, learning and customization
 
-- **Configuration & autonomy:** Optional `.zstack/config.json` and `~/.config/zstack/config.json` configure `planApproval` (`auto` | `ask`) and `autonomy` (`guided` | `full`). [Configuration, approval and autonomy →](references/configuration.md)
+- **Configuration, autonomy & sub-agent models:** Optional `.zstack/config.json` and `~/.config/zstack/config.json` configure `planApproval` (`auto` | `ask`), `autonomy` (`guided` | `full`), and per-host sub-agent models (`models.antigravity` defaulting to `Gemini Helium (High)` for non-worker roles and `inherit` for `worker`; `models.copilot` defaulting to `auto` for non-worker roles and `inherit` for `worker`). [Configuration, approval and autonomy →](references/configuration.md)
 - **Memory, knowledge & workflows:** Plain-Markdown `docs/zstack/knowledge.md` (with optional `Codebase map`), cross-platform Node `memory.json` outside Git, ephemeral `repomap.mjs`, and saved skills/SOPs. [Memory and knowledge →](references/memory-and-knowledge.md)
 - **Make it yours:** Add custom agents, skills, SOPs and `zstack-routing` charters, and check them with `npm run check:custom`. [Customizing zstack →](references/customizing.md)
-- **Companion plugin (`game-director`):** Opt-in game-design and game-engineering plugin (`plugins/game-director/`, 1 agent + 23 skills including its own `game-director` skill-based entry point) built on zstack's 11-Article Constitution with dedicated design, economy/engagement loops, architecture, feel/levels, engine adapters (Three.js/WebGL/WebGPU, Unity, Unreal, Godot), and game SOPs (including frame-by-frame `sop-reference-study`)—install separately (`game-director@zstack`) so core `ziggy` stays lean. [Install Game Director →](references/install.md#companion-plugin-game-director)
+- **Companion plugin (`game-director`):** Opt-in game-design and game-engineering plugin (`plugins/game-director/`, 1 agent + 24 skills including its own `game-director` skill-based entry point) built on zstack's 11-Article Constitution with dedicated design, economy/engagement loops, architecture, feel/levels, engine adapters (Three.js/WebGL/WebGPU, Unity, Unreal, Godot), and game SOPs (including frame-by-frame `sop-reference-study` and headed/split-screen `sop-playtest`)—install separately (`game-director@zstack`) or via the unified `zstack-antigravity` bundle on Antigravity. [Install Game Director →](references/install.md#companion-plugin-game-director)
 - **SDK automation:** Drive zstack unattended from a Copilot SDK client or `agy -p`. [SDK automation →](references/sdk-automation.md)
 
 ## Verification status
