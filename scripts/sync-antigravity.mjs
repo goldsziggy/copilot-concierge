@@ -48,6 +48,7 @@ export const GAME_DIRECTOR_SKILLS = Object.freeze([
   'game-feel-and-levels',
   'sop-balance-pass',
   'sop-perf-audit',
+  'sop-playtest',
   'sop-reference-study',
   'sop-vertical-slice',
 ]);
@@ -94,8 +95,8 @@ async function compareDir(srcDir, dstDir, srcLabel, dstLabel, drift) {
 
 async function compareFile(srcFile, dstFile, srcLabel, dstLabel, drift) {
   try {
-    const a = await readFile(srcFile);
-    const b = await readFile(dstFile);
+    const a = normalizeTextComparison(srcLabel, await readFile(srcFile));
+    const b = normalizeTextComparison(dstLabel, await readFile(dstFile));
     if (!a.equals(b)) drift.push(`${dstLabel}: differs from ${srcLabel} (run npm run sync:antigravity)`);
   } catch {
     drift.push(`${dstLabel}: missing (run npm run sync:antigravity)`);
@@ -151,6 +152,31 @@ export async function compareSharedAntigravity(root) {
       `${GAME_DIRECTOR_DIR}/antigravity/assets/logo.png`,
       drift,
     );
+    if (await exists(path.join(root, 'com.github.copilot/hooks'))) {
+      await compareDir(
+        path.join(root, 'com.github.copilot/hooks'),
+        path.join(gdRoot, 'com.github.copilot/hooks'),
+        'com.github.copilot/hooks',
+        `${GAME_DIRECTOR_DIR}/com.github.copilot/hooks`,
+        drift,
+      );
+    }
+    if (await exists(path.join(root, 'antigravity/hooks.json'))) {
+      await compareFile(
+        path.join(root, 'antigravity/hooks.json'),
+        path.join(gdRoot, 'antigravity/hooks.json'),
+        'antigravity/hooks.json',
+        `${GAME_DIRECTOR_DIR}/antigravity/hooks.json`,
+        drift,
+      );
+      await compareDir(
+        path.join(root, 'antigravity/hooks'),
+        path.join(gdRoot, 'antigravity/hooks'),
+        'antigravity/hooks',
+        `${GAME_DIRECTOR_DIR}/antigravity/hooks`,
+        drift,
+      );
+    }
   }
   return drift;
 }
@@ -204,6 +230,19 @@ export async function syncAntigravity(root) {
     const gdLogo = path.join(gdRoot, 'antigravity', 'assets', 'logo.png');
     await mkdir(path.dirname(gdLogo), { recursive: true });
     await copyFile(path.join(root, 'assets/ziggy-logo.png'), gdLogo);
+
+    if (await exists(path.join(root, 'com.github.copilot/hooks'))) {
+      const dstCopilotHooks = path.join(gdRoot, 'com.github.copilot/hooks');
+      await rm(dstCopilotHooks, { recursive: true, force: true });
+      await copyEntry(path.join(root, 'com.github.copilot/hooks'), dstCopilotHooks);
+    }
+    if (await exists(path.join(root, 'antigravity/hooks.json'))) {
+      await copyFile(path.join(root, 'antigravity/hooks.json'), path.join(gdRoot, 'antigravity/hooks.json'));
+      const dstAgyHooks = path.join(gdRoot, 'antigravity/hooks');
+      await rm(dstAgyHooks, { recursive: true, force: true });
+      await copyEntry(path.join(root, 'antigravity/hooks'), dstAgyHooks);
+    }
+
     await syncVersion(path.join(gdRoot, 'plugin.json'), copilotManifest.version);
     await syncVersion(path.join(gdRoot, 'antigravity', 'plugin.json'), copilotManifest.version);
   }

@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { access, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  buildAnchorMessage,
+  classifySubagentRole,
+  DEFAULT_ANTIGRAVITY_MODELS,
+  handleAntigravityHookEvent,
+  inspectTranscript,
+  resolveAntigravityModels,
+} from '../antigravity/hooks/zstack-hook.mjs';
+import {
+  COPILOT_REANCHOR_INTERVAL,
+  handleCopilotHookEvent,
+} from '../com.github.copilot/hooks/zstack-hook.mjs';
+import { parseUpdateArgs, updateAntigravityPlugins } from '../scripts/update-antigravity.mjs';
+
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+
+test('Antigravity hook stays silent on unrelated sessions, avoids false transcript matches, and anchors once per compaction', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-hook-agy-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const transcript = path.join(dir, 'transcript.jsonl');
+
+  // Tool output mentioning skills/ziggy/SKILL.md must NOT activate zstack in an unrelated session.
+  await writeFile(transcript, [
+    '{"type":"USER_INPUT","content":"hello world"}',
+    '{"type":"GENERIC","content":"diff --git a/skills/ziggy/SKILL.md b/skills/ziggy/SKILL.md"}',
+  ].join('\n') + '\n');
+  assert.equal(inspectTranscript(transcript).persona, null);
+  assert.deepEqual(handleAntigravityHookEvent({
+    hookEventName: 'PreInvocation',
+    invocationNum: 0,
+    conversationId: 'conv-other',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    lastUserInput: 'hello world',
+  }), {});
+  // Non-zstack PreToolUse must explicitly return { decision: 'allow' } (never empty {}).
+  assert.deepEqual(handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-other',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'research', Role: 'Scout' } },
+  }), { decision: 'allow' });
+
+  // Activate /game-director then switch to /ziggy -> latest user activation wins
+  await writeFile(transcript, [
+    '{"type":"USER_INPUT","content":"/game-director audit perf"}',
+    '{"type":"USER_INPUT","content":"/ziggy switch to ziggy"}',
+  ].join('\n') + '\n');
+  assert.equal(inspectTranscript(transcript).persona, 'ziggy');
+
+  // Compaction arrives on /game-director -> invocationNum 1 skipped; invocationNum 0 injects anchor once
+  await writeFile(transcript, [
+    '{"type":"USER_INPUT","content":"/game-director audit perf"}',
+    '{"type":"SYSTEM_MESSAGE","content":"# Resuming from a compaction\\nSummary..."}',
+  ].join('\n') + '\n');
+  assert.deepEqual(handleAntigravityHookEvent({
+    hookEventName: 'PreInvocation',
+    invocationNum: 1,
+    conversationId: 'conv-gd',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    lastUserInput: 'continue',
+  }), {});
+
+  const anchored = handleAntigravityHookEvent({
+    hookEventName: 'PreInvocation',
+    invocationNum: 0,
+    conversationId: 'conv-gd',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    lastUserInput: 'continue',
+    cwd: dir,
+  }, { homeDir: dir });
+  assert.equal(anchored.injectSteps?.length, 1);
+  const msg = anchored.injectSteps[0].systemMessage.systemMessage;
+  assert.match(msg, /active persona=game-director/);
+  assert.match(msg, /## Playtest & feel check/);
+  assert.match(msg, /Gemini Helium \(High\)/);
+
+  // Per-role overrides appear accurately in anchor message
+  const customMsg = buildAnchorMessage('ziggy', { ...DEFAULT_ANTIGRAVITY_MODELS, browser: 'flash' });
+  assert.match(customMsg, /browser="flash"/);
+  assert.match(customMsg, /research="Gemini Helium \(High\)"/);
+
+  // Next turn without another compaction -> silent (idempotent)
+  assert.deepEqual(handleAntigravityHookEvent({
+    hookEventName: 'PreInvocation',
+    invocationNum: 0,
+    conversationId: 'conv-gd',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    lastUserInput: 'next step',
+  }), {});
+});
+
+test('Antigravity PreToolUse enforces sub-agent model defaults, respects word boundaries, and stops manage_task polling loops', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-hook-tools-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const transcript = path.join(dir, 'transcript.jsonl');
+  await writeFile(transcript, '{"type":"USER_INPUT","content":"/ziggy run audit"}\n');
+
+  // "Preview" must NOT be misclassified as "reviewer"
+  assert.equal(classifySubagentRole('custom', 'UI Preview Builder'), null);
+  assert.equal(classifySubagentRole('custom', 'Code Reviewer'), 'reviewer');
+
+  // Default research/browser model rewrite when Model omitted or inherit
+  const researchRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'research', Role: 'Code Auditor', Prompt: 'audit' } },
+  }, { homeDir: dir });
+  assert.equal(researchRes.decision, 'allow');
+  assert.deepEqual(researchRes.overwrite, { Model: DEFAULT_ANTIGRAVITY_MODELS.research });
+
+  // Explicit model choice is preserved
+  const explicitRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'browser', Role: 'UI Check', Model: 'flash', Prompt: 'shot' } },
+  }, { homeDir: dir });
+  assert.deepEqual(explicitRes, { decision: 'allow' });
+
+  // Worker keeps inherit (not overwritten)
+  const workerRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'worker', Role: 'Coder', Model: 'inherit', Prompt: 'edit' } },
+  }, { homeDir: dir });
+  assert.deepEqual(workerRes, { decision: 'allow' });
+
+  // Project .zstack/config.json overrides sub-agent model
+  await mkdir(path.join(dir, '.zstack'), { recursive: true });
+  await writeFile(path.join(dir, '.zstack', 'config.json'), JSON.stringify({
+    models: { antigravity: { browser: 'Gemini Helium (Medium)' } },
+  }));
+  assert.equal(resolveAntigravityModels(dir, dir).browser, 'Gemini Helium (Medium)');
+  const overriddenRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'browser', Role: 'UI Check', Model: 'inherit', Prompt: 'shot' } },
+  }, { homeDir: dir });
+  assert.deepEqual(overriddenRes.overwrite, { Model: 'Gemini Helium (Medium)' });
+
+  // manage_task(status) allows 2 calls, denies 3rd consecutive poll within 120s
+  const pollPayload = {
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    toolCall: { name: 'manage_task', args: { Action: 'status', TaskId: 'task-42' } },
+  };
+  assert.equal(handleAntigravityHookEvent(pollPayload, { now: 1000 }).decision, 'allow');
+  assert.equal(handleAntigravityHookEvent(pollPayload, { now: 2000 }).decision, 'allow');
+  const blocked = handleAntigravityHookEvent(pollPayload, { now: 3000 });
+  assert.equal(blocked.decision, 'deny');
+  assert.match(blocked.reason, /Avoid polling/);
+
+  // Non-status actions (kill) remain allowed
+  assert.equal(handleAntigravityHookEvent({
+    ...pollPayload,
+    toolCall: { name: 'manage_task', args: { Action: 'kill', TaskId: 'task-42' } },
+  }, { now: 4000 }).decision, 'allow');
+
+  // CLI entrypoint fails open with valid JSON on empty/bad stdin
+  const cli = spawnSync(process.execPath, [path.join(repoRoot, 'antigravity/hooks/zstack-hook.mjs')], {
+    input: '{bad json',
+    encoding: 'utf8',
+  });
+  assert.equal(cli.status, 0);
+  assert.deepEqual(JSON.parse(cli.stdout), {});
+});
+
+test('Copilot userPromptSubmitted hook stays silent on unrelated prompts (including bare mentions) and re-anchors periodically when active', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-hook-cop-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  assert.deepEqual(handleCopilotHookEvent({ sessionId: 's-other', prompt: 'compare game-director docs' }, { stateDir: dir }), {});
+
+  for (let i = 1; i < COPILOT_REANCHOR_INTERVAL; i++) {
+    const res = handleCopilotHookEvent({
+      sessionId: 's-zig',
+      prompt: i === 1 ? '/ziggy audit this repo' : `turn ${i}`,
+    }, { stateDir: dir });
+    assert.deepEqual(res, {});
+  }
+  const anchored = handleCopilotHookEvent({ sessionId: 's-zig', prompt: 'turn 8' }, { stateDir: dir });
+  assert.match(anchored.additionalContext, /active persona=ziggy/);
+  assert.match(anchored.additionalContext, /Constitution/);
+});
+
+test('updateAntigravityPlugins validates CLI flags and syncs separate and unified bundles in place', async t => {
+  assert.throws(() => parseUpdateArgs(['--plugins-dir']), /Missing directory path/);
+  assert.throws(() => parseUpdateArgs(['--plugins-dir', '--unified']), /Missing directory path/);
+  assert.throws(() => parseUpdateArgs(['--bogus']), /Unknown option/);
+
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-upd-agy-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  await mkdir(path.join(dir, 'ziggy'), { recursive: true });
+  await writeFile(path.join(dir, 'ziggy', 'stale.txt'), 'remove me');
+
+  const sep = await updateAntigravityPlugins({ root: repoRoot, pluginsDir: dir, mode: 'separate' });
+  assert.equal(sep.updated.length, 2);
+  assert.deepEqual(sep.warnings, []);
+  await assert.rejects(access(path.join(dir, 'ziggy', 'stale.txt')), { code: 'ENOENT' });
+  await access(path.join(dir, 'ziggy', 'hooks.json'));
+  await access(path.join(dir, 'game-director', 'skills', 'sop-playtest', 'SKILL.md'));
+
+  const uni = await updateAntigravityPlugins({ root: repoRoot, pluginsDir: dir, mode: 'unified' });
+  assert.equal(uni.updated.length, 1);
+  assert.deepEqual(uni.warnings, []);
+  await access(path.join(dir, 'zstack', 'agents', 'ziggy.md'));
+  await access(path.join(dir, 'zstack', 'agents', 'game-director.md'));
+  await access(path.join(dir, 'zstack', 'skills', 'ziggy', 'SKILL.md'));
+  await access(path.join(dir, 'zstack', 'skills', 'game-director', 'SKILL.md'));
+  await access(path.join(dir, 'zstack', 'hooks.json'));
+});

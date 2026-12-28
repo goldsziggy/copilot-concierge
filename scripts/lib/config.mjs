@@ -3,17 +3,38 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
+export const SUBAGENT_MODEL_ROLES = Object.freeze(['research', 'browser', 'reviewer', 'playtester', 'worker']);
+export const MODEL_HOSTS = Object.freeze(['antigravity', 'copilot']);
+
 export const DEFAULTS = Object.freeze({
   planApproval: 'auto',
   autonomy: 'guided',
-  models: Object.freeze({ ziggy: 'auto' }),
+  models: Object.freeze({
+    ziggy: 'auto',
+    gameDirector: 'auto',
+    antigravity: Object.freeze({
+      research: 'Gemini Helium (High)',
+      browser: 'Gemini Helium (High)',
+      reviewer: 'Gemini Helium (High)',
+      playtester: 'Gemini Helium (High)',
+      worker: 'inherit',
+    }),
+    copilot: Object.freeze({
+      research: 'auto',
+      browser: 'auto',
+      reviewer: 'auto',
+      playtester: 'auto',
+      worker: 'inherit',
+    }),
+  }),
   extraDirectories: Object.freeze([]),
 });
 
 export const AUTONOMY_MODES = Object.freeze(['guided', 'full']);
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const modelPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,99}$/;
+const modelPattern = /^[a-zA-Z0-9](?:[a-zA-Z0-9 ._()/-]{0,98}[a-zA-Z0-9._)])?$/;
+const TOP_LEVEL_MODEL_KEYS = new Set(['ziggy', 'gameDirector', ...MODEL_HOSTS]);
 
 export function validateConfig(config, source = 'configuration') {
   if (!object(config)) throw new Error(`${source}: expected a JSON object`);
@@ -30,9 +51,21 @@ export function validateConfig(config, source = 'configuration') {
   }
   if ('models' in config) {
     if (!object(config.models)) throw new Error(`${source}: models must be an object`);
-    for (const [role, model] of Object.entries(config.models)) {
-      if (!Object.hasOwn(DEFAULTS.models, role)) throw new Error(`${source}: unknown model role ${role}`);
-      if (typeof model !== 'string' || !modelPattern.test(model)) throw new Error(`${source}: ${role} must name one model ID`);
+    for (const [key, value] of Object.entries(config.models)) {
+      if (!TOP_LEVEL_MODEL_KEYS.has(key)) throw new Error(`${source}: unknown model role ${key}`);
+      if (MODEL_HOSTS.includes(key)) {
+        if (!object(value)) throw new Error(`${source}: models.${key} must be an object mapping sub-agent roles to model IDs`);
+        for (const [role, model] of Object.entries(value)) {
+          if (!SUBAGENT_MODEL_ROLES.includes(role)) {
+            throw new Error(`${source}: unknown models.${key} role ${role}`);
+          }
+          if (typeof model !== 'string' || !modelPattern.test(model)) {
+            throw new Error(`${source}: models.${key}.${role} must name one model ID`);
+          }
+        }
+      } else if (typeof value !== 'string' || !modelPattern.test(value)) {
+        throw new Error(`${source}: ${key} must name one model ID`);
+      }
     }
   }
   if ('extraDirectories' in config) {
@@ -46,8 +79,28 @@ export function validateConfig(config, source = 'configuration') {
 // Nearest scope wins for planApproval, autonomy and each model role.
 // Extra directories accumulate across scopes.
 export function resolveConfig(layers = []) {
-  const value = { planApproval: DEFAULTS.planApproval, autonomy: DEFAULTS.autonomy, models: { ...DEFAULTS.models }, extraDirectories: [] };
-  const source = { planApproval: 'default', autonomy: 'default', models: { ziggy: 'default' }, extraDirectories: [] };
+  const value = {
+    planApproval: DEFAULTS.planApproval,
+    autonomy: DEFAULTS.autonomy,
+    models: {
+      ziggy: DEFAULTS.models.ziggy,
+      gameDirector: DEFAULTS.models.gameDirector,
+      antigravity: { ...DEFAULTS.models.antigravity },
+      copilot: { ...DEFAULTS.models.copilot },
+    },
+    extraDirectories: [],
+  };
+  const source = {
+    planApproval: 'default',
+    autonomy: 'default',
+    models: {
+      ziggy: 'default',
+      gameDirector: 'default',
+      antigravity: Object.fromEntries(SUBAGENT_MODEL_ROLES.map(role => [role, 'default'])),
+      copilot: Object.fromEntries(SUBAGENT_MODEL_ROLES.map(role => [role, 'default'])),
+    },
+    extraDirectories: [],
+  };
   for (const layer of layers) {
     validateConfig(layer.value, layer.source);
     if (Object.hasOwn(layer.value, 'planApproval')) {
@@ -58,9 +111,16 @@ export function resolveConfig(layers = []) {
       value.autonomy = layer.value.autonomy;
       source.autonomy = layer.source;
     }
-    for (const [role, model] of Object.entries(layer.value.models ?? {})) {
-      value.models[role] = model;
-      source.models[role] = layer.source;
+    for (const [key, entry] of Object.entries(layer.value.models ?? {})) {
+      if (MODEL_HOSTS.includes(key)) {
+        for (const [role, model] of Object.entries(entry)) {
+          value.models[key][role] = model;
+          source.models[key][role] = layer.source;
+        }
+      } else {
+        value.models[key] = entry;
+        source.models[key] = layer.source;
+      }
     }
     for (const dir of layer.value.extraDirectories ?? []) {
       const homeExpanded = dir.startsWith('~') && (dir.length === 1 || dir[1] === '/' || dir[1] === '\\')

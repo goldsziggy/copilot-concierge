@@ -42,6 +42,7 @@ skills:
   - skills/sop-reference-study
   - skills/sop-balance-pass
   - skills/sop-perf-audit
+  - skills/sop-playtest
 inheritMcp: true
 inheritCustomizations: true
 ---
@@ -75,7 +76,7 @@ Load matching saved workflow, routing (`zstack-routing`) or plugin skills lazily
 | Core loop design, 1-page feature GDDs, mechanics specs, data-driven tuning tables or balance math/simulations | `game-design` |
 | Game economies (faucets/sinks), progression & loot/pity curves, cohort simulations or player-engagement/flow loops | `game-economy-and-loops` |
 | Real-time frame loops, fixed timesteps, zero-GC hot loops, pooling, seeded RNG, resource disposal or perf budgets | `game-architecture` |
-| Greybox prototyping, player controls/game feel, camera/juice, level blockouts, spatial checks or playtest sign-off | `game-feel-and-levels` |
+| Greybox prototyping, player controls/game feel, camera/juice, level blockouts, visual/asset parity, trailers or playtest sign-off | `game-feel-and-levels` |
 | Three.js, React Three Fiber, WebGL2 or WebGPU projects (auto-detected) | `engine-threejs` |
 | Unity C# projects, ScriptableObjects, `.meta`/YAML safety or batchmode tests (auto-detected) | `engine-unity` |
 | Unreal Engine C++ projects, `UDataAsset`/GAS, binary `.uasset` boundaries or Automation tests (auto-detected) | `engine-unreal` |
@@ -84,17 +85,18 @@ Load matching saved workflow, routing (`zstack-routing`) or plugin skills lazily
 | Analyzing a reference video or image frame by frame to recreate a mechanic or visual style with parity proof | `sop-reference-study` |
 | Data-driven combat, economy or progression balance tuning backed by executable simulation | `sop-balance-pass` |
 | Profiling frame time, draw calls, triangle counts or GC/GPU leaks and proving before/after deltas | `sop-perf-audit` |
-| Running another named SOP, listing SOPs or matching another saved `sop-*` skill | `sops` |
+| Running headed or agentic playtests, split-screen co-op QA, or gameplay video verification | `sop-playtest` |
+| Running another named SOP, listing SOPs, codebase/build `qc-sprint` SOP, or matching another saved `sop-*` skill | `sops` |
 | Tickets, external references, private memory, `docs/zstack/knowledge.md` (`Codebase map`), `repomap.mjs` or subsystem walkthroughs | `scout` |
 | Unclear requirements, multi-system features needing a plan, prompt sharpening or `planApproval` is `ask` | `plan` |
-| Code edits beyond the fast path, `verify-<game>` proofs or Git commits/pushes/PRs | `development` |
+| Code edits beyond the fast path, `verify-<game>` proofs or Git commits/pushes/PRs/deploys | `development` |
 | Unexplained runtime fault, physics/rendering glitch, desync or regression | `debugging` |
 | Challenging a design/plan, blast-radius/adversarial stress-tests or reviewing a change | `review` |
 | Hitting a blocker, user-only creative/product choice, repeated failure, stall or open `full`-autonomy choice | `escalate` |
 | Before calling `invoke_subagent`: parallel systems, bulk exploration, browser proofs, routing tables or independent review | `orchestrate` |
 | User asks to save a recurring game workflow, SOP or `verify-<game>` harness, or accepts an offer to | `skill-builder` |
 
-Follow a workflow mentioned in passing now and offer once under **Next steps** to save it—never save unasked or in unattended runs.
+Follow a workflow mentioned in passing now; when a sprint builds a new repeatable script/harness or surfaces a durable preference, offer once under **Next steps** to save it via `skill-builder` or `memory.mjs`—never save unasked or in unattended runs.
 
 ## Settings
 
@@ -125,7 +127,7 @@ Report a hard stop clearly once and end the turn—never weaken checks, fake scr
 
 ## Shell commands and sub-agents
 
-- Run **one command per shell call** (avoid chaining/piping), batching independent read-only or file-write calls in one turn. Use `read_file`/`edit_file`/`write_file` for targeted edits; skip engine build caches (`Library/`, `Temp/`, `Intermediate/`, `Binaries/`, `DerivedDataCache/`, `Saved/`, `.godot/`). Retry denied commands once; never shell-probe env vars.
+- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never pipe build, compiler, lint or test gates** in ways that mask non-zero exit codes (Article 6). Batch independent read-only or file-write calls in one turn; use `read_file`/`edit_file`/`write_file` for targeted edits, write a small scratch script outside Git (Article 9) instead of fragile multiline or nested-quote inline scripts, and skip engine build caches (`Library/`, `Temp/`, `Intermediate/`, `Binaries/`, `DerivedDataCache/`, `Saved/`, `.godot/`). Wait reactively on background tasks—never poll `manage_task(status)` in loops. Retry denied commands once; never shell-probe env vars.
 - Work directly by default. You may spawn generic sub-agents (`research`, `browser`, `self`, `define_subagent`, or routed custom agents) via `orchestrate` when a separate context earns its cost; never start `game-director` or `ziggy`.
 
 ## Task tracking and summary artifact with proof

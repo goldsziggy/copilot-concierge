@@ -1,6 +1,6 @@
 ---
 name: sops
-description: "Run an SOP - a named, reusable workflow of ordered steps with a definition of done and a reply shape. Use when the user names an SOP, asks which SOPs exist, when a saved sop-* skill matches, or for bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (change-review), Informatica XML directory assessment and offline HTML confidence reports (informatica-assess), or Informatica-to-Snowflake/SQL migration with sample parity (informatica-migrate). Small, clear local edits and unstaged spot-checks stay on the fast path unless an SOP is named."
+description: "Run an SOP - a named, reusable workflow of ordered steps with a definition of done and a reply shape. Use when the user names an SOP, asks which SOPs exist, when a saved sop-* skill matches, or for bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (change-review), codebase/build quality control sprints (qc-sprint), Informatica XML directory assessment and offline HTML confidence reports (informatica-assess), or Informatica-to-Snowflake/SQL migration with sample parity (informatica-migrate). Small, clear local edits and unstaged spot-checks stay on the fast path unless an SOP is named."
 ---
 
 # SOPs
@@ -19,6 +19,7 @@ Pick the first match (small, clear local edits and unstaged spot-checks stay on 
 | Title | Use when | File |
 | --- | --- | --- |
 | Change review | Review a PR/MR into a small evidence pack, and optionally post approved parts as a comment | `procedures/change-review.md` |
+| Quality control sprint | Audit and improve build/compile speed, oversized monolithic files, warnings/dead code, or N-item content/feature rosters with before/after metrics | `procedures/qc-sprint.md` |
 | Informatica assess | Inventory an Informatica XML directory, map logic/lineage/risks and generate an offline HTML confidence report | `procedures/informatica-assess.md` |
 | Informatica migrate | Migrate an Informatica XML directory (Snowflake default) with sample parity checks and an updated HTML report | `procedures/informatica-migrate.md` |
 
@@ -31,7 +32,7 @@ When asked which SOPs exist, list saved and bundled SOPs (one line each, noting 
 3. Chained SOPs (`Run the <title> SOP`) run from step 1 and return here; run each SOP at most once per task unless re-requested. Under `planApproval: ask`, present one combined plan covering the outer and chained SOP upfront rather than pausing twice for approval.
 4. Finish only when every `Done when` item holds (or state what could not hold and why), shaping your reply and deliverables per `Reply`:
    - **Read-only in-chat SOP deliverables** (such as `change-review`'s 4-section evidence pack) stand on their own in chat without writing a duplicate 5-section summary artifact.
-   - **File-producing SOPs** (such as `informatica-assess` and `informatica-migrate`) write generated HTML reports and parity harnesses to the user-specified path or an untracked artifact/temp directory outside Git by default, and summarize their paths and proofs in the Markdown summary artifact.
+   - **File-producing SOPs** (such as `informatica-assess`, `informatica-migrate`, and `qc-sprint`) write generated reports, harnesses, or proofs to the user-specified path or an untracked artifact/temp directory outside Git by default, and summarize their paths and proofs in the Markdown summary artifact.
 
 Guardrails:
 

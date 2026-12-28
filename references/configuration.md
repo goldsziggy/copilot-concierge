@@ -12,14 +12,30 @@ Supported keys:
   "planApproval": "auto",
   "autonomy": "guided",
   "models": {
-    "ziggy": "auto"
+    "ziggy": "auto",
+    "gameDirector": "auto",
+    "antigravity": {
+      "research": "Gemini Helium (High)",
+      "browser": "Gemini Helium (High)",
+      "reviewer": "Gemini Helium (High)",
+      "playtester": "Gemini Helium (High)",
+      "worker": "inherit"
+    },
+    "copilot": {
+      "research": "auto",
+      "browser": "auto",
+      "reviewer": "auto",
+      "playtester": "auto",
+      "worker": "inherit"
+    }
   },
   "extraDirectories": []
 }
 ```
 
 - `planApproval` (`auto` default, or `ask`) and `autonomy` (`guided` default, or `full`) are read directly by zstack agents in plain plugin installs (skipped when user words already set both values or on read-only fast-path questions) and by [configure.mjs](../scripts/configure.mjs) / [launch.mjs](../scripts/launch.mjs).
-- `models` (`ziggy`) and `extraDirectories` are applied only by the [session-local Copilot launcher](install.md#session-local-launcher).
+- `models.antigravity` (`research`, `browser`, `reviewer`, `playtester`, `worker`) is applied automatically by Antigravity `orchestrate` and the plugin's `PreToolUse` `invoke_subagent` hook (defaulting to `Gemini Helium (High)` for non-worker roles and `inherit` for `worker`).
+- `models.copilot` (`research`, `browser`, `reviewer`, `playtester`, `worker`) is read by Copilot `orchestrate` and injected by [configure.mjs](../scripts/configure.mjs) / [launch.mjs](../scripts/launch.mjs) (defaulting to `auto` for non-worker roles and `inherit` for `worker`). `models.ziggy`, `models.gameDirector`, and `extraDirectories` are applied by the [session-local Copilot launcher](install.md#session-local-launcher).
 
 Precedence (highest wins):
 

@@ -91,16 +91,19 @@ if (isEntrypoint(import.meta.url)) {
     const antigravityArchive = `dist/ziggy-antigravity-${pkg.version}.zip`;
     const gameDirectorArchive = `dist/game-director-${pkg.version}.zip`;
     const gameDirectorAntigravityArchive = `dist/game-director-antigravity-${pkg.version}.zip`;
+    const zstackAntigravityArchive = `dist/zstack-antigravity-${pkg.version}.zip`;
     let sha256;
     let antigravitySha256;
     let gameDirectorSha256;
     let gameDirectorAntigravitySha256;
+    let zstackAntigravitySha256;
     if (artifacts) {
       sha256 = await verifyArchiveChecksum(root, archive);
       antigravitySha256 = await verifyArchiveChecksum(root, antigravityArchive);
       if (hasGameDirector) {
         gameDirectorSha256 = await verifyArchiveChecksum(root, gameDirectorArchive);
         gameDirectorAntigravitySha256 = await verifyArchiveChecksum(root, gameDirectorAntigravityArchive);
+        zstackAntigravitySha256 = await verifyArchiveChecksum(root, zstackAntigravityArchive);
       }
     }
     console.log(JSON.stringify({
@@ -109,8 +112,8 @@ if (isEntrypoint(import.meta.url)) {
       commit,
       archive,
       antigravityArchive,
-      ...(hasGameDirector && { gameDirectorArchive, gameDirectorAntigravityArchive }),
-      ...(sha256 && { sha256, antigravitySha256, ...(gameDirectorSha256 && { gameDirectorSha256, gameDirectorAntigravitySha256 }) }),
+      ...(hasGameDirector && { gameDirectorArchive, gameDirectorAntigravityArchive, zstackAntigravityArchive }),
+      ...(sha256 && { sha256, antigravitySha256, ...(gameDirectorSha256 && { gameDirectorSha256, gameDirectorAntigravitySha256, zstackAntigravitySha256 }) }),
     }, null, 2));
   } catch (error) {
     console.error(`Release check failed: ${error.message}`);

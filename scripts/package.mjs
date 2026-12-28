@@ -10,6 +10,7 @@ import {
   copyGameDirectorAntigravityPackage,
   copyGameDirectorPackage,
   copyPackage,
+  copyZstackAntigravityBundle,
   createZip,
 } from './lib/package.mjs';
 
@@ -35,7 +36,8 @@ try {
   const antigravity = await buildArchive(copyAntigravityPackage, path.join(destination, `ziggy-antigravity-${version}.zip`), 'ziggy');
   const gameDirector = await buildArchive(copyGameDirectorPackage, path.join(destination, `game-director-${version}.zip`), 'game-director');
   const gameDirectorAntigravity = await buildArchive(copyGameDirectorAntigravityPackage, path.join(destination, `game-director-antigravity-${version}.zip`), 'game-director');
-  console.log(JSON.stringify({ copilot, antigravity, gameDirector, gameDirectorAntigravity }, null, 2));
+  const zstackAntigravity = await buildArchive(copyZstackAntigravityBundle, path.join(destination, `zstack-antigravity-${version}.zip`), 'zstack');
+  console.log(JSON.stringify({ copilot, antigravity, gameDirector, gameDirectorAntigravity, zstackAntigravity }, null, 2));
 } catch (error) { console.error(`Packaging failed: ${error.message}`); process.exitCode = 1; }
 finally {
   for (const stage of stages) await rm(stage, { recursive: true, force: true });

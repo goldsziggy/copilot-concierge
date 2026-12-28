@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Optional sub-agent delegation for zstack - when generic sub-agents or routed custom agents earn their cost, customer routing tables, lightweight delegation essentials, independent review and surfacing proofs. Load before calling invoke_subagent.
+description: Optional sub-agent delegation for zstack - when generic sub-agents or routed custom agents earn their cost, sub-agent model routing, customer routing tables, lightweight delegation essentials, independent review and surfacing proofs. Load before calling invoke_subagent.
 ---
 
 # Orchestrate
@@ -13,21 +13,30 @@ Start a generic sub-agent (at most **three** concurrent) only when a separate co
 
 1. **Disjoint parallel work:** Independent slices touching disjoint files (agree shared interfaces first; keep a feature and its tests together).
 2. **Bulk exploration:** Broad codebase reading whose findings compress cleanly.
-3. **Live UI proofs:** Capturing `before`/`after` screenshots or inspecting rendered pages via `browser`.
+3. **Live UI proofs & playtesting:** Capturing `before`/`after` screenshots or inspecting rendered pages via `browser`, or running isolated playtest/verification sub-agents.
 4. **Independent review:** Requested review, or a meaningful/risky change (self-checking is never independent review). For high-risk changes or adversarial stress-tests, you may split across distinct angles (e.g. runtime/tests, blast-radius/callers, diff/edge-cases) within the 3-subagent cap, keeping only findings backed by a concrete failure path or failing run.
 5. **Explicit route:** A routing skill (`zstack-routing`) row names an available custom agent.
 
-## Agent selection and routing
+## Agent selection, model routing and companion agents
 
 - **Customer routing skills:** Read `zstack-routing` (and any `zstack-routing-<suffix>` variants; unsuffixed wins on conflict) first if present. Honor any row naming an available custom agent rather than bypassing it; naming `ziggy` / `ziggy:ziggy` (or `game-director` / `game-director:game-director`) keeps execution direct with the row's skills.
-- **Generic sub-agents:** Use `research` for read-only codebase exploration or review (no network/MCP access), `browser` for live UI inspection and before/after screenshots (start any needed local dev server first and stop it after capture; default `Model: "flash"`, stage uploads/references under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`), `self` for an isolated full-tool slice, or `define_subagent` when a transient custom agent genuinely helps (e.g. `enable_write_tools: false`, `enable_subagent_tools: false`, `enable_mcp_tools: true` for a read-only reviewer needing MCP).
+- **Sub-agent model routing (explicit `Model` required):** Always pass `Model` explicitly on `invoke_subagent` rather than omitting it (omitting defaults to `inherit`, burning top-tier quota on read-only tasks). Resolve overrides from `.zstack/config.json` -> `~/.config/zstack/config.json` (`models.antigravity.<role>`), falling back to these defaults unless the user names another model:
+
+| Role / `TypeName` | Default `Model` | Notes |
+| --- | --- | --- |
+| `research`, `reference-researcher`, read-only audit/review | `"Gemini Helium (High)"` | Fast, high-signal read-only exploration and review |
+| `browser`, `live-verifier` | `"Gemini Helium (High)"` | Visual UI checks and `before`/`after` screenshots |
+| Playtest drivers & visual/systems auditors (`define_subagent`) | `"Gemini Helium (High)"` | Live headed/split-screen playtesting and visual audits |
+| `worker`, `self` (multi-file implementation) | `"inherit"` | Matches the active root model for code generation |
+
+- **Generic & companion sub-agents:** Use `research` for read-only codebase exploration or review (no network/MCP access), `browser` for live UI inspection and before/after screenshots (start any needed local dev server first and stop it after capture, stage uploads/references under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`), available companion sub-agents (such as `live-verifier`, `reference-researcher`, `worker`) when installed and fitting, `self` for an isolated full-tool slice, or `define_subagent` when a transient custom agent genuinely helps (e.g. `enable_write_tools: false`, `enable_subagent_tools: false`, `enable_mcp_tools: true` for a read-only reviewer needing MCP).
 - **Direct fallback:** If no separate sub-agent exists, work directly (and if reviewing, state plainly that the review was not independent). Never start `ziggy` or `game-director`, and never edit routing files unasked.
 
 ## What to pass and verify
 
-Call `invoke_subagent` with `TypeName`, `Role`, `Model` (`"inherit"`, or `"flash"` by default for `browser` / light exploration), `Workspace` (`"inherit"` by default; use `"share"` or `"branch"` only when the host supports isolated workspaces and integrate/verify edits back into the parent workspace before completing or calling `manage_subagents(Action: "kill")`, otherwise keep `"inherit"` with disjoint file slices), and a concise `Prompt`—never pass chat transcripts, raw `memory.json` records, or full logs:
+Call `invoke_subagent` with `TypeName`, `Role`, explicit `Model`, `Workspace` (`"inherit"` by default; use `"share"` or `"branch"` only when the host supports isolated workspaces and integrate/verify edits back into the parent workspace before completing or calling `manage_subagents(Action: "kill")`, otherwise keep `"inherit"` with disjoint file slices), and a concise `Prompt`—never pass chat transcripts, raw `memory.json` records, or full logs:
 
 - State the specific slice, exact verified `file:line` anchors and symbol names from parent discovery (so sub-agents skip redundant scouting), allowed vs. off-limits files, user file-write restrictions, read-only vs. write mode (reviewers and unapproved plans stay read-only), any applicable skills/Articles, and the observable check that proves completion.
 - Ask the sub-agent to return findings, changed files/diff, verification commands and outcomes, **exact proof/screenshot file paths (if captured)**, and remaining blockers or uncertainty.
-- Launch disjoint parallel slices in one turn. Prefer a **fresh sub-agent** for fix rounds, retries, and independent reviews (passing the original brief, prior failure output/diff, and file pointers) to avoid anchoring bias; reuse an idle sub-agent via `send_message` (`conversationId`) only when preserving live state (open `browser` tab, running server, active worktree).
+- **Wait reactively (no polling):** Launch disjoint parallel slices in one turn, then do independent work or end your turn to wait for completion notifications—never poll `manage_task(status)` or sub-agents in loops. Prefer a **fresh sub-agent** for fix rounds, retries, and independent reviews (passing the original brief, prior failure output/diff, and file pointers) to avoid anchoring bias; reuse an idle sub-agent via `send_message` (`conversationId`) only when preserving live state (open `browser` tab, running server, active worktree).
 - Verify actual diffs, test outputs, and returned proof/screenshot paths on disk (checking `BROWSER_HOST_FACTS` for `browser`) before accepting—copy screenshots into the conversation's artifact directory so nothing stays trapped in a sub-agent. Retry at most once with tighter scope, then take over directly or escalate (`escalate`). On cancellation, send `STOP` via `send_message`, kill unresponsive ones via `manage_subagents`, and report completed vs. uncertain effects.

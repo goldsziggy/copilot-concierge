@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.2.0 - 2026-12-28
+
+- **Pure-Node lifecycle hooks for compaction persistence, sub-agent model defaults & anti-polling:**
+  - Adds fail-open, zero-dependency Antigravity hooks (`antigravity/hooks.json` + `antigravity/hooks/zstack-hook.mjs`, synced into `plugins/game-director/antigravity/` and the unified `zstack-antigravity` bundle):
+    - `PreInvocation` (`invocationNum === 0`): stays 100% silent on non-zstack conversations; once `/ziggy` or `/game-director` is active, detects new `# Resuming from a compaction` markers in the transcript and injects one compact `systemMessage` re-anchoring the active persona, 11 Constitution Articles, required summary artifact schema, and sub-agent model defaults.
+    - `PreToolUse` (`invoke_subagent`): applies configured `models.antigravity` defaults via `overwrite` when `Model` is omitted or left as `inherit` for non-worker roles (`research`, `browser`, `reviewer`, `playtester` -> `"Gemini Helium (High)"`), leaving `worker` as `"inherit"`.
+    - `PreToolUse` (`manage_task`): blocks tight `manage_task(status)` polling loops (>2 checks on the same task within 120s) in favor of reactive completion notifications.
+  - Adds fail-open GitHub Copilot `userPromptSubmitted` hook (`com.github.copilot/hooks/hooks.json` + `com.github.copilot/hooks/zstack-hook.mjs`, synced to `plugins/game-director/`) to periodically re-anchor tenets in long skill-only Copilot sessions.
+- **Cross-host sub-agent model configuration (`scripts/lib/config.mjs`, `scripts/lib/package.mjs`, `orchestrate`):**
+  - Extends `.zstack/config.json` / `~/.config/zstack/config.json` `models` with `gameDirector`, `antigravity.{research,browser,reviewer,playtester,worker}` (defaults: `Gemini Helium (High)` for non-worker, `inherit` for `worker`), and `copilot.{research,browser,reviewer,playtester,worker}` (defaults: `auto` for non-worker, `inherit` for `worker`), widening `modelPattern` to accept Antigravity display names with spaces/parentheses.
+  - Updates `configureProfile` to inject `subagentModels` into Copilot's effective session config block and adds explicit model-tier tables + no-polling rules + companion plugin interop to both `orchestrate` skills.
+- **Entry-point skill parity & relaxed shell hygiene:**
+  - Embeds the fenced Markdown summary artifact template, blocker kinds, and session-continuity / skip-re-read rules directly inside `skills/ziggy/SKILL.md` and `plugins/game-director/skills/game-director/SKILL.md`.
+  - Relaxes the blanket piping ban across agents and `development`: allows read-only filtering pipes to keep context lean (Article 10), strictly prohibits piping build/compiler/lint/test verification gates in ways that mask exit codes (Article 6), prefers single commands on prompted-approval hosts, and mandates scratch scripts outside Git instead of multiline/nested-quote inline scripts.
+- **New SOPs, visual/asset parity & deploy/review workflows:**
+  - Adds **`sop-playtest`** to `game-director` (24 skills total): headed/agentic playtesting, optional 3-role Driver / Visual-UI Auditor / Systems Auditor split, 1P/2P/4P split-screen layout/HUD/focus checks, `.mp4` + contact-sheet proof, and strict post-run cleanup.
+  - Adds **`qc-sprint`** (`skills/sops/procedures/qc-sprint.md`) to `BUNDLED_SOPS` across both `ziggy` and `game-director`: build/compile speed, monolithic file splits (`repomap.mjs blast`), warning/dead-code cleanup, and N-item roster/content-matrix audits with before/after metrics.
+  - Adds upstream-reference-first + 1-asset pilot/contact-sheet + trailer pipeline guardrails to `game-feel-and-levels` and `sop-reference-study`; adds `Ship & deploy` order, pre-ship `reviewer` trigger, and automatic `repomap.mjs map` orientation to `development`; adds partial-attachment handling to `escalate`; adds end-of-sprint `skill-builder` / `memory.mjs` offer hook.
+- **Unified Antigravity bundle, in-place updater & legacy Concierge detection:**
+  - Adds `copyZstackAntigravityBundle` (`dist/zstack-antigravity-2.2.0.zip`, 5th release archive) combining `ziggy` + `game-director` in one Antigravity plugin with deduplicated core skills (eliminating 10-skill shadowing).
+  - Adds `plugins/game-director/antigravity/README.md`, `scripts/update-antigravity.mjs` (in-place Windows-safe plugin sync), and retired Concierge skill warnings (`LEGACY_CONCIERGE_SKILLS`, scanning `~/.agents/skills`) in `scripts/check-custom.mjs`.
+
 ## 2.1.0 - 2026-12-27
 
 - **Skill-based entry points for both agents (`ziggy` and `game-director`):**

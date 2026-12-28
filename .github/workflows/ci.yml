@@ -39,5 +39,7 @@ jobs:
             dist/ziggy-*.zip.sha256
             dist/game-director-*.zip
             dist/game-director-*.zip.sha256
+            dist/zstack-antigravity-*.zip
+            dist/zstack-antigravity-*.zip.sha256
           if-no-files-found: error
           retention-days: 14

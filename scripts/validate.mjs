@@ -103,6 +103,58 @@ function headingAnchors(markdown) {
   return slugs;
 }
 
+async function validateAntigravityHooks(agyRoot, label, fail) {
+  const hooksFile = path.join(agyRoot, 'hooks.json');
+  if (!await exists(hooksFile)) return;
+  let parsed;
+  try { parsed = JSON.parse(await readFile(hooksFile, 'utf8')); }
+  catch (error) { fail(`${label}/hooks.json: invalid JSON (${error.message})`); return; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    fail(`${label}/hooks.json: expected a JSON object`);
+    return;
+  }
+  const validEvents = new Set(['SessionStart', 'PreToolUse', 'PostToolUse', 'PreInvocation', 'PostInvocation', 'Stop']);
+  for (const [hookName, spec] of Object.entries(parsed)) {
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+      fail(`${label}/hooks.json: hook "${hookName}" must be an object`);
+      continue;
+    }
+    for (const [key, handlers] of Object.entries(spec)) {
+      if (key === 'enabled') continue;
+      if (!validEvents.has(key) || !Array.isArray(handlers)) {
+        fail(`${label}/hooks.json: hook "${hookName}" has invalid event "${key}"`);
+      }
+    }
+  }
+  const hookScript = path.join(agyRoot, 'hooks', 'zstack-hook.mjs');
+  if (!await exists(hookScript)) fail(`${label}/hooks/zstack-hook.mjs: missing hook script`);
+}
+
+async function validateCopilotHooks(pluginRoot, label, fail) {
+  const hooksFile = path.join(pluginRoot, 'com.github.copilot', 'hooks', 'hooks.json');
+  if (!await exists(hooksFile)) return;
+  let parsed;
+  try { parsed = JSON.parse(await readFile(hooksFile, 'utf8')); }
+  catch (error) { fail(`${label}/com.github.copilot/hooks/hooks.json: invalid JSON (${error.message})`); return; }
+  if (parsed?.version !== 1 || !parsed.hooks || typeof parsed.hooks !== 'object' || Array.isArray(parsed.hooks)) {
+    fail(`${label}/com.github.copilot/hooks/hooks.json: expected version 1 hooks object`);
+    return;
+  }
+  for (const [event, handlers] of Object.entries(parsed.hooks)) {
+    if (!Array.isArray(handlers) || handlers.length === 0) {
+      fail(`${label}/com.github.copilot/hooks/hooks.json: event "${event}" must be a non-empty array`);
+      continue;
+    }
+    for (const handler of handlers) {
+      if (handler?.type !== 'command' || typeof handler.bash !== 'string' || typeof handler.powershell !== 'string') {
+        fail(`${label}/com.github.copilot/hooks/hooks.json: event "${event}" command handlers must specify both "bash" and "powershell"`);
+      }
+    }
+  }
+  const hookScript = path.join(pluginRoot, 'com.github.copilot', 'hooks', 'zstack-hook.mjs');
+  if (!await exists(hookScript)) fail(`${label}/com.github.copilot/hooks/zstack-hook.mjs: missing hook script`);
+}
+
 async function validateMarkdownLinks(file, text, relative, fail) {
   const stripped = text.replace(/```[\s\S]*?```/g, '');
   for (const match of stripped.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
@@ -263,6 +315,7 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
     fail(`antigravity: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from Copilot skills (${[...copilotSkills].sort().join(', ')})`);
   }
 
+  await validateAntigravityHooks(agyRoot, ANTIGRAVITY_DIR, fail);
   for (const problem of await compareSharedAntigravity(root)) fail(problem);
   return { errors, skills: shippedSkills.length, agents, files: files.length };
 }
@@ -487,6 +540,8 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
     }
   }
 
+  await validateCopilotHooks(gdRoot, GAME_DIRECTOR_DIR, fail);
+  await validateAntigravityHooks(agyRoot, `${GAME_DIRECTOR_DIR}/${ANTIGRAVITY_DIR}`, fail);
   return {
     errors,
     skills: shippedSkills.length,
@@ -631,6 +686,7 @@ export async function validateRoot(root) {
     });
   }
 
+  await validateCopilotHooks(root, '.', fail);
   let antigravity = null;
   if (await exists(path.join(root, ANTIGRAVITY_DIR))) {
     antigravity = await validateAntigravity(root, manifest, shippedSkills);

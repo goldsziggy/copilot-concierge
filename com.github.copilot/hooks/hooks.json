@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "bash": "node \"${pluginDir}/com.github.copilot/hooks/zstack-hook.mjs\"",
+        "powershell": "node \"${pluginDir}/com.github.copilot/hooks/zstack-hook.mjs\"",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}

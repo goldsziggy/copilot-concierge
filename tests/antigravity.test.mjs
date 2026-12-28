@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { copyAntigravityPackage, copyPackage, createZip } from '../scripts/lib/package.mjs';
+import { copyAntigravityPackage, copyGameDirectorAntigravityPackage, copyPackage, copyZstackAntigravityBundle, createZip } from '../scripts/lib/package.mjs';
 import { syncAntigravity, SHARED_ANTIGRAVITY_SKILLS } from '../scripts/sync-antigravity.mjs';
 import { ANTIGRAVITY_VERIFIED_TOOLS, validateRoot, yamlList } from '../scripts/validate.mjs';
 import { ZSTACK_SKILLS, frontmatter } from '../scripts/check-custom.mjs';
@@ -135,4 +135,25 @@ test('copyAntigravityPackage builds a deterministic ZIP accepted by agy plugin v
   assert.equal(report.components.agents, 1);
   assert.equal(report.components.skills, ZSTACK_SKILLS.length);
   assert.deepEqual(report.findings, []);
+
+  // Also validate unified zstack Antigravity bundle and game-director Antigravity ZIP when agy is installed.
+  const gdStage = path.join(dir, 'gd-stage');
+  await copyGameDirectorAntigravityPackage(root, gdStage);
+  const gdZip = path.join(dir, 'gd.zip');
+  await createZip(gdStage, gdZip, 'game-director');
+  const gdProbe = spawnSync('agy', ['plugin', 'validate', '--strict', '--json', gdZip], { encoding: 'utf8' });
+  assert.equal(gdProbe.status, 0, gdProbe.stderr || gdProbe.stdout);
+  assert.deepEqual(JSON.parse(gdProbe.stdout).findings, []);
+
+  const unifiedStage = path.join(dir, 'zstack-stage');
+  await copyZstackAntigravityBundle(root, unifiedStage);
+  const unifiedZip = path.join(dir, 'zstack.zip');
+  await createZip(unifiedStage, unifiedZip, 'zstack');
+  const unifiedProbe = spawnSync('agy', ['plugin', 'validate', '--strict', '--json', unifiedZip], { encoding: 'utf8' });
+  assert.equal(unifiedProbe.status, 0, unifiedProbe.stderr || unifiedProbe.stdout);
+  const unifiedReport = JSON.parse(unifiedProbe.stdout);
+  assert.equal(unifiedReport.name, 'zstack');
+  assert.equal(unifiedReport.components.agents, 2);
+  assert.equal(unifiedReport.components.skills, 25);
+  assert.deepEqual(unifiedReport.findings, []);
 });

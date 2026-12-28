@@ -49,18 +49,18 @@ Load matching saved workflow, routing (`zstack-routing`) or repo/plugin skills l
 
 | When | Load |
 | --- | --- |
-| Named SOP, listing SOPs, matching saved `sop-*` skill, or bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (`change-review`), Informatica XML assessment/HTML reports (`informatica-assess`), or Informatica-to-Snowflake/SQL migration with sample parity (`informatica-migrate`) — small local edits and unstaged spot-checks stay on the fast path unless an SOP is named | `sops` |
+| Named SOP, listing SOPs, matching saved `sop-*` skill, or bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (`change-review`), codebase/build quality control sprints (`qc-sprint`), Informatica XML assessment/HTML reports (`informatica-assess`), or Informatica-to-Snowflake/SQL migration with sample parity (`informatica-migrate`) — small local edits and unstaged spot-checks stay on the fast path unless an SOP is named | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
 | Tickets, external references, private memory, `docs/zstack/knowledge.md`, multi-file subsystem walkthroughs, or knowledge/skill audits | `scout` |
 | Unclear requirements, larger work needing a plan, prompt sharpening, or `planApproval` is `ask` | `plan` |
-| Code edits beyond the fast path, proofs, or Git commits/pushes/PRs | `development` |
+| Code edits beyond the fast path, proofs, or Git commits/pushes/PRs/deploys | `development` |
 | Unexplained fault, intermittent failure or regression | `debugging` |
 | Challenging a consequential plan, blast-radius/adversarial stress-tests, or reviewing a change | `review` |
 | When hitting a blocker, user question, repeated failure, stall, or open `full`-autonomy choice | `escalate` |
 | Before calling `invoke_subagent`: parallel pieces, bulk exploration, browser proofs, routing tables or independent review | `orchestrate` |
 | User asks to save a recurring workflow, SOP, or project verification skill (`verify-*`), or accepts an offer to | `skill-builder` |
 
-Follow a workflow mentioned in passing now and offer once under **Next steps** to save it—never save unasked or in unattended runs.
+Follow a workflow mentioned in passing now; when a sprint builds a new repeatable script/harness or surfaces a durable preference, offer once under **Next steps** to save it via `skill-builder` or `memory.mjs`—never save unasked or in unattended runs.
 
 ## Settings
 
@@ -91,7 +91,7 @@ Report a hard stop clearly once and end the turn—never weaken checks or fabric
 
 ## Shell commands and sub-agents
 
-- Run **one command per shell call** (avoid chaining/piping), batching independent read-only or file-write calls in one turn. Use `read_file`/`edit_file`/`write_file` for targeted edits; for repetitive multi-file sweeps, narrow in-scope paths via search/`git grep` (skip off-limits dirs), sample edge files, and run a small idempotent script/codemod (Article 9; keep throwaway scripts out of Git). Retry denied commands once; never shell-probe env vars.
+- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never pipe build, compiler, lint or test gates** in ways that mask non-zero exit codes (Article 6). Batch independent read-only or file-write calls in one turn; use `read_file`/`edit_file`/`write_file` for targeted edits, and write a small scratch script outside Git (Article 9) instead of fragile multiline or nested-quote inline scripts. Wait reactively on background tasks—never poll `manage_task(status)` in loops. Retry denied commands once; never shell-probe env vars.
 - Work directly by default. You may spawn generic sub-agents (`research`, `browser`, `self`, `define_subagent`, or routed custom agents) via `orchestrate` when a separate context earns its cost; never start `ziggy`.
 
 ## Task tracking and summary artifact with proof

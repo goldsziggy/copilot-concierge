@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const ZSTACK_ROLES = Object.freeze(['scout', 'plan', 'worker', 'reviewer']);
-export const BUNDLED_SOPS = Object.freeze(['change-review', 'informatica-assess', 'informatica-migrate']);
+export const BUNDLED_SOPS = Object.freeze(['change-review', 'informatica-assess', 'informatica-migrate', 'qc-sprint']);
+export const LEGACY_CONCIERGE_SKILLS = Object.freeze(['brief', 'concierge-front', 'discovery', 'grill-plan', 'orchestrate-reference', 'relay', 'task-evaluation']);
 export const BUNDLED_SOP_CHAINS = Object.freeze({
   'informatica-migrate': Object.freeze(['informatica-assess']),
 });
@@ -42,7 +43,8 @@ async function locations(root) {
   const isAntigravityPlugin = Boolean(plugin && /antigravity\.google/i.test(manifest.$schema ?? ''));
   const resolvedRoot = path.resolve(root);
   const home = resolvedRoot === path.join(os.homedir(), '.copilot')
-    || resolvedRoot === path.join(os.homedir(), '.gemini', 'config');
+    || resolvedRoot === path.join(os.homedir(), '.gemini', 'config')
+    || resolvedRoot === path.join(os.homedir(), '.agents');
   return {
     pluginName,
     isAntigravityPlugin,
@@ -292,6 +294,8 @@ export async function checkRoots(roots) {
         if (!parsed.fields.description) errors.push(`${where}: add a description`);
         if (!ZSTACK_PLUGINS.has(rootLocations.pluginName) && ZSTACK_SKILLS.includes(entry.name)) {
           errors.push(`${where}: "${entry.name}" is a zstack skill name; rename it so it does not shadow zstack`);
+        } else if (!ZSTACK_PLUGINS.has(rootLocations.pluginName) && LEGACY_CONCIERGE_SKILLS.includes(entry.name)) {
+          warnings.push(`${where}: "${entry.name}" is a retired legacy Concierge skill; remove it to avoid stale prompt clutter`);
         }
         if (skills.has(entry.name)) warnings.push(`${where}: duplicate skill "${entry.name}" (also ${skills.get(entry.name)}); host loads only one`);
         else skills.set(entry.name, where);
@@ -346,7 +350,7 @@ function isEntrypoint(url, argv1 = process.argv[1]) {
 if (isEntrypoint(import.meta.url)) {
   const roots = process.argv.slice(2).length
     ? process.argv.slice(2).map(r => path.resolve(r))
-    : [process.cwd(), path.join(os.homedir(), '.copilot'), path.join(os.homedir(), '.gemini', 'config')];
+    : [process.cwd(), path.join(os.homedir(), '.copilot'), path.join(os.homedir(), '.gemini', 'config'), path.join(os.homedir(), '.agents')];
   const result = await checkRoots(roots);
   console.log(`Agents: ${result.agents.sort().join(', ') || 'none'}`);
   console.log(`Skills: ${result.skills.sort().join(', ') || 'none'}`);
