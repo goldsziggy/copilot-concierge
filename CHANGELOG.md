@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.0 - 2026-12-29
+
+- **Antigravity lifecycle hook precision & zero-delay compaction anchoring (`antigravity/hooks/zstack-hook.mjs`, synced to `game-director`):**
+  - **0-step mid-turn compaction anchoring:** Removes the `invocationNum === 0` gate so post-compaction anchors fire on the exact next model step after mid-turn compactions (previously delayed 43–136 steps until the next user message), backed by `statSync` size/mtime memoization in `.zstack-hook-state.json` for sub-millisecond no-op checks.
+  - **Real compaction filtering:** Counts compactions strictly on `CHECKPOINT` and `SYSTEM_MESSAGE` transcript entries starting with `# Resuming from a compaction`, eliminating false duplicate anchor injections when reading files or replies quoting the marker text.
+  - **Auto-loaded plugin skill detection:** Detects `read_file` calls targeting installed zstack/game-director plugin skill directories (`~/.gemini/config/plugins/` or `.agents/plugins/`) so natural-language sessions that load zstack skills without typing `/ziggy` or `/game-director` still receive compaction anchoring, sub-agent routing, and anti-polling protection with 0% false positives on repository source trees.
+  - **Non-Gemini host model fallback & specialist preservation:** Falls back to the universal `"flash"` tier when `payload.modelName` indicates a non-Gemini host session (such as Claude Opus) without an explicit `.zstack/config.json` override, and explicitly preserves native model tiers on built-in `image-generator` and `teamwork` sub-agents.
+  - **Reduced post-compaction skill re-reads:** Updates the injected anchor to skip re-reading already-loaded zstack skills (`development`, `orchestrate`, `game-feel-and-levels`) unless a specific procedure detail was lost.
+- **Orchestration & playtest polish (`antigravity/skills/orchestrate/SKILL.md`, `plugins/game-director/skills/sop-playtest/SKILL.md`):**
+  - Adds bounded scenario matrix & sweep capture/time-box guardrails (~10–15 min max per pass, enforced on `/swarm` coordinators) and explicit Game Director summary artifact headings to `sop-playtest`.
+  - Clarifies `"flash"` fallback on non-Gemini hosts, `/swarm` for pinned named models outside `invoke_subagent`'s enum, native tiers and per-screen batching for stateless `image-generator` mocks, and Constitution/engine/artifact forwarding for `/teamwork` and `/swarm`.
+  - Adds `npm run update:antigravity` script alias in `package.json`.
+- **Verification:** `npm run sync:antigravity`, `npm run validate`, `npm test` (63/63 passing + `agy plugin validate --strict --json`), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (11/11), `npm run package` (5 deterministic ZIPs), and real-session replay ablation across Dec 28–29 Antigravity transcripts (`de13b273` mid-turn compaction lag cut from `43–61` steps to exact next step `1`; `49f62c3b` fake compaction anchors cut from `8` -> `1`; auto-loaded `b5aa7201` activated `game-director` on `sop-balance-pass` and anchored mid-turn compaction `1211` at step `1212`; `0/25` non-zstack false positives).
+
 ## 2.2.0 - 2026-12-28
 
 - **Pure-Node lifecycle hooks for compaction persistence, sub-agent model defaults & anti-polling:**

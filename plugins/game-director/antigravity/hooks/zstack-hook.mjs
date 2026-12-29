@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Pure-Node (20+, zero deps) Antigravity lifecycle hook for zstack.
-// - PreInvocation (invocationNum === 0): silently tracks /ziggy or /game-director activation
-//   and re-anchors core tenets + artifact contract once after any context compaction.
+// - PreInvocation: silently tracks /ziggy or /game-director activation (including auto-loaded
+//   installed plugin skills) and re-anchors core tenets + artifact contract once on the exact
+//   next model step after any context compaction (including mid-turn compactions).
 // - PreToolUse (invoke_subagent): applies configured models.antigravity defaults (Gemini Helium (High)
-//   for non-worker roles; inherit for worker) when Model is omitted or left as inherit.
-// - PreToolUse (manage_task): prevents tight manage_task(status) polling loops on background tasks.
+//   on Gemini hosts or "flash" fallback on non-Gemini hosts for non-worker roles; inherit for worker;
+//   native model preserved for specialist agents like image-generator/teamwork).
+// - PreToolUse (manage_task): prevents manage_task(status) polling loops on background tasks.
 // Strictly fail-open: emits valid JSON on stdout ({ decision: 'allow' } for non-blocking PreToolUse)
 // and stays silent on non-zstack sessions.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +29,21 @@ export const POLL_WINDOW_MS = 3_600_000;
 const COMPACTION_MARKER = '# Resuming from a compaction';
 const GD_ACTIVATE_RE = /\/game-director\b|plugins[/\\]game-director[/\\]skills[/\\]game-director[/\\]SKILL\.md|skills[/\\]game-director[/\\]SKILL\.md/i;
 const ZIGGY_ACTIVATE_RE = /\/ziggy\b|plugins[/\\]ziggy[/\\]skills[/\\]ziggy[/\\]SKILL\.md|skills[/\\]ziggy[/\\]SKILL\.md/i;
+const INSTALLED_PLUGIN_SKILL_RE = /(?:\.gemini[/\\]config|\.agents)[/\\]plugins[/\\](ziggy|game-director|zstack)[/\\]skills[/\\]([^/\\]+)[/\\]/i;
+const GAME_SKILL_RE = /^(?:game-|engine-|sop-(?:playtest|vertical-slice|reference-study|balance-pass|perf-audit))/i;
+const NON_GEMINI_HOST_RE = /\b(?:claude|sonnet|opus|haiku|gpt|o[134])\b/i;
 const MODEL_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9 ._()/-]{0,98}[a-zA-Z0-9._)])?$/;
 const REVIEW_ROLE_RE = /\breview(?:er|ing)?\b/i;
+const READ_SKILL_TOOLS = new Set(['read_file', 'view_file', 'view']);
+
+function unwrapTranscriptArg(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    try { return String(JSON.parse(trimmed)); } catch { return value; }
+  }
+  return value;
+}
 
 function readJsonSafe(file) {
   try {
@@ -57,6 +72,10 @@ function loadState(file, conversationId) {
     conversationId: conversationId ?? '',
     persona: null,
     lastAnchoredCompactions: 0,
+    lastSeenCompactions: 0,
+    lastTranscriptPath: null,
+    lastTranscriptSize: -1,
+    lastTranscriptMtimeMs: -1,
     statusPolls: {},
   };
 }
@@ -101,11 +120,31 @@ export function inspectTranscript(transcriptPath) {
       try { obj = JSON.parse(line); }
       catch { continue; }
       const content = typeof obj.content === 'string' ? obj.content : '';
-      if (content.includes(COMPACTION_MARKER)) compactions++;
-      // Only activate zstack from explicit user turns (avoids false positives from reading files/diffs mentioning zstack).
+      // Count real Antigravity compaction checkpoints only (ignore file reads / replies quoting the marker).
+      if ((obj.type === 'CHECKPOINT' || obj.type === 'SYSTEM_MESSAGE') && content.trimStart().startsWith(COMPACTION_MARKER)) {
+        compactions++;
+      }
+      // Explicit user turns always take precedence chronologically.
       if (obj.type === 'USER_INPUT' || obj.role === 'user') {
         const found = detectPersonaInText(content);
         if (found) persona = found;
+      } else if (obj.type === 'PLANNER_RESPONSE' && Array.isArray(obj.tool_calls)) {
+        // Also activate when Antigravity auto-loads an installed zstack/game-director plugin skill
+        // (strictly scoped to installed plugin paths, never repo source trees).
+        for (const tc of obj.tool_calls) {
+          if (!READ_SKILL_TOOLS.has(tc?.name)) continue;
+          const args = tc.args && typeof tc.args === 'object' ? tc.args : {};
+          const p = unwrapTranscriptArg(args.Path ?? args.path ?? args.AbsolutePath ?? args.file_path);
+          const match = INSTALLED_PLUGIN_SKILL_RE.exec(p);
+          if (!match) continue;
+          const pluginDir = match[1].toLowerCase();
+          const skillName = match[2].toLowerCase();
+          if (GAME_SKILL_RE.test(skillName)) {
+            persona = 'game-director';
+          } else if (!persona) {
+            persona = pluginDir === 'ziggy' ? 'ziggy' : (skillName === 'game-director' ? 'game-director' : 'ziggy');
+          }
+        }
       }
     }
     return { persona, compactions };
@@ -114,8 +153,33 @@ export function inspectTranscript(transcriptPath) {
   }
 }
 
-export function resolveAntigravityModels(cwd, homeDir = os.homedir()) {
+function inspectTranscriptCached(transcriptPath, state) {
+  if (typeof transcriptPath !== 'string' || !transcriptPath) {
+    return { persona: state.persona, compactions: state.lastSeenCompactions ?? 0, changed: false };
+  }
+  let st;
+  try { st = statSync(transcriptPath); }
+  catch { return { persona: state.persona, compactions: state.lastSeenCompactions ?? 0, changed: false }; }
+
+  if (
+    state.lastTranscriptPath === transcriptPath
+    && state.lastTranscriptSize === st.size
+    && state.lastTranscriptMtimeMs === st.mtimeMs
+  ) {
+    return { persona: state.persona, compactions: state.lastSeenCompactions ?? 0, changed: false };
+  }
+
+  const inspected = inspectTranscript(transcriptPath);
+  state.lastTranscriptPath = transcriptPath;
+  state.lastTranscriptSize = st.size;
+  state.lastTranscriptMtimeMs = st.mtimeMs;
+  state.lastSeenCompactions = inspected.compactions;
+  return { ...inspected, changed: true };
+}
+
+export function resolveAntigravityModels(cwd, homeDir = os.homedir(), hostModelName = '') {
   const models = { ...DEFAULT_ANTIGRAVITY_MODELS };
+  const overridden = new Set();
   const candidates = [
     path.join(homeDir, '.config', 'zstack', 'config.json'),
     ...(cwd ? [path.join(cwd, '.zstack', 'config.json')] : []),
@@ -128,6 +192,16 @@ export function resolveAntigravityModels(cwd, homeDir = os.homedir()) {
       const candidate = agy[role];
       if (typeof candidate === 'string' && MODEL_RE.test(candidate)) {
         models[role] = candidate;
+        overridden.add(role);
+      }
+    }
+  }
+  // On non-Gemini host sessions (e.g., Claude Opus 5.5), invoke_subagent's enum only exposes
+  // universal tiers (inherit/pro/flash/flash_lite), so default Gemini names fall back to "flash".
+  if (NON_GEMINI_HOST_RE.test(String(hostModelName ?? ''))) {
+    for (const role of Object.keys(models)) {
+      if (role !== 'worker' && !overridden.has(role) && /gemini/i.test(models[role])) {
+        models[role] = 'flash';
       }
     }
   }
@@ -137,6 +211,8 @@ export function resolveAntigravityModels(cwd, homeDir = os.homedir()) {
 export function classifySubagentRole(typeName = '', role = '') {
   const t = String(typeName).toLowerCase();
   const r = String(role).toLowerCase();
+  // Specialist built-ins keep their own native model tier.
+  if (t === 'image-generator' || t === 'teamwork') return null;
   if (t === 'worker' || t === 'self') return 'worker';
   if (t === 'browser' || t === 'live-verifier') return 'browser';
   if (t.includes('playtest') || r.includes('playtest')) return 'playtester';
@@ -161,7 +237,7 @@ export function buildAnchorMessage(persona, models) {
 
   return [
     `[zstack post-compaction anchor: active persona=${persona}]`,
-    'Core tenets remain active after compaction (do not re-read the entry-point SKILL.md unless needed):',
+    'Core tenets remain active after compaction (do not re-read the entry-point SKILL.md or already-loaded zstack skills like development, orchestrate, or game-feel-and-levels unless a specific procedure detail was lost):',
     '- Constitution (11 Articles): 1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop. Cite only decisive Articles (`Title (Article N)`).',
     `- Summary artifact (beyond fast path): write a user-facing Markdown artifact outside Git containing: ${sections}.`,
     `- Sub-agent models (invoke_subagent): pass explicit Model — ${modelSummary}.`,
@@ -184,19 +260,22 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
   }
 
   if (event === 'PreInvocation') {
-    if (Number(payload.invocationNum ?? 0) !== 0) return {};
-    const inspected = inspectTranscript(payload.transcriptPath);
+    const inspected = inspectTranscriptCached(payload.transcriptPath, state);
+    if (inspected.changed) stateDirty = true;
     if (!inputPersona && inspected.persona && inspected.persona !== state.persona) {
       state.persona = inspected.persona;
       stateDirty = true;
     }
-    if (!state.persona) return {};
+    if (!state.persona) {
+      if (stateDirty && inspected.changed) saveState(statePath, state);
+      return {};
+    }
 
     const needsAnchor = inspected.compactions > (state.lastAnchoredCompactions ?? 0);
     if (needsAnchor) {
       state.lastAnchoredCompactions = inspected.compactions;
       saveState(statePath, state);
-      const models = resolveAntigravityModels(payload.cwd, homeDir);
+      const models = resolveAntigravityModels(payload.cwd, homeDir, payload.modelName);
       return {
         injectSteps: [
           {
@@ -215,12 +294,11 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
     const toolName = payload.toolCall?.name;
     const args = payload.toolCall?.args ?? {};
 
-    if (!state.persona) {
-      const inspected = inspectTranscript(payload.transcriptPath);
-      if (inspected.persona) {
-        state.persona = inspected.persona;
-        stateDirty = true;
-      }
+    const inspected = inspectTranscriptCached(payload.transcriptPath, state);
+    if (inspected.changed) stateDirty = true;
+    if (!inputPersona && inspected.persona && inspected.persona !== state.persona) {
+      state.persona = inspected.persona;
+      stateDirty = true;
     }
     if (stateDirty) saveState(statePath, state);
     if (!state.persona) return { decision: 'allow' };
@@ -230,7 +308,7 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
       if (!role || role === 'worker') return { decision: 'allow' };
       const currentModel = typeof args.Model === 'string' ? args.Model.trim() : '';
       if (!currentModel || currentModel === 'inherit') {
-        const models = resolveAntigravityModels(payload.cwd, homeDir);
+        const models = resolveAntigravityModels(payload.cwd, homeDir, payload.modelName);
         const targetModel = models[role];
         if (targetModel && targetModel !== 'inherit') {
           return {
