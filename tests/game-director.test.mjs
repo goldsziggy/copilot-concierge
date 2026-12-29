@@ -14,7 +14,7 @@ import {
   createZip,
   GAME_DIRECTOR_DIR,
 } from '../scripts/lib/package.mjs';
-import { CORE_SKILLS, GAME_DIRECTOR_SKILLS, syncAntigravity } from '../scripts/sync-antigravity.mjs';
+import { CORE_SKILLS, GAME_DIRECTOR_SKILLS, GAMESTUDIO_REFS, GAMESTUDIO_ROLES, syncAntigravity } from '../scripts/sync-antigravity.mjs';
 import { validateRoot } from '../scripts/validate.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -31,13 +31,13 @@ async function fullRepoFixture(t) {
   return dir;
 }
 
-test('game-director companion plugin ships 1 agent, 24 skills (10 synced core + game-director entry point + 13 game skills) and exact Constitution parity', async () => {
+test('game-director companion plugin ships 1 agent, 25 skills (10 synced core + game-director & gamestudio entry points + 13 game skills) and exact Constitution parity', async () => {
   const result = await validateRoot(root);
   assert.deepEqual(result.errors, []);
   assert.ok(result.gameDirector, 'validateRoot checks plugins/game-director');
   assert.equal(result.gameDirector.agents, 1);
   assert.equal(result.gameDirector.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
-  assert.equal(result.gameDirector.skills, 24);
+  assert.equal(result.gameDirector.skills, 25);
   assert.equal(result.gameDirector.antigravity.agents, 1);
   assert.equal(result.gameDirector.antigravity.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
 
@@ -53,7 +53,7 @@ test('game-director companion plugin ships 1 agent, 24 skills (10 synced core + 
   await assert.rejects(access(path.join(root, GAME_DIRECTOR_DIR, 'skills/ziggy')), { code: 'ENOENT' });
   await assert.rejects(access(path.join(root, GAME_DIRECTOR_DIR, 'antigravity/skills/ziggy')), { code: 'ENOENT' });
 
-  // All 4 engines + economy/loops + 4 SOPs present and reachable from agents and skill entry point.
+  // All 4 engines + economy/loops + 5 SOPs present and reachable from agents and game-director entry point.
   const copilotAgent = await read(`${GAME_DIRECTOR_DIR}/com.github.copilot/agents/game-director.agent.md`);
   const agyAgent = await read(`${GAME_DIRECTOR_DIR}/antigravity/agents/game-director.md`);
   const gdSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-director/SKILL.md`);
@@ -64,9 +64,29 @@ test('game-director companion plugin ships 1 agent, 24 skills (10 synced core + 
     assert.ok(agyAgent.includes(`\`${skill}\``), `Antigravity game-director references ${skill}`);
     assert.ok(gdSkill.includes(`\`${skill}\``), `game-director entry-point skill references ${skill}`);
   }
+
+  // /gamestudio peer entry point stays byte-synced, <= 8 KiB, swarm-first, and keeps all 9 role charters private.
+  const gsSkill = await read(`${GAME_DIRECTOR_DIR}/skills/gamestudio/SKILL.md`);
+  assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/gamestudio/SKILL.md`), gsSkill);
+  assert.ok(Buffer.byteLength(gsSkill) <= 8192, 'gamestudio entry-point skill stays within 8 KiB');
+  assert.equal(GAMESTUDIO_ROLES.length, 9);
+  for (const role of GAMESTUDIO_ROLES) {
+    assert.ok(gsSkill.includes(`(roles/${role}.md)`), `gamestudio links private role ${role}`);
+    assert.equal(
+      await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/gamestudio/roles/${role}.md`),
+      await read(`${GAME_DIRECTOR_DIR}/skills/gamestudio/roles/${role}.md`),
+    );
+  }
+  for (const ref of GAMESTUDIO_REFS) {
+    assert.ok(gsSkill.includes(`(references/${ref}.md)`), `gamestudio links private reference ${ref}`);
+    assert.equal(
+      await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/gamestudio/references/${ref}.md`),
+      await read(`${GAME_DIRECTOR_DIR}/skills/gamestudio/references/${ref}.md`),
+    );
+  }
 });
 
-test('validateRoot catches game-director tool restrictions, SOP defects, manifest drift and skill drift', async t => {
+test('validateRoot catches game-director tool restrictions, SOP defects, gamestudio role privacy violations, manifest drift and skill drift', async t => {
   const dir = await fullRepoFixture(t);
 
   // Copilot tools restriction rejected
@@ -97,10 +117,22 @@ test('validateRoot catches game-director tool restrictions, SOP defects, manifes
   assert.match((await validateRoot(dir)).errors.join('\n'), /skills\/game-director\/SKILL\.md: skill table.*differs from operational skills/);
   await writeFile(gdSkillPath, gdSkillOrig);
 
+  // Missing gamestudio private role link & leaked SKILL.md under roles/ rejected
+  const gsSkillPath = path.join(dir, GAME_DIRECTOR_DIR, 'skills/gamestudio/SKILL.md');
+  const gsSkillOrig = await readFile(gsSkillPath, 'utf8');
+  await writeFile(gsSkillPath, gsSkillOrig.replace('(roles/ux-vfx.md)', '(roles/missing.md)'));
+  assert.match((await validateRoot(dir)).errors.join('\n'), /missing relative link to roles\/ux-vfx\.md/);
+  await writeFile(gsSkillPath, gsSkillOrig);
+
+  const leakedRoleSkill = path.join(dir, GAME_DIRECTOR_DIR, 'skills/gamestudio/roles/SKILL.md');
+  await writeFile(leakedRoleSkill, '---\nname: roles\ndescription: "Leaked nested skill should be rejected by validator."\n---\n');
+  assert.match((await validateRoot(dir)).errors.join('\n'), /private gamestudio files must never use SKILL\.md/);
+  await rm(leakedRoleSkill);
+
   // Sync drift caught and recovered cleanly by syncAntigravity
-  const drifted = path.join(dir, GAME_DIRECTOR_DIR, 'antigravity/skills/game-economy-and-loops/SKILL.md');
+  const drifted = path.join(dir, GAME_DIRECTOR_DIR, 'antigravity/skills/gamestudio/roles/playtester.md');
   await writeFile(drifted, (await readFile(drifted, 'utf8')) + '\nDrift.\n');
-  assert.match((await validateRoot(dir)).errors.join('\n'), /differs from plugins\/game-director\/skills\/game-economy-and-loops/);
+  assert.match((await validateRoot(dir)).errors.join('\n'), /differs from plugins\/game-director\/skills\/gamestudio\/roles\/playtester\.md/);
   await syncAntigravity(dir);
   assert.deepEqual((await validateRoot(dir)).errors, []);
 });
@@ -121,6 +153,9 @@ test('game-director packaging is deterministic and keeps ziggy standalone ZIP se
   await access(path.join(gdStage, 'plugin.json'));
   await access(path.join(gdStage, 'com.github.copilot/agents/game-director.agent.md'));
   await access(path.join(gdStage, 'skills/game-director/SKILL.md'));
+  await access(path.join(gdStage, 'skills/gamestudio/SKILL.md'));
+  await access(path.join(gdStage, 'skills/gamestudio/roles/playtester.md'));
+  await access(path.join(gdStage, 'skills/gamestudio/references/studio-lexicon.md'));
   await assert.rejects(access(path.join(gdStage, 'skills/ziggy')), { code: 'ENOENT' });
   await access(path.join(gdStage, 'skills/constitution/articles.md'));
   await access(path.join(gdStage, 'skills/scout/scripts/repomap.mjs'));
@@ -133,6 +168,8 @@ test('game-director packaging is deterministic and keeps ziggy standalone ZIP se
   await access(path.join(gdAgyStage, 'plugin.json'));
   await access(path.join(gdAgyStage, 'agents/game-director.md'));
   await access(path.join(gdAgyStage, 'skills/game-director/SKILL.md'));
+  await access(path.join(gdAgyStage, 'skills/gamestudio/SKILL.md'));
+  await access(path.join(gdAgyStage, 'skills/gamestudio/roles/ux-vfx.md'));
   await access(path.join(gdAgyStage, 'skills/engine-unreal/SKILL.md'));
   await access(path.join(gdAgyStage, 'skills/sop-playtest/SKILL.md'));
   await access(path.join(gdAgyStage, 'hooks.json'));
@@ -145,6 +182,8 @@ test('game-director packaging is deterministic and keeps ziggy standalone ZIP se
   await access(path.join(unifiedStage, 'agents/game-director.md'));
   await access(path.join(unifiedStage, 'skills/ziggy/SKILL.md'));
   await access(path.join(unifiedStage, 'skills/game-director/SKILL.md'));
+  await access(path.join(unifiedStage, 'skills/gamestudio/SKILL.md'));
+  await access(path.join(unifiedStage, 'skills/gamestudio/roles/lead-designer.md'));
   await access(path.join(unifiedStage, 'skills/sop-playtest/SKILL.md'));
   await access(path.join(unifiedStage, 'hooks.json'));
 

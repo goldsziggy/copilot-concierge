@@ -6,7 +6,14 @@ import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { ANTIGRAVITY_DIR, GAME_DIRECTOR_DIR, PACKAGE_FILES } from './lib/package.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopChainProblems, sopChainTargets, sopProblems, yamlList } from './check-custom.mjs';
-import { compareSharedAntigravity, CORE_SKILLS, GAME_DIRECTOR_SKILLS } from './sync-antigravity.mjs';
+import {
+  compareSharedAntigravity,
+  CORE_SKILLS,
+  GAME_DIRECTOR_ENTRY_SKILLS,
+  GAME_DIRECTOR_SKILLS,
+  GAMESTUDIO_REFS,
+  GAMESTUDIO_ROLES,
+} from './sync-antigravity.mjs';
 
 export { yamlList };
 
@@ -320,6 +327,54 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   return { errors, skills: shippedSkills.length, agents, files: files.length };
 }
 
+async function validateGameStudioSkill(skillDir, skillBody, label, fail) {
+  if (!skillBody) {
+    fail(`${label}: Missing skill-based entry point ${label}/SKILL.md`);
+    return;
+  }
+  if (!/swarm\(action:\s*["']/.test(skillBody)) {
+    fail(`${label}/SKILL.md: must explicitly instruct swarm tool usage`);
+  }
+  if (!/playtester/i.test(skillBody) || !/Gemini Helium/i.test(skillBody)) {
+    fail(`${label}/SKILL.md: must pin playtester to Gemini Helium`);
+  }
+
+  for (const [subDirName, expectedNames] of [['roles', GAMESTUDIO_ROLES], ['references', GAMESTUDIO_REFS]]) {
+    const subDir = path.join(skillDir, subDirName);
+    let entries;
+    try {
+      entries = await filesUnder(subDir, fail);
+    } catch (error) {
+      fail(`${label}/${subDirName}: ${error.message}`);
+      continue;
+    }
+    const relFiles = entries
+      .map(file => path.relative(subDir, file).split(path.sep).join('/'))
+      .sort();
+    for (const rel of relFiles) {
+      if (path.basename(rel) === 'SKILL.md') {
+        fail(`${label}/${subDirName}/${rel}: private gamestudio files must never use SKILL.md (keeps roles private to /gamestudio)`);
+      }
+    }
+    const expectedFiles = [...expectedNames].map(name => `${name}.md`).sort();
+    if (relFiles.join() !== expectedFiles.join()) {
+      fail(`${label}/${subDirName}: files (${relFiles.join(', ')}) differ from expected (${expectedFiles.join(', ')})`);
+    }
+    for (const name of expectedNames) {
+      const linkTarget = `${subDirName}/${name}.md`;
+      if (!skillBody.includes(`(${linkTarget})`)) {
+        fail(`${label}/SKILL.md: missing relative link to ${linkTarget}`);
+      }
+      const full = path.join(subDir, `${name}.md`);
+      if (await exists(full)) {
+        const text = (await readFile(full, 'utf8')).replace(/\r\n/g, '\n');
+        if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${label}/${linkTarget}: must stay self-contained`);
+        if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${label}/${linkTarget}: must stay OS/vendor-neutral`);
+      }
+    }
+  }
+}
+
 export async function validateGameDirector(root, copilotManifest, copilotSkills) {
   const errors = [];
   const fail = message => errors.push(message);
@@ -346,8 +401,9 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
     if (!manifestFields.includes(key)) fail(`${GAME_DIRECTOR_DIR}/plugin.json: unsupported manifest key: ${key}`);
   }
 
+  const entrySkillSet = new Set(GAME_DIRECTOR_ENTRY_SKILLS);
   const expectedSkills = [...new Set([...CORE_SKILLS, ...GAME_DIRECTOR_SKILLS])].sort();
-  const operationalSkills = expectedSkills.filter(name => name !== 'game-director');
+  const operationalSkills = expectedSkills.filter(name => !entrySkillSet.has(name));
   const copilotFiles = [
     ...(await filesUnder(path.join(gdRoot, 'com.github.copilot'), fail).catch(err => { fail(`${GAME_DIRECTOR_DIR}/com.github.copilot: ${err.message}`); return []; })),
     ...(await filesUnder(path.join(gdRoot, 'skills'), fail).catch(err => { fail(`${GAME_DIRECTOR_DIR}/skills: ${err.message}`); return []; })),
@@ -426,6 +482,12 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
       fail(`${GAME_DIRECTOR_DIR}/skills/game-director/SKILL.md: skill table (${entryListed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
     }
   }
+  await validateGameStudioSkill(
+    path.join(gdRoot, 'skills', 'gamestudio'),
+    copilotSkillBodies.gamestudio,
+    `${GAME_DIRECTOR_DIR}/skills/gamestudio`,
+    fail,
+  );
 
   // Validate Antigravity companion under plugins/game-director/antigravity/
   const agyRoot = path.join(gdRoot, ANTIGRAVITY_DIR);
@@ -539,6 +601,12 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
       fail(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-director/SKILL.md: skill table (${entryListed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
     }
   }
+  await validateGameStudioSkill(
+    path.join(agyRoot, 'skills', 'gamestudio'),
+    agySkillBodies.gamestudio,
+    `${GAME_DIRECTOR_DIR}/antigravity/skills/gamestudio`,
+    fail,
+  );
 
   await validateCopilotHooks(gdRoot, GAME_DIRECTOR_DIR, fail);
   await validateAntigravityHooks(agyRoot, `${GAME_DIRECTOR_DIR}/${ANTIGRAVITY_DIR}`, fail);

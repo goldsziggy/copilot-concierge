@@ -13,7 +13,7 @@ Saved skills are ordinary guidance files—they never grant tools, alter permiss
 - **Enforce before writing prose (Article 9):** When capturing a recurring mistake, prefer architecture, types/lint/CI (with error messages naming the fix), or a behavioral test first; save a skill only for repeatable workflows or irreducible judgment calls, and delete prose rules once checks enforce them.
 - **Destination:** `<repo>/.github/skills/<name>/SKILL.md` for team/project workflows (leave uncommitted unless asked), or `~/.copilot/skills/<name>/SKILL.md` for personal cross-project workflows. If unclear, ask once under `guided` (recommending the repo) or pick the repo under `full` and record under **Decided for you**.
 - Read any existing file before updating so unchanged user rules stay intact; never edit a plugin's own skills.
-- Never reuse zstack's reserved skill names (`constitution`, `debugging`, `development`, `escalate`, `game-director`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`, `ziggy`) or `zstack-routing*`.
+- Never reuse zstack's reserved skill names (`constitution`, `debugging`, `development`, `escalate`, `game-director`, `gamestudio`, `orchestrate`, `plan`, `review`, `scout`, `skill-builder`, `sops`, `ziggy`) or `zstack-routing*`.
 
 ## Shapes
 

@@ -34,7 +34,32 @@ export const CORE_SKILLS = Object.freeze([
   'sops',
 ]);
 
-// Game-specific skills (including the game-director skill entry point) authored under
+// Peer skill-based entry points inside plugins/game-director/ (excluded from game-director's operational skill table).
+export const GAME_DIRECTOR_ENTRY_SKILLS = Object.freeze([
+  'game-director',
+  'gamestudio',
+]);
+
+// Private specialist role charters and studio references nested strictly inside skills/gamestudio/
+// so they are never exposed as standalone top-level skills.
+export const GAMESTUDIO_ROLES = Object.freeze([
+  'art-director',
+  'audio-designer',
+  'economy-designer',
+  'lead-designer',
+  'level-designer',
+  'narrative-designer',
+  'playtester',
+  'tech-architect',
+  'ux-vfx',
+]);
+
+export const GAMESTUDIO_REFS = Object.freeze([
+  'factory-modes',
+  'studio-lexicon',
+]);
+
+// Game-specific skills (including peer entry points game-director and gamestudio) authored under
 // plugins/game-director/skills/ and synced into plugins/game-director/antigravity/skills/.
 export const GAME_DIRECTOR_SKILLS = Object.freeze([
   'engine-godot',
@@ -46,6 +71,7 @@ export const GAME_DIRECTOR_SKILLS = Object.freeze([
   'game-director',
   'game-economy-and-loops',
   'game-feel-and-levels',
+  'gamestudio',
   'sop-balance-pass',
   'sop-perf-audit',
   'sop-playtest',

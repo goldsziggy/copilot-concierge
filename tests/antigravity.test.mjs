@@ -154,6 +154,6 @@ test('copyAntigravityPackage builds a deterministic ZIP accepted by agy plugin v
   const unifiedReport = JSON.parse(unifiedProbe.stdout);
   assert.equal(unifiedReport.name, 'zstack');
   assert.equal(unifiedReport.components.agents, 2);
-  assert.equal(unifiedReport.components.skills, 25);
+  assert.equal(unifiedReport.components.skills, 26);
   assert.deepEqual(unifiedReport.findings, []);
 });

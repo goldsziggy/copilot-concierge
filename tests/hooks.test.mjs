@@ -256,6 +256,93 @@ test('Copilot userPromptSubmitted hook stays silent on unrelated prompts (includ
   const anchored = handleCopilotHookEvent({ sessionId: 's-zig', prompt: 'turn 8' }, { stateDir: dir });
   assert.match(anchored.additionalContext, /active persona=ziggy/);
   assert.match(anchored.additionalContext, /Constitution/);
+
+  for (let i = 1; i < COPILOT_REANCHOR_INTERVAL; i++) {
+    assert.deepEqual(handleCopilotHookEvent({
+      sessionId: 's-gs',
+      prompt: i === 1 ? '/gamestudio build a roguelite vertical slice' : `turn ${i}`,
+    }, { stateDir: dir }), {});
+  }
+  const gsAnchored = handleCopilotHookEvent({ sessionId: 's-gs', prompt: 'turn 8' }, { stateDir: dir });
+  assert.match(gsAnchored.additionalContext, /active persona=gamestudio/);
+  assert.match(gsAnchored.additionalContext, /## Studio Milestone & Verdict/);
+});
+
+test('Antigravity hook tracks /gamestudio across shared game skills, anchors studio milestones, and pins swarm playtester to Helium', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-hook-gs-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const transcript = path.join(dir, 'transcript.jsonl');
+
+  // Auto-loading gamestudio then reading shared game-design / sop-playtest keeps persona=gamestudio (never clobbered back to game-director).
+  await writeFile(transcript, [
+    '{"type":"USER_INPUT","content":"/gamestudio build and playtest a dungeon slice"}',
+    '{"type":"PLANNER_RESPONSE","tool_calls":[{"name":"read_file","args":{"Path":"\\"C:\\\\Users\\\\Z\\\\.gemini\\\\config\\\\plugins\\\\zstack\\\\skills\\\\sop-playtest\\\\SKILL.md\\""}}]}',
+    '{"type":"CHECKPOINT","content":"# Resuming from a compaction\\nSummary..."}',
+  ].join('\n') + '\n');
+  assert.deepEqual(inspectTranscript(transcript), { persona: 'gamestudio', compactions: 1 });
+
+  const anchored = handleAntigravityHookEvent({
+    hookEventName: 'PreInvocation',
+    invocationNum: 5,
+    conversationId: 'conv-gs',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    lastUserInput: 'continue slice',
+    cwd: dir,
+  }, { homeDir: dir });
+  assert.equal(anchored.injectSteps?.length, 1);
+  const msg = anchored.injectSteps[0].systemMessage.systemMessage;
+  assert.match(msg, /active persona=gamestudio/);
+  assert.match(msg, /## Studio Milestone & Verdict/);
+  assert.match(msg, /pin `playtester` to "Gemini Helium \(High\)"/);
+
+  // swarm(action: "add", name: "playtester") without model -> overwritten with Gemini Helium (High) on Gemini hosts.
+  const swarmPlaytest = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-gs',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-neon-xhigh',
+    cwd: dir,
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'playtester', brief: 'Run matrix' } },
+  }, { homeDir: dir });
+  assert.deepEqual(swarmPlaytest, { decision: 'allow', overwrite: { model: 'Gemini Helium (High)' } });
+
+  // Creative/tech leads on swarm keep model omitted (inherit coordinator flagship).
+  const swarmLead = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-gs',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-neon-xhigh',
+    cwd: dir,
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'ux-vfx', brief: 'Polish VFX' } },
+  }, { homeDir: dir });
+  assert.deepEqual(swarmLead, { decision: 'allow' });
+
+  // Explicit swarm playtester model is respected untouched.
+  const swarmExplicit = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-gs',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-neon-xhigh',
+    cwd: dir,
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'playtester', model: 'Gemini Helium (Medium)', brief: 'Run' } },
+  }, { homeDir: dir });
+  assert.deepEqual(swarmExplicit, { decision: 'allow' });
+
+  // On non-Gemini hosts without explicit config override, do NOT inject invoke_subagent shorthand "flash" into swarm(add).
+  const swarmNonGemini = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-gs',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'claude-opus-5-5-high',
+    cwd: dir,
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'playtester', brief: 'Run' } },
+  }, { homeDir: dir });
+  assert.deepEqual(swarmNonGemini, { decision: 'allow' });
 });
 
 test('updateAntigravityPlugins validates CLI flags and syncs separate and unified bundles in place', async t => {
@@ -275,6 +362,7 @@ test('updateAntigravityPlugins validates CLI flags and syncs separate and unifie
   await assert.rejects(access(path.join(dir, 'ziggy', 'stale.txt')), { code: 'ENOENT' });
   await access(path.join(dir, 'ziggy', 'hooks.json'));
   await access(path.join(dir, 'game-director', 'skills', 'sop-playtest', 'SKILL.md'));
+  await access(path.join(dir, 'game-director', 'skills', 'gamestudio', 'SKILL.md'));
 
   const uni = await updateAntigravityPlugins({ root: repoRoot, pluginsDir: dir, mode: 'unified' });
   assert.equal(uni.updated.length, 1);
@@ -283,5 +371,6 @@ test('updateAntigravityPlugins validates CLI flags and syncs separate and unifie
   await access(path.join(dir, 'zstack', 'agents', 'game-director.md'));
   await access(path.join(dir, 'zstack', 'skills', 'ziggy', 'SKILL.md'));
   await access(path.join(dir, 'zstack', 'skills', 'game-director', 'SKILL.md'));
+  await access(path.join(dir, 'zstack', 'skills', 'gamestudio', 'SKILL.md'));
   await access(path.join(dir, 'zstack', 'hooks.json'));
 });

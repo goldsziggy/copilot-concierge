@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.4.0 - 2026-12-29
+
+- **Game Studio software factory (`/gamestudio`) inside `plugins/game-director/`:**
+  - Adds **`gamestudio`** (`plugins/game-director/skills/gamestudio/SKILL.md`, `8,018 B`, synced byte-for-byte into `plugins/game-director/antigravity/skills/gamestudio/` and bundled into `game-director`, `game-director-antigravity`, and unified `zstack-antigravity` release archives) as a singular peer skill-based entry point alongside `game-director`.
+  - Ships a **private 9-seat specialist studio bench** under `skills/gamestudio/roles/` (never exposed as standalone top-level skills): `lead-designer` (MDA, 3Cs, 1-page GDDs, externalized tuning, silent-tutorial FTUE), `ux-vfx` (200ms visual hierarchy, HUD/split-screen safe zones, diegetic UI, 3-beat VFX lifecycle, hit-stop, clamped micro camera shake, accessibility), `playtester` (pinned to **Gemini Helium** on `workspace: "inherit"` for real-input player journeys, multimodal frame/contact-sheet inspection, telemetry, and `P0`/`P1`/`P2` owner-routed bug triage), `tech-architect`, `level-designer`, `art-director`, `audio-designer`, `narrative-designer`, and `economy-designer`.
+  - Includes private studio playbooks under `skills/gamestudio/references/` (`factory-modes.md` covering **Full Staged Factory Mode (`staged`)** and **Iterative Playtest-Driven Mode (`playtest-loop`)** plus swarm wave/workspace/arbitration rules; `studio-lexicon.md` covering industry craft vocabulary and anti-slop quality bars).
+  - **Swarm-first orchestration with clean fallback:** Explicitly authorizes Antigravity's `swarm` tool (`title`, `models`, `add`, `status`, `kill`) from `/gamestudio`, pinning `playtester` to **Gemini Helium** while leaving the 8 creative/engineering leads on `inherit`, with a clean fallback to `define_subagent` / `invoke_subagent` or Copilot `task` on non-swarm hosts.
+- **Lifecycle hook, validation & test guardrails:**
+  - Extends `antigravity/hooks.json` (`PreToolUse` matcher includes `swarm`) and `antigravity/hooks/zstack-hook.mjs` to detect `/gamestudio`, preserve `gamestudio` persona across shared game skill reads, inject Studio Milestone post-compaction anchors, and automatically enforce **Gemini Helium** pinning on `swarm(action: "add")` for `playtester` workers (skipping non-Gemini tier shorthands). Updates `com.github.copilot/hooks/zstack-hook.mjs` with `/gamestudio` re-anchoring.
+  - Extends `scripts/sync-antigravity.mjs` (`GAME_DIRECTOR_ENTRY_SKILLS`, `GAMESTUDIO_ROLES`, `GAMESTUDIO_REFS`) and `scripts/validate.mjs` (`validateGameStudioSkill`) to enforce byte parity, `<= 8 KiB` `SKILL.md` budget, OS/vendor neutrality, link integrity, `swarm` + Gemini Helium contract, and zero nested `SKILL.md` files under `roles/` or `references/`. Reserves `gamestudio` in both `skill-builder` skills.
+  - Expands unit and packaging tests across `tests/game-director.test.mjs`, `tests/antigravity.test.mjs`, and `tests/hooks.test.mjs` (`25` Game Director skills; `26` unique skills in the unified `zstack-antigravity` bundle).
+- **Verification:** `npm run sync:antigravity`, `npm run validate` (`11` core skills + `25` Game Director skills), `npm test` (65/65 passing), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (11/11), and `npm run package` (5 deterministic ZIPs + `.sha256` checksums).
+
 ## 2.3.0 - 2026-12-29
 
 - **Antigravity lifecycle hook precision & zero-delay compaction anchoring (`antigravity/hooks/zstack-hook.mjs`, synced to `game-director`):**

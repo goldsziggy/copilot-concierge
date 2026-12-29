@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 export const COPILOT_REANCHOR_INTERVAL = 8;
 
+const GS_RE = /\/gamestudio\b|\brun as gamestudio\b/i;
 const GD_RE = /\/game-director\b|\brun as game-director\b/i;
 const ZIGGY_RE = /\/ziggy\b|\brun as ziggy\b/i;
 
@@ -30,10 +31,13 @@ function readJsonSafe(file) {
 }
 
 export function buildCopilotAnchor(persona) {
+  const isGameStudio = persona === 'gamestudio';
   const isGameDirector = persona === 'game-director';
-  const sections = isGameDirector
-    ? '## Changes, ## Proof (checks + telemetry + before/after embeds), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
-    : '## Changes, ## Proof (checks + before/after embeds), ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)';
+  const sections = isGameStudio
+    ? '## Studio Milestone & Verdict, ## Changes, ## Proof (checks + telemetry + before/after embeds), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
+    : isGameDirector
+      ? '## Changes, ## Proof (checks + telemetry + before/after embeds), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
+      : '## Changes, ## Proof (checks + before/after embeds), ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)';
   return [
     `[zstack tenet anchor: active persona=${persona}]`,
     '- Constitution (11 Articles): 1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop.',
@@ -51,7 +55,8 @@ export function handleCopilotHookEvent(payload, { stateDir } = {}) {
     : statePathFor(sessionKey);
 
   const state = readJsonSafe(file) ?? { persona: null, turns: 0 };
-  if (GD_RE.test(prompt)) state.persona = 'game-director';
+  if (GS_RE.test(prompt)) state.persona = 'gamestudio';
+  else if (GD_RE.test(prompt)) state.persona = 'game-director';
   else if (ZIGGY_RE.test(prompt)) state.persona = 'ziggy';
 
   if (!state.persona) return {};
