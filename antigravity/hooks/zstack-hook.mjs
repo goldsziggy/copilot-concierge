@@ -27,6 +27,7 @@ export const MAX_CONSECUTIVE_STATUS_POLLS = 2;
 export const POLL_WINDOW_MS = 3_600_000;
 
 const COMPACTION_MARKER = '# Resuming from a compaction';
+const GS_ACTIVATE_RE = /\/gamestudio\b|plugins[/\\]game-director[/\\]skills[/\\]gamestudio[/\\]SKILL\.md|skills[/\\]gamestudio[/\\]SKILL\.md/i;
 const GD_ACTIVATE_RE = /\/game-director\b|plugins[/\\]game-director[/\\]skills[/\\]game-director[/\\]SKILL\.md|skills[/\\]game-director[/\\]SKILL\.md/i;
 const ZIGGY_ACTIVATE_RE = /\/ziggy\b|plugins[/\\]ziggy[/\\]skills[/\\]ziggy[/\\]SKILL\.md|skills[/\\]ziggy[/\\]SKILL\.md/i;
 const INSTALLED_PLUGIN_SKILL_RE = /(?:\.gemini[/\\]config|\.agents)[/\\]plugins[/\\](ziggy|game-director|zstack)[/\\]skills[/\\]([^/\\]+)[/\\]/i;
@@ -34,6 +35,8 @@ const GAME_SKILL_RE = /^(?:game-|engine-|sop-(?:playtest|vertical-slice|referenc
 const NON_GEMINI_HOST_RE = /\b(?:claude|sonnet|opus|haiku|gpt|o[134])\b/i;
 const MODEL_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9 ._()/-]{0,98}[a-zA-Z0-9._)])?$/;
 const REVIEW_ROLE_RE = /\breview(?:er|ing)?\b/i;
+const SWARM_PLAYTEST_NAME_RE = /^(?:playtest(?:er)?(?:-\d+)?|qa(?:-\d+)?)$/i;
+const SUBAGENT_ENUM_TIERS = new Set(['inherit', 'pro', 'flash', 'flash_lite']);
 const READ_SKILL_TOOLS = new Set(['read_file', 'view_file', 'view']);
 
 function unwrapTranscriptArg(value) {
@@ -93,7 +96,11 @@ export function detectPersonaInText(text) {
   if (typeof text !== 'string' || !text) return null;
   let lastPersona = null;
   let lastIdx = -1;
-  for (const [persona, re] of [['game-director', GD_ACTIVATE_RE], ['ziggy', ZIGGY_ACTIVATE_RE]]) {
+  for (const [persona, re] of [
+    ['gamestudio', GS_ACTIVATE_RE],
+    ['game-director', GD_ACTIVATE_RE],
+    ['ziggy', ZIGGY_ACTIVATE_RE],
+  ]) {
     const g = new RegExp(re.source, 'gi');
     let match;
     while ((match = g.exec(text)) !== null) {
@@ -139,8 +146,10 @@ export function inspectTranscript(transcriptPath) {
           if (!match) continue;
           const pluginDir = match[1].toLowerCase();
           const skillName = match[2].toLowerCase();
-          if (GAME_SKILL_RE.test(skillName)) {
-            persona = 'game-director';
+          if (skillName === 'gamestudio') {
+            persona = 'gamestudio';
+          } else if (GAME_SKILL_RE.test(skillName)) {
+            if (persona !== 'gamestudio') persona = 'game-director';
           } else if (!persona) {
             persona = pluginDir === 'ziggy' ? 'ziggy' : (skillName === 'game-director' ? 'game-director' : 'ziggy');
           }
@@ -215,17 +224,20 @@ export function classifySubagentRole(typeName = '', role = '') {
   if (t === 'image-generator' || t === 'teamwork') return null;
   if (t === 'worker' || t === 'self') return 'worker';
   if (t === 'browser' || t === 'live-verifier') return 'browser';
-  if (t.includes('playtest') || r.includes('playtest')) return 'playtester';
+  if (t.includes('playtest') || r.includes('playtest') || t === 'qa') return 'playtester';
   if (REVIEW_ROLE_RE.test(r) || REVIEW_ROLE_RE.test(t)) return 'reviewer';
   if (t === 'research' || t === 'reference-researcher' || t.includes('auditor')) return 'research';
   return null;
 }
 
 export function buildAnchorMessage(persona, models) {
+  const isGameStudio = persona === 'gamestudio';
   const isGameDirector = persona === 'game-director';
-  const sections = isGameDirector
-    ? '## Changes, ## Proof (checks + telemetry + before/after embeds copied to artifact dir), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
-    : '## Changes, ## Proof (checks + before/after embeds copied to artifact dir), ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)';
+  const sections = isGameStudio
+    ? '## Studio Milestone & Verdict, ## Changes, ## Proof (checks + telemetry + before/after embeds copied to artifact dir), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
+    : isGameDirector
+      ? '## Changes, ## Proof (checks + telemetry + before/after embeds copied to artifact dir), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
+      : '## Changes, ## Proof (checks + before/after embeds copied to artifact dir), ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)';
 
   const modelSummary = (
     models.research === models.browser
@@ -235,14 +247,18 @@ export function buildAnchorMessage(persona, models) {
     ? `research/browser/reviewer/playtester -> "${models.research}", worker/self -> "${models.worker}"`
     : `research="${models.research}", browser="${models.browser}", reviewer="${models.reviewer}", playtester="${models.playtester}", worker="${models.worker}"`;
 
-  return [
+  const lines = [
     `[zstack post-compaction anchor: active persona=${persona}]`,
     'Core tenets remain active after compaction (do not re-read the entry-point SKILL.md or already-loaded zstack skills like development, orchestrate, or game-feel-and-levels unless a specific procedure detail was lost):',
     '- Constitution (11 Articles): 1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop. Cite only decisive Articles (`Title (Article N)`).',
     `- Summary artifact (beyond fast path): write a user-facing Markdown artifact outside Git containing: ${sections}.`,
     `- Sub-agent models (invoke_subagent): pass explicit Model — ${modelSummary}.`,
-    '- Shell & async discipline: never mask build/lint/test exit codes via pipes or trailing `;` commands; write scratch files outside Git instead of quoted/multiline `-e`/`-c` inline scripts; wait reactively on background tasks (do not poll manage_task status).',
-  ].join('\n');
+  ];
+  if (isGameStudio) {
+    lines.push(`- Game Studio swarm bench (/gamestudio): keep specialist roles private under skills/gamestudio/roles/, pin \`playtester\` to "${models.playtester}", leave creative/tech leads on inherit, land shared workspaces and copy all proof screenshots into the artifact dir before \`swarm(action: "kill")\`.`);
+  }
+  lines.push('- Shell & async discipline: never mask build/lint/test exit codes via pipes or trailing `;` commands; write scratch files outside Git instead of quoted/multiline `-e`/`-c` inline scripts; wait reactively on background tasks (do not poll manage_task status).');
+  return lines.join('\n');
 }
 
 export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir = os.homedir() } = {}) {
@@ -314,6 +330,25 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
           return {
             decision: 'allow',
             overwrite: { Model: targetModel },
+          };
+        }
+      }
+      return { decision: 'allow' };
+    }
+
+    if (toolName === 'swarm') {
+      const action = String(args.action ?? '').toLowerCase();
+      const workerName = String(args.name ?? '').trim();
+      const currentModel = typeof args.model === 'string' ? args.model.trim() : '';
+      if (action === 'add' && !currentModel && SWARM_PLAYTEST_NAME_RE.test(workerName)) {
+        const models = resolveAntigravityModels(payload.cwd, homeDir, payload.modelName);
+        const targetModel = models.playtester;
+        // Only inject concrete model names (e.g., "Gemini Helium (High)") into swarm(add),
+        // never invoke_subagent tier shorthands ("flash"/"inherit").
+        if (targetModel && !SUBAGENT_ENUM_TIERS.has(targetModel.toLowerCase())) {
+          return {
+            decision: 'allow',
+            overwrite: { model: targetModel },
           };
         }
       }

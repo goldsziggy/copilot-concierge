@@ -2,12 +2,12 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "game-director",
   "displayName": "Game Director",
-  "version": "2.3.0",
-  "description": "zstack game-dev agent: design, architect, build and visually verify games across Three.js, Unity, Unreal and Godot using zstack's 11-Article Constitution and proof-backed workflows.",
+  "version": "2.4.0",
+  "description": "zstack game-dev plugin: single-agent Game Director and /gamestudio 9-seat swarm software factory for Three.js, Unity, Unreal and Godot using zstack's 11-Article Constitution, Gemini Helium playtesting, and proof-backed workflows.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Design and build a greybox vertical slice for a new mechanic with visual proof",
-    "Run a data-driven combat or economy balance pass backed by a simulation",
+    "/gamestudio Pitch, build, polish UX/VFX, and Helium-playtest a playable vertical slice",
     "Audit frame time, draw calls and GPU/GC leaks and prove the before/after delta"
   ],
   "author": {
@@ -20,6 +20,7 @@
   "keywords": [
     "zstack",
     "game-design",
+    "gamestudio",
     "gamedev",
     "threejs",
     "unity",
