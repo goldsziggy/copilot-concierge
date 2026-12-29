@@ -26,12 +26,13 @@ test('Antigravity hook stays silent on unrelated sessions, avoids false transcri
   t.after(() => rm(dir, { recursive: true, force: true }));
   const transcript = path.join(dir, 'transcript.jsonl');
 
-  // Tool output mentioning skills/ziggy/SKILL.md must NOT activate zstack in an unrelated session.
+  // Tool output mentioning skills/ziggy/SKILL.md or "# Resuming from a compaction" must NOT activate zstack or count as a compaction.
   await writeFile(transcript, [
     '{"type":"USER_INPUT","content":"hello world"}',
-    '{"type":"GENERIC","content":"diff --git a/skills/ziggy/SKILL.md b/skills/ziggy/SKILL.md"}',
+    '{"type":"GENERIC","content":"diff --git a/skills/ziggy/SKILL.md b/skills/ziggy/SKILL.md\\n# Resuming from a compaction"}',
+    '{"type":"PLANNER_RESPONSE","content":"We handle # Resuming from a compaction in hooks."}',
   ].join('\n') + '\n');
-  assert.equal(inspectTranscript(transcript).persona, null);
+  assert.deepEqual(inspectTranscript(transcript), { persona: null, compactions: 0 });
   assert.deepEqual(handleAntigravityHookEvent({
     hookEventName: 'PreInvocation',
     invocationNum: 0,
@@ -49,34 +50,42 @@ test('Antigravity hook stays silent on unrelated sessions, avoids false transcri
     toolCall: { name: 'invoke_subagent', args: { TypeName: 'research', Role: 'Scout' } },
   }), { decision: 'allow' });
 
-  // Activate /game-director then switch to /ziggy -> latest user activation wins
+  // Reading repo source skills (not installed plugin paths) must NOT activate zstack.
+  await writeFile(transcript, [
+    '{"type":"USER_INPUT","content":"edit zstack repo"}',
+    '{"type":"PLANNER_RESPONSE","tool_calls":[{"name":"read_file","args":{"Path":"\\"C:\\\\Users\\\\Z\\\\scratch\\\\zstack\\\\skills\\\\ziggy\\\\SKILL.md\\""}}]}',
+  ].join('\n') + '\n');
+  assert.equal(inspectTranscript(transcript).persona, null);
+
+  // Auto-loading an installed plugin skill activates the matching persona without /game-director in USER_INPUT.
+  await writeFile(transcript, [
+    '{"type":"USER_INPUT","content":"run a balance check across all units"}',
+    '{"type":"PLANNER_RESPONSE","tool_calls":[{"name":"read_file","args":{"Path":"\\"C:\\\\Users\\\\Z\\\\.gemini\\\\config\\\\plugins\\\\game-director\\\\skills\\\\sop-balance-pass\\\\SKILL.md\\""}}]}',
+    '{"type":"CHECKPOINT","content":"# Resuming from a compaction\\nSummary..."}',
+  ].join('\n') + '\n');
+  assert.deepEqual(inspectTranscript(transcript), { persona: 'game-director', compactions: 1 });
+
+  // Activate /game-director then switch to /ziggy -> latest user activation wins; shared core skill read from game-director plugin does NOT clobber ziggy.
   await writeFile(transcript, [
     '{"type":"USER_INPUT","content":"/game-director audit perf"}',
     '{"type":"USER_INPUT","content":"/ziggy switch to ziggy"}',
+    '{"type":"PLANNER_RESPONSE","tool_calls":[{"name":"read_file","args":{"Path":"\\"C:\\\\Users\\\\Z\\\\.gemini\\\\config\\\\plugins\\\\game-director\\\\skills\\\\constitution\\\\SKILL.md\\""}}]}',
   ].join('\n') + '\n');
   assert.equal(inspectTranscript(transcript).persona, 'ziggy');
 
-  // Compaction arrives on /game-director -> invocationNum 1 skipped; invocationNum 0 injects anchor once
+  // Mid-turn compaction (invocationNum > 0) anchors IMMEDIATELY once (0 steps late) and stays idempotent.
   await writeFile(transcript, [
     '{"type":"USER_INPUT","content":"/game-director audit perf"}',
-    '{"type":"SYSTEM_MESSAGE","content":"# Resuming from a compaction\\nSummary..."}',
+    '{"type":"CHECKPOINT","content":"# Resuming from a compaction\\nSummary..."}',
+    '{"type":"GENERIC","content":"File contains # Resuming from a compaction literal"}',
   ].join('\n') + '\n');
-  assert.deepEqual(handleAntigravityHookEvent({
-    hookEventName: 'PreInvocation',
-    invocationNum: 1,
-    conversationId: 'conv-gd',
-    artifactDirectoryPath: dir,
-    transcriptPath: transcript,
-    lastUserInput: 'continue',
-  }), {});
-
   const anchored = handleAntigravityHookEvent({
     hookEventName: 'PreInvocation',
-    invocationNum: 0,
+    invocationNum: 14,
     conversationId: 'conv-gd',
     artifactDirectoryPath: dir,
     transcriptPath: transcript,
-    lastUserInput: 'continue',
+    lastUserInput: 'audit perf',
     cwd: dir,
   }, { homeDir: dir });
   assert.equal(anchored.injectSteps?.length, 1);
@@ -84,13 +93,22 @@ test('Antigravity hook stays silent on unrelated sessions, avoids false transcri
   assert.match(msg, /active persona=game-director/);
   assert.match(msg, /## Playtest & feel check/);
   assert.match(msg, /Gemini Helium \(High\)/);
+  assert.match(msg, /already-loaded zstack skills/);
 
   // Per-role overrides appear accurately in anchor message
   const customMsg = buildAnchorMessage('ziggy', { ...DEFAULT_ANTIGRAVITY_MODELS, browser: 'flash' });
   assert.match(customMsg, /browser="flash"/);
   assert.match(customMsg, /research="Gemini Helium \(High\)"/);
 
-  // Next turn without another compaction -> silent (idempotent)
+  // Next invocation (mid-turn or next turn) without a new real CHECKPOINT -> silent (idempotent)
+  assert.deepEqual(handleAntigravityHookEvent({
+    hookEventName: 'PreInvocation',
+    invocationNum: 15,
+    conversationId: 'conv-gd',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    lastUserInput: 'audit perf',
+  }), {});
   assert.deepEqual(handleAntigravityHookEvent({
     hookEventName: 'PreInvocation',
     invocationNum: 0,
@@ -107,21 +125,46 @@ test('Antigravity PreToolUse enforces sub-agent model defaults, respects word bo
   const transcript = path.join(dir, 'transcript.jsonl');
   await writeFile(transcript, '{"type":"USER_INPUT","content":"/ziggy run audit"}\n');
 
-  // "Preview" must NOT be misclassified as "reviewer"
+  // "Preview" must NOT be misclassified as "reviewer"; built-in specialists keep native tier.
   assert.equal(classifySubagentRole('custom', 'UI Preview Builder'), null);
   assert.equal(classifySubagentRole('custom', 'Code Reviewer'), 'reviewer');
+  assert.equal(classifySubagentRole('image-generator', 'UI Mock Artist'), null);
+  assert.equal(classifySubagentRole('teamwork', 'Game Rework Team'), null);
 
-  // Default research/browser model rewrite when Model omitted or inherit
+  // Default research/browser model rewrite when Model omitted or inherit on Gemini hosts
   const researchRes = handleAntigravityHookEvent({
     hookEventName: 'PreToolUse',
     conversationId: 'conv-zig',
     artifactDirectoryPath: dir,
     transcriptPath: transcript,
+    modelName: 'gemini-4-neon-xhigh',
     cwd: dir,
     toolCall: { name: 'invoke_subagent', args: { TypeName: 'research', Role: 'Code Auditor', Prompt: 'audit' } },
   }, { homeDir: dir });
   assert.equal(researchRes.decision, 'allow');
   assert.deepEqual(researchRes.overwrite, { Model: DEFAULT_ANTIGRAVITY_MODELS.research });
+
+  // Non-Gemini host session (e.g. Claude Opus 5.5) falls back to universal "flash" tier
+  const claudeHostRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'claude-opus-5-5-high',
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'research', Role: 'Code Auditor', Prompt: 'audit' } },
+  }, { homeDir: dir });
+  assert.deepEqual(claudeHostRes, { decision: 'allow', overwrite: { Model: 'flash' } });
+
+  // Built-in image-generator and teamwork keep native model (no overwrite)
+  assert.deepEqual(handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'image-generator', Role: 'UI Mock', Prompt: 'draw' } },
+  }, { homeDir: dir }), { decision: 'allow' });
 
   // Explicit model choice is preserved
   const explicitRes = handleAntigravityHookEvent({

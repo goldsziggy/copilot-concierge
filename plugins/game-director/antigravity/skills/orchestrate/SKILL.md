@@ -9,7 +9,7 @@ Work directly by default. Sub-agents report only to the root agent (Ziggy / Game
 
 ## When delegation earns its cost
 
-Start a generic sub-agent (at most **three** concurrent) only when a separate context clearly helps:
+Start a generic reasoning, browser, or worker sub-agent (at most **three** concurrent; stateless `image-generator` screen mocks may batch per screen set) only when a separate context clearly helps:
 
 1. **Disjoint parallel work:** Independent slices touching disjoint files (agree shared interfaces first; keep a feature and its tests together).
 2. **Bulk exploration:** Broad codebase reading whose findings compress cleanly.
@@ -20,16 +20,17 @@ Start a generic sub-agent (at most **three** concurrent) only when a separate co
 ## Agent selection, model routing and companion agents
 
 - **Customer routing skills:** Read `zstack-routing` (and any `zstack-routing-<suffix>` variants; unsuffixed wins on conflict) first if present. Honor any row naming an available custom agent rather than bypassing it; naming `ziggy` / `ziggy:ziggy` (or `game-director` / `game-director:game-director`) keeps execution direct with the row's skills.
-- **Sub-agent model routing (explicit `Model` required):** Always pass `Model` explicitly on `invoke_subagent` rather than omitting it (omitting defaults to `inherit`, burning top-tier quota on read-only tasks). Pass the defaults below directly without shell-probing missing config files; only override if `.zstack/config.json` is already present in the repo (`models.antigravity.<role>`) or the user names another model (Antigravity's `PreToolUse` hook enforces configured overrides automatically):
+- **Sub-agent model routing (explicit `Model` required):** Always pass `Model` explicitly on `invoke_subagent` rather than omitting it (omitting defaults to `inherit`, burning top-tier quota on read-only tasks). Pass the defaults below directly without shell-probing missing config files; only override if `.zstack/config.json` is already present in the repo (`models.antigravity.<role>`) or the user names another model (Antigravity's `PreToolUse` hook enforces configured overrides automatically). If `"Gemini Helium (High)"` is not present in the session's `invoke_subagent` `Model` enum (for example, on Claude-hosted sessions), use `"flash"` for read-only/browser/playtest roles; if the user asks to pin workers to a named model outside `invoke_subagent`'s enum, suggest `/swarm`:
 
 | Role / `TypeName` | Default `Model` | Notes |
 | --- | --- | --- |
-| `research`, `reference-researcher`, read-only audit/review | `"Gemini Helium (High)"` | Fast, high-signal read-only exploration and review |
-| `browser`, `live-verifier` | `"Gemini Helium (High)"` | Visual UI checks and `before`/`after` screenshots |
-| Playtest drivers & visual/systems auditors (`define_subagent`) | `"Gemini Helium (High)"` | Live headed/split-screen playtesting and visual audits |
+| `research`, `reference-researcher`, read-only audit/review | `"Gemini Helium (High)"` (or `"flash"` on non-Gemini hosts) | Fast, high-signal read-only exploration and review |
+| `browser`, `live-verifier` | `"Gemini Helium (High)"` (or `"flash"` on non-Gemini hosts) | Visual UI checks and `before`/`after` screenshots |
+| Playtest drivers & visual/systems auditors (`define_subagent`) | `"Gemini Helium (High)"` (or `"flash"` on non-Gemini hosts) | Live headed/split-screen playtesting and visual audits |
 | `worker`, `self` (multi-file implementation) | `"inherit"` | Matches the active root model for code generation |
+| Built-in specialists (`image-generator`, `teamwork`) | Native (`"inherit"` / omit) | Keep each specialist's built-in model tier |
 
-- **Generic & companion sub-agents:** Use `research` for read-only codebase exploration or review (no network/MCP access), `browser` for live UI inspection and before/after screenshots (start any needed local dev server first and stop it after capture, stage uploads/references under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`), available companion sub-agents (such as `live-verifier`, `reference-researcher`, `worker`) when installed and fitting, `self` for an isolated full-tool slice, or `define_subagent` when a transient custom agent genuinely helps (e.g. `enable_write_tools: false`, `enable_subagent_tools: false`, `enable_mcp_tools: true` for a read-only reviewer needing MCP).
+- **Generic, companion & multi-agent workflows:** Use `research` for read-only codebase exploration or review (no network/MCP access), `browser` for live UI inspection and before/after screenshots (start any needed local dev server first and stop it after capture, stage uploads/references under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`), available companion sub-agents (`live-verifier`, `reference-researcher`, `image-generator`, `worker`) when installed and fitting, `self` for an isolated full-tool slice, or `define_subagent` when a transient custom agent genuinely helps (e.g. `enable_write_tools: false`, `enable_subagent_tools: false`, `enable_mcp_tools: true` for a read-only reviewer needing MCP). When the user explicitly invokes `/teamwork` or `/swarm` alongside `/ziggy` or `/game-director`, forward the active Constitution Articles, detected engine, capture/time budget, and required summary artifact schema into the team or coordinator brief.
 - **Direct fallback:** If no separate sub-agent exists, work directly (and if reviewing, state plainly that the review was not independent). Never start `ziggy` or `game-director`, and never edit routing files unasked.
 
 ## What to pass and verify
