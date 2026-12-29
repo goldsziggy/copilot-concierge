@@ -1,55 +1,33 @@
-# Game Studio Craft Lexicon & Quality Bars
+# Game Studio Craft Lexicon & AI Asset Standards
 
-Private studio vocabulary and measurable craft standards for `/gamestudio`. Use authentic industry terminology precisely—every jargon term below maps to a concrete design, visual, or engineering check rather than vague buzzwords.
+Private studio vocabulary for `/gamestudio`. Every term maps to an observable design, visual, audio, or engineering bar—never empty buzzwords.
 
----
+## 1. Design, Systems & Economy (`lead-designer`, `economy-designer`)
 
-## 1. Game Design & Systems Lexicon (`lead-designer`, `economy-designer`)
+- **Core Loop (Micro 5–30s / Meso 3–20m / Macro sessions):** Moment-to-moment verb -> encounter objective -> meta progression.
+- **MDA (Mechanics -> Dynamics -> Aesthetics):** Author *Mechanics* (rules/data) to create emergent *Dynamics* (behavior) evoking target *Aesthetics* (fantasy, challenge, discovery).
+- **3Cs (Character, Camera, Controls):** Movement accel/decel, turn inertia, camera lookahead/damping/occlusion, input latency—nail before content.
+- **Action Frame Anatomy:** *Startup / Anticipation* (telegraph) -> *Active* (live hitbox) -> *Recovery* (punish window), plus *Cancel Frames*, *I-Frames*, and *Hyper-Armor*.
+- **Responsiveness Primitives:** *Coyote Time* (`80–130ms`), *Input Buffering* (`100–160ms`), generous player *Hitboxes* vs. fair *Hurtboxes*, *Silent Tutorial / FTUE* (safe sandbox -> light risk -> twist).
+- **Economy Telemetry:** *Faucets* (sources), *Sinks* (drains), *Velocity*, *TTK* (Time-To-Kill) & *EHP* (Effective HP), *Pity Timer / Bad-Luck Protection*, *Flow Channel*, hunting *Dominant Strategies*, *Degenerate Loops*, and *Soft-Locks*.
 
-- **Core Loop (Micro / Meso / Macro):**
-  - *Micro (5–30s):* primary moment-to-moment verb (aim -> shoot -> confirm hit; jump -> dodge -> counter).
-  - *Meso (3–20m):* encounter/run/match objective (clear room -> pick upgrade -> beat miniboss).
-  - *Macro (sessions):* meta-progression, unlocks, mastery ladder, or narrative arc.
-- **MDA Framework (Mechanics -> Dynamics -> Aesthetics):** Designers author *Mechanics* (rules/data) to produce emergent *Dynamics* (run-time player behavior) that evoke target *Aesthetics* (sensation, fantasy, challenge, discovery, fellowship). Debug broken aesthetics by tracing back to the dynamic and root mechanic.
-- **3Cs (Character, Camera, Controls):** The non-negotiable foundation of playability. Nail movement feel, turn inertia, camera framing/lookahead, and input latency before adding content.
-- **Action Frame Anatomy:** *Startup / Anticipation* (readable telegraph), *Active* (hit window / hitbox live), *Recovery* (punishable cooldown), plus *Cancel Frames* (dodge/parry interrupts), *I-Frames* (invulnerability frames), and *Hyper-Armor* (uninterruptible frames).
-- **Forgiveness & Responsiveness Primitives:** *Coyote Time* (80–130ms grace after leaving a ledge), *Input Buffering* (100–160ms pre-landing/pre-recovery queue), *Hitbox Generosity* (slightly forgiving player hitboxes vs. slightly tighter player hurtboxes), *Corner Correction / Ledge Mantle*.
-- **Interesting Decisions & Anti-Cheese:** Every meaningful option has a clear trade-off (risk/reward, tempo vs. value, positioning vs. greed). Hunt *Dominant Strategies*, *Degenerate Loops* (kiting/stalling forever), and *Soft-Locks*.
-- **Pacing Curve & FTUE:** Alternate *Crests* (high tension) and *Valleys* (safe recovery/exploration). Teach via *Silent Tutorial* / *Safe Sandbox* (introduce mechanic in zero-danger space -> test with light risk -> twist/combine) before walls of text.
-- **Economy & Balance Telemetry:** *Faucets* (resource sources), *Sinks* (resource drains), *Velocity* (turnover speed), *TTK* (Time-To-Kill), *EHP* (Effective Health Pool), *Pity Timer / Bad-Luck Protection* (bounded RNG variance), *Flow Channel* (matching challenge ramp to player skill).
+## 2. UX, VFX ("Juice") & 3D Art (`ux-vfx`, `art-director`)
 
----
+- **200ms Visual Hierarchy & Squint Test:** Instant eye lock on (1) player, (2) threat/telegraph, (3) objective, (4) HUD. Blurred greyscale frames must preserve crisp *Silhouette* and *Figure-Ground Separation*.
+- **60-30-10 Value Zoning:** 60% calm playable floor/world, 30% structural mid-ground, 10% high-contrast interactive foreground/hazards/VFX.
+- **UI Diegesis & Ergonomics:** *Diegetic* (in-world), *Spatial* (world-anchored), *Non-Diegetic* (HUD), *Meta* (screen pulse); obey *Fitts's Law*, *Hick's Law*, and 1P/2P/4P split-screen *Safe Zones*.
+- **3-Beat VFX Lifecycle:** (1) *Anticipation* telegraph -> (2) *Active Peak* (flash, *Hit-Stop* `30–80ms`, *Squash & Stretch*, clamped directional *Micro Camera Shake*) -> (3) *Follow-Through / Dissipation* (clean clear). Guard *Overdraw*, use *Fresnel / Rim* reads, and pair color with shape + motion + audio for accessibility (`reduceMotion`, high-contrast).
+- **3D Craft & Tripo3D (`tripo-3d`):** Enforce *Texel Density*, *LOD* budgets (`tripo_decimate`), *Smart UV* / retopology, feet-at-origin pivots, and **1-Pilot Asset Gate**. For 3D meshes post-greybox, leverage **Tripo3D**: concept image (`t_pose` for rigs) -> user approval + explicit credit/cost confirmation -> `tripo_image_to_3d` / `tripo_multiview_to_3d` (explicit `pbr: false/true`, `v3.0` biped / `v2.5` animal rig, GLB/FBX) -> in-engine bounds/silhouette/disposal verification before batching.
 
-## 2. UX, Visual Effects ("Juice") & Presentation Lexicon (`ux-vfx`, `art-director`)
+## 3. Level, Audio & Narrative (`level-designer`, `audio-designer`, `narrative-designer`)
 
-- **Visual Hierarchy & Squint Test:** Within 200ms of viewing a frame, the eye must lock onto (1) player avatar, (2) immediate threat/telegraph, (3) primary objective, (4) secondary HUD state. If a frame turns to mush in greyscale or blurred ("squint test"), value contrast is broken.
-- **Figure-Ground Separation & 60-30-10 Rule:** Keep playable floor/background in a calmer value/saturation band (60% dominant environment, 30% structural mid-ground, 10% high-contrast interactive foreground/VFX/hazards).
-- **UI Diegesis Taxonomy:**
-  - *Diegetic:* exists inside the game world (ammo counter on weapon, glowing crack on shield).
-  - *Spatial:* floats in world space near target (damage numbers, enemy telegraph ring, interact prompt).
-  - *Non-diegetic:* screen-space HUD (health bar, minimap, score).
-  - *Meta:* screen-space physical feedback (vignette pulse on low HP, frost rim, speed lines).
-- **UX Ergonomics:** *Fitts's Law* (frequent buttons large and near natural cursor/thumb rest), *Hick's Law* (keep active choices crisp and scannable), *Safe Zones* (margin away from screen edges and split-screen pane dividers), *Signifiers & Affordances* (interactive objects visually invite their action).
-- **3-Beat VFX Lifecycle (Never Just a Static Particle):**
-  1. *Anticipation / Telegraph:* silhouette/color/shape charge warning players before impact.
-  2. *Peak / Active Hit:* crisp high-contrast flash, directional burst, *Hit-Stop* (30–80ms impact freeze), *Squash & Stretch*, and clamped directional *Micro Camera Shake*.
-  3. *Follow-Through / Dissipation:* lingering smoke/sparks/decals/scorches fading cleanly without cluttering the next telegraph.
-- **Technical VFX Discipline:** Watch *Overdraw* (stacked translucent quads murder fill-rate), keep particle pools bounded, use *Rim / Fresnel* highlights for dark-scene readability, and pair color with shape + motion + audio cues for colorblind/accessibility safety (plus toggles for screen shake and flashing).
+- **Level Grammar:** *Greybox / Whitebox*, *Metrics Gym*, *Golden Path*, *Leading Lines*, *Vista / Weenie* landmark, *Breadcrumbing*, *Valves* (one-way drops), *Loopbacks* (shortcuts), *Sightlines & Choke Points*.
+- **Audio Craft & ElevenLabs:** Layer *Transient* + *Foley* + *Sweetener*; apply *Anti-Machine-Gun* pitch (`+/-5–10%`) & gain jitter + round-robin takes; route explicit buses (`VO`/`SFX`/`UI`/`Music`/`Ambience`) with *Sidechain Ducking* (`-4` to `-6 dB`) and headroom (`-14` to `-16 LUFS`); use *Vertical Remix* / *Horizontal Re-Sequencing* for adaptive music. Post-greybox, leverage **ElevenLabs Sound Effects (Text-to-SFX)** (3–4 round-robin takes) and **ElevenLabs Text-to-Speech / Voice Design** (consistent character/announcer voice IDs) via **1-pilot cue/voice + explicit credit/cost confirmation** before batching, with procedural WebAudio fallback when unconnected.
+- **Narrative Craft:** *World Bible*, *Environmental Storytelling*, cooldown-gated *Barks*, crisp *UI Microcopy* (zero lorem/TODO filler).
 
----
+## 4. Anti-Slop Studio Laws
 
-## 3. Level, Audio & Narrative Lexicon (`level-designer`, `audio-designer`, `narrative-designer`)
-
-- **Level Grammar:** *Greybox / Whitebox*, *Metrics Gym* (standardized jump/cover/corridor test room), *Golden Path* (intended main route), *Leading Lines* (architecture/lighting guiding sightlines), *Vista / Weenie* (distant landmark anchoring orientation), *Breadcrumbing* (pickups/lights pulling players forward), *Valve* (one-way drop preventing backtrack), *Loopback* (unlockable shortcut reconnecting hubs), *Sightlines & Choke Points*.
-- **Audio Craft:** *Transient* (initial crisp impact snap), *Foley* (footsteps, cloth, gear), *Sweetener* (subtle high/low accent layer that makes an impact feel weighty), *Anti-Machine-Gun Randomization* (slight pitch +/-5–10% and gain jitter plus round-robin variants on repeated hits/footsteps), *Sidechain Ducking* (dip music/ambience slightly on dialogue or critical threat stings), *Headroom & Loudness* (prevent bus clipping; target balanced stereo loudness), *Vertical Remix* (fade music stems in/out with combat intensity) vs. *Horizontal Re-sequencing* (transition musical sections on bar boundaries).
-- **Narrative & World Craft:** *World Bible*, *Environmental Storytelling* (props/lighting telling history without exposition), *Barks* (short contextual combat/idle callouts with cooldowns so NPCs don't spam), *Tonal Consistency*, *UI Microcopy* (active verbs, zero boilerplate filler, unambiguous stat wording).
-
----
-
-## 4. Studio Anti-Slop Quality Bar
-
-Every `/gamestudio` milestone rejects:
-1. **Default AI-slop visuals:** unmotivated neon-purple/cyan gradients, untuned bloom blowing out silhouettes, floating/backwards rigs, or unreadable dark-on-dark HUDs.
-2. **Hardcoded tuning magic numbers:** speeds, cooldowns, damage, drop weights, shake amplitudes, or VFX timings buried inside frame loops instead of externalized data tables.
-3. **Unverified "feels great" claims:** subjective praise without live **Gemini Helium** playtest screenshots/contact sheets, telemetry numbers, and concrete human-feel handoff questions.
-4. **Silent regressions:** fixing visuals while breaking frame budgets, draw calls, collision bounds, or split-screen HUD safe zones.
+1. Reject generic neon-purple AI palettes, blown-out bloom, floating/backwards rigs, and dark-on-dark unreadable HUDs.
+2. Zero hardcoded gameplay/VFX/audio magic constants inside frame loops—always externalize tuning tables.
+3. Zero paid Tripo3D or ElevenLabs runs before greybox locks or without explicit user cost/credit confirmation.
+4. Zero "feels great" claims without live **Gemini Helium** playtest visual/telemetry proof and human feel handoff.

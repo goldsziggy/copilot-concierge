@@ -22,7 +22,7 @@ Confirmed repository facts; source files and current instructions take precedenc
 - **Bundled runtime helpers**: `skills/scout/scripts/memory.mjs` ↔ `tests/memory.test.mjs`; `skills/scout/scripts/repomap.mjs` ↔ `tests/repomap.test.mjs`; `skills/sops/scripts/build-informatica-report.mjs` ↔ `tests/sops-eval.test.mjs`. (checked 2026-12-27)
 - **Validation & packaging**: `scripts/validate.mjs` + `scripts/check-custom.mjs` + `scripts/lib/package.mjs` + `scripts/sync-antigravity.mjs` ↔ `tests/validate.test.mjs`, `tests/check-custom.test.mjs`, `tests/contracts.test.mjs`, `tests/antigravity.test.mjs`, `tests/package.test.mjs`, `tests/release-state.test.mjs`. (checked 2026-12-27)
 - **Launch & config**: `scripts/launch.mjs` + `scripts/configure.mjs` + `scripts/lib/config.mjs` ↔ `tests/launcher.test.mjs`, `tests/config.test.mjs`. (checked 2026-12-27)
-- **Evaluation harnesses (dev-only, excluded from ZIPs)**: `scripts/eval-live.mjs` + `scripts/lib/live-graders.mjs` + `scripts/lib/live-harness.mjs` ↔ `tests/live-harness.test.mjs`; `scripts/eval-sops.mjs` + `scripts/lib/sop-graders.mjs` ↔ `tests/sops-eval.test.mjs`. (checked 2026-12-27)
+- **Evaluation harnesses (dev-only, excluded from ZIPs)**: `scripts/eval-live.mjs` + `scripts/lib/live-graders.mjs` + `scripts/lib/live-harness.mjs` ↔ `tests/live-harness.test.mjs`; `scripts/eval-sops.mjs` + `scripts/lib/sop-graders.mjs` ↔ `tests/sops-eval.test.mjs`; `scripts/eval-gamestudio.mjs` + `scripts/lib/gamestudio-graders.mjs` (`npm run eval:gamestudio`) ↔ `tests/gamestudio-eval.test.mjs`. (checked 2026-12-29)
 - **Skip / generated directories**: `dist/` (built release ZIPs), `verification/sops/raw/`, `verification/live/raw/` (gitignored live trial traces). (checked 2026-12-27)
 
 ## Conventions

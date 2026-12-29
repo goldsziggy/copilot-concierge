@@ -1,6 +1,6 @@
 {
   "name": "zstack",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -20,6 +20,7 @@
     "release:check": "node scripts/release-check.mjs",
     "check:custom": "node scripts/check-custom.mjs",
     "eval:sops": "node scripts/eval-sops.mjs",
+    "eval:gamestudio": "node scripts/eval-gamestudio.mjs",
     "eval:live": "node scripts/eval-live.mjs"
   }
 }

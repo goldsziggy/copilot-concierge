@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.5.0 - 2026-12-29
+
+- **Lean-context, high-craft `/gamestudio` self-improvement pass (Tripo3D + ElevenLabs + AAA buzzwords):**
+  - **Small-context loading contract (`-37.1%` static footprint, `-53.3%` live skill reads):** Tightened `plugins/game-director/skills/gamestudio/SKILL.md` (`8,018 B` -> `6,476 B`, synced byte-for-byte into `antigravity/`) to open **only** the 2–5 active `roles/*.md` seats for the current sprint plus the single matched `engine-*` adapter, eliminating redundant preloads of `references/*`, `constitution`, `game-*`, `sop-*`, `development`, and `plan`. Compressed all 9 private seat charters under `skills/gamestudio/roles/` to `1,937–2,666 B` (total `skills/gamestudio/` tree `57,106 B` -> `35,924 B`).
+  - **AAA studio buzzword precision (`27/27`):** Packed high-signal game-design terminology directly into the lean charters and `references/studio-lexicon.md` (`MDA`, `3Cs`, `Hit-Stop`, `Coyote Time`, `Input Buffering`, `I-Frames`, `Squint Test`, `Figure-Ground`, `60-30-10`, `Diegetic`, `Fitts's/Hick's`, `3-Beat VFX`, `Overdraw`, `Fresnel/Rim Light`, `Metrics Gym`, `Golden Path`, `Weenie/Vista`, `Valves & Loopbacks`, `Foley`, `Sidechain Ducking`, `Vertical Remix`, `Faucets & Sinks`, `TTK/EHP`, `Pity Timer`, `Flow Channel`, `1-Pilot Asset Gate`, `Texel Density / LOD`).
+  - **Tripo3D (`tripo-3d`) & ElevenLabs post-greybox specialist levers:** Wired credit-safe post-greybox **1-Pilot Asset & Audio Gates** into `gamestudio/SKILL.md`, `roles/art-director.md`, `roles/audio-designer.md`, `roles/narrative-designer.md`, `references/studio-lexicon.md`, and `plugins/game-director/skills/game-feel-and-levels/SKILL.md`:
+    - **Tripo3D:** greybox lock -> `t_pose`/ortho concept -> explicit credit/cost confirmation -> 1-Pilot Asset Gate (`tripo_image_to_3d`/`tripo_multiview_to_3d`, explicit `pbr: true/false`, `smart_uv`, `tripo_decimate` LODs, `v3.0`/`v2.5` auto-rig, GLB/FBX) -> turnaround contact sheet, pivot/bounds, and GPU `.dispose()` check before batching.
+    - **ElevenLabs:** explicit credit/cost confirmation -> 1-Pilot Audio Gate (Text-to-SFX 3–4 round-robin takes + Voice Design/TTS locking 1 consistent voice ID per speaker, `-14` to `-16 LUFS`, `<5ms` onset trim, `-4` to `-6 dB` sidechain ducking, procedural WebAudio + safe-zone caption fallback when unconnected).
+- **Persistent `/gamestudio` evaluation & bounded self-improvement harness (dev-only, excluded from ZIPs):**
+  - Adds `scripts/eval-gamestudio.mjs` (`npm run eval:gamestudio`, supporting `--mode offline|prepare|grade|compare`), `scripts/lib/gamestudio-graders.mjs` (static context/buzzword/Tripo3D/ElevenLabs/Helium-hook audit + 3 blinded Three.js sandbox preparers & behavioral graders + failure aggregator & regression-blocking acceptance gate), `tests/gamestudio-eval.test.mjs`, and packaging exclusion guards in `tests/contracts.test.mjs`.
+  - Updates `references/runtime-verification.md` and `docs/zstack/knowledge.md`.
+- **Verification & paired self-improvement eval (`v2.4.0` baseline vs. `v2.5.0`):**
+  - `npm run sync:antigravity`, `npm run validate`, `npm test` (`69/69`), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (`11/11`), `npm run eval:gamestudio -- --mode offline` (`10/10` static + `3/3` negative guards), and `npm run package` (5 deterministic ZIPs + `.sha256` checksums) pass.
+  - Paired blinded 3-sandbox simulation gate (`rift-brawl` playtest-loop, `vault-spire` economy-polish, `ember-dash` staged vertical slice): **`32/46` (`0/4` pass, `45` skill files read) -> `46/46` (`4/4` pass, `+14` pts, `0` regressions, `21` skill files read / `-53.3%`)**.
+
 ## 2.4.0 - 2026-12-29
 
 - **Game Studio software factory (`/gamestudio`) inside `plugins/game-director/`:**

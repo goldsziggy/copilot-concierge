@@ -39,7 +39,7 @@ const response = await Promise.race([
 
 ## Running an SOP
 
-Name an SOP alongside autonomy in the prompt (for example `"Run the release SOP for version 2.4.0. Full autonomy: do not ask me anything."`). See [skills/sops/SKILL.md](../skills/sops/SKILL.md).
+Name an SOP alongside autonomy in the prompt (for example `"Run the release SOP for version 2.5.0. Full autonomy: do not ask me anything."`). See [skills/sops/SKILL.md](../skills/sops/SKILL.md).
 
 ## Verification note
 
