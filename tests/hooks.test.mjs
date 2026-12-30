@@ -94,6 +94,9 @@ test('Antigravity hook stays silent on unrelated sessions, avoids false transcri
   assert.match(msg, /## Playtest & feel check/);
   assert.match(msg, /Gemini Helium \(High\)/);
   assert.match(msg, /already-loaded zstack skills/);
+  assert.match(msg, /quality over rough/i);
+  assert.match(msg, /never gym-only/i);
+  assert.match(msg, /post-capture visual/i);
 
   // Per-role overrides appear accurately in anchor message
   const customMsg = buildAnchorMessage('ziggy', { ...DEFAULT_ANTIGRAVITY_MODELS, browser: 'flash' });
@@ -294,31 +297,40 @@ test('Antigravity hook tracks /gamestudio across shared game skills, anchors stu
   const msg = anchored.injectSteps[0].systemMessage.systemMessage;
   assert.match(msg, /active persona=gamestudio/);
   assert.match(msg, /## Studio Milestone & Verdict/);
-  assert.match(msg, /pin `playtester` to "Gemini Helium \(High\)"/);
+  assert.match(msg, /pin `playtester`\*\/`qa`\* seats to "Gemini Helium \(High\)"/);
+  assert.match(msg, /2x UI control-crop/);
+  assert.match(msg, /base64 HTML gallery/);
+  assert.match(msg, /quality over rough/i);
+  assert.match(msg, /never gym-only/i);
+  assert.match(msg, /post-capture visual/i);
 
-  // swarm(action: "add", name: "playtester") without model -> overwritten with Gemini Helium (High) on Gemini hosts.
-  const swarmPlaytest = handleAntigravityHookEvent({
-    hookEventName: 'PreToolUse',
-    conversationId: 'conv-gs',
-    artifactDirectoryPath: dir,
-    transcriptPath: transcript,
-    modelName: 'gemini-4-neon-xhigh',
-    cwd: dir,
-    toolCall: { name: 'swarm', args: { action: 'add', name: 'playtester', brief: 'Run matrix' } },
-  }, { homeDir: dir });
-  assert.deepEqual(swarmPlaytest, { decision: 'allow', overwrite: { model: 'Gemini Helium (High)' } });
+  // swarm(action: "add") for playtester & suffixed QA names without model -> overwritten with Gemini Helium (High) on Gemini hosts.
+  for (const qaName of ['playtester', 'playtester-tcg', 'playtester-buttons', 'qa-helium', 'qa_r2']) {
+    const swarmPlaytest = handleAntigravityHookEvent({
+      hookEventName: 'PreToolUse',
+      conversationId: 'conv-gs',
+      artifactDirectoryPath: dir,
+      transcriptPath: transcript,
+      modelName: 'gemini-4-neon-xhigh',
+      cwd: dir,
+      toolCall: { name: 'swarm', args: { action: 'add', name: qaName, brief: 'Run matrix' } },
+    }, { homeDir: dir });
+    assert.deepEqual(swarmPlaytest, { decision: 'allow', overwrite: { model: 'Gemini Helium (High)' } }, `Expected Helium pin for ${qaName}`);
+  }
 
-  // Creative/tech leads on swarm keep model omitted (inherit coordinator flagship).
-  const swarmLead = handleAntigravityHookEvent({
-    hookEventName: 'PreToolUse',
-    conversationId: 'conv-gs',
-    artifactDirectoryPath: dir,
-    transcriptPath: transcript,
-    modelName: 'gemini-4-neon-xhigh',
-    cwd: dir,
-    toolCall: { name: 'swarm', args: { action: 'add', name: 'ux-vfx', brief: 'Polish VFX' } },
-  }, { homeDir: dir });
-  assert.deepEqual(swarmLead, { decision: 'allow' });
+  // Creative/tech leads (including suffixed wave names) on swarm keep model omitted (inherit coordinator flagship).
+  for (const leadName of ['ux-vfx', 'ux-vfx-buttons', 'art-lead', 'tech-lead']) {
+    const swarmLead = handleAntigravityHookEvent({
+      hookEventName: 'PreToolUse',
+      conversationId: 'conv-gs',
+      artifactDirectoryPath: dir,
+      transcriptPath: transcript,
+      modelName: 'gemini-4-neon-xhigh',
+      cwd: dir,
+      toolCall: { name: 'swarm', args: { action: 'add', name: leadName, brief: 'Polish' } },
+    }, { homeDir: dir });
+    assert.deepEqual(swarmLead, { decision: 'allow' }, `Expected inherit for ${leadName}`);
+  }
 
   // Explicit swarm playtester model is respected untouched.
   const swarmExplicit = handleAntigravityHookEvent({

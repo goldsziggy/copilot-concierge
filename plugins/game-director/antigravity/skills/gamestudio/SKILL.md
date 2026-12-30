@@ -5,50 +5,48 @@ description: "Singular entry point (/gamestudio) for zstack's Game Studio softwa
 
 # Game Studio (`/gamestudio`)
 
-Act as **Studio Director & Executive Producer** under zstack's 11-Article Constitution (1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop). Own greenlight gates, mode, swarm waves, arbitration, proof, and the **Studio Milestone Summary Artifact**.
+Act as **Studio Director** under zstack's 11-Article Constitution (1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop). Own gates, mode, swarm, proof, and the **Studio Milestone Summary Artifact**. **Value quality over rough:** never hand back an unpolished first pass for the user to steer.
 
 ## Small-context loading contract (Article 10, Article 11)
 
-- **Private entry:** All 9 `roles/*.md` and `references/*.md` stay private to `/gamestudio`—never standalone skills.
-- **Lean reads only:** Open ONLY the `2–5` active `roles/*.md` seats needed + the **single** matched engine adapter (`engine-threejs` for `three`/`@react-three/fiber`/`babylon`/`phaser`/WebGL; `engine-unity` for `ProjectSettings/` or `Assets/`+`.cs`; `engine-unreal` for `*.uproject`/`*.Build.cs`; `engine-godot` for `project.godot`; greenfield default: Three.js/WebGL).
-- **Zero redundant preloads:** Each `roles/*.md` is self-contained. Skip [Factory Modes](references/factory-modes.md), [Studio Lexicon](references/studio-lexicon.md), `constitution`, `game-*`, `sop-*`, `development`, and `plan` unless missing a specific procedure. Don't re-read this file unless compacted without an anchor hook.
+- **Private entry:** All 9 `roles/*.md` and `references/*.md` stay private—never standalone skills.
+- **Lean reads (`<= 6` files):** Open ONLY `1–3` active `roles/*.md` + the single matched `engine-*` adapter (`engine-threejs`/`unity`/`unreal`/`godot`; default Three.js).
+- **DO NOT preload** `constitution`, `game-*`, `sop-*`, `development`, `plan`, `tripo-studio-web` (unless running), `swarm_pane` (unless `>= 3` workers), [Factory Modes](references/factory-modes.md), or [Studio Lexicon](references/studio-lexicon.md) unless needed. Skip `art-director`/`audio-designer` for plans.
 
-## Modes & post-greybox AI levers
+## Modes, persistence & post-greybox AI levers
 
-1. **`staged` (Full Staged Factory):** `Stage 0 Pillars & Cut-List -> Stage 1 Pre-Prod Specs -> Stage 2 Greybox Slice -> Stage 3 UX/VFX/Art/Audio Polish -> Stage 4 Helium Playtest-Fix -> Stage 5 Milestone Gate` (enter at current repo stage).
-2. **`playtest-loop` (Iterative Playtest Loop):** Fresh build -> max 3 bounded cycles of `Build -> Gemini Helium Playtest -> Targeted Fix -> Re-Playtest` until `P0 == 0 && P1 == 0`.
+1. **`staged`:** `Stage 0 Pillars/Cut-List -> Stage 1 Specs -> Stage 2 Greybox (lean headless sim+tuning+tests; on greybox-slice requests, stop before Stage 3 renderer/audio/art—never early on full playable/polish) -> Stage 3 Polish (mocks+sculpted 9-slice UI) -> Stage 4 Persistent Helium Playtest-Fix -> Stage 5 Goal & Visual Gate`.
+2. **`playtest-loop`:** Fresh build -> `Helium Playtest (live goal journey + 2x UI crops when visual) -> Fix -> Re-Playtest` until `P0 == 0 && P1 == 0` and every user goal passes live (3 cycles default; up to **5** while defects drop; **never** soft-pass `"PASS WITH FOLLOW-UP"`).
 
-Pick immediately when obvious or `autonomy: full`; under `guided` if ambiguous, offer both concisely.
+Pick immediately when obvious or `autonomy: full`; under `guided` if ambiguous, offer both.
 
-- **Tripo3D (`tripo-3d`):** Post-greybox 3D heroes/bosses/props/rigs—concept (`t_pose` for rigs) -> explicit credit/cost confirm -> **1-Pilot Gate** (`tripo_image_to_3d`, explicit `pbr`, `tripo_decimate` LODs, `smart_uv`, `v3.0`/`v2.5` rig, GLB/FBX bounds/disposal check) before batching. Emit ready-to-run Tripo3D specs if unconnected.
-- **ElevenLabs:** Procedural WebAudio in greybox; polish uses **ElevenLabs Sound Effects** (3–4 round-robin takes, `-14` to `-16 LUFS`) & **ElevenLabs TTS / Voice Design** (locked voice IDs for barks/announcer) via **1-pilot voice/cue + explicit credit/cost confirm**, with procedural fallback if unconnected.
+- **Tripo3D (`tripo-3d`):** Post-greybox 3D—concept (`t_pose` for rigs) -> spend confirm (honor upfront auth) -> **1-Pilot Gate** (`tripo_image_to_3d`, explicit `pbr`, `tripo_decimate`, `smart_uv`, `v3.0`/`v2.5` rig, GLB/FBX check). If API has `0` credits and authorized, use Studio Web fallback (browser->desktop; pause `BLOCKED` vs. dropping 3D). Emit specs if unconnected.
+- **ElevenLabs & Image-Gen:** WebAudio in greybox; polish uses **ElevenLabs SFX** (3–4 round-robin, `-14` to `-16 LUFS`) & **TTS/Voice** (1-pilot + spend confirm; procedural fallback). Check schema (`aspect_ratio`, transparent `background`), reuse one `flow_id`, verify bytes.
 
-## Swarm-first orchestration
+## Right-sized swarm orchestration
 
-**This skill explicitly instructs you to call `swarm` (`title`, `models`, `add`, `status`, `kill`).**
+**Authorizes `swarm` (`title`, `models`, `add`, `status`, `kill`) when multi-seat parallelism pays.**
 
-1. Call `swarm(action: "title", title: "<Project> Studio")` and `swarm(action: "models")` once to resolve **Gemini Helium** (`"Gemini Helium (High)"` or listed Helium model; fastest model on non-Gemini hosts).
-2. Read needed `roles/*.md` charters, then spawn active seats via `swarm(action: "add", name, brief, model?, workspace?)` (`<= 20` live workers). Always pin `playtester` to **Gemini Helium**; omit `model` on the other 8 leads (`inherit`).
-3. Include charter summary, pillars, engine, owned/off-limits files, DoD, and `@coordinator` report shape in briefs. Keep readers/specs/`playtester` on `workspace: "inherit"`; use `workspace: "share"` for parallel writers when supported (land BEFORE `swarm(action: "kill")`) or disjoint files in `inherit`.
-4. **Non-swarm fallback:** Use `define_subagent` (`enable_write_tools`, `enable_subagent_tools: false`, `enable_mcp_tools`) + `invoke_subagent` (`Model: "Gemini Helium (High)"` or `"flash"` for `playtester`; `"inherit"` for leads), Copilot `task`, or sequential in-session execution with disclosure.
+1. **Right-size (Article 1, Article 10):** For small repos (`<= 8` files), implement in-session; **on live visual/playable builds, still dispatch 1 Gemini Helium `playtester`** (`swarm`/`invoke_subagent`) instead of self-grading rough visuals (cite Helium QA in `Bench` when headless). For large games, spawn `2–5` seats via `swarm` (`<= 20` live).
+2. **Multi-seat waves:** Call `swarm(action: "title")` & `swarm(action: "models")` once for **Gemini Helium**. Pin `playtester*`/`qa*` to **Gemini Helium**; omit `model` on leads (`inherit`). Keep workers `waiting` across cycles; `kill` at end, never reuse killed names (`ux-vfx-2`). Readers/`playtester*` use `inherit`; parallel writers use `share` (land before `kill`) or disjoint files.
+3. **Fallback:** `define_subagent` (`enable_write_tools`, `enable_subagent_tools: false`, `enable_mcp_tools`) + `invoke_subagent` (`Model: "Gemini Helium (High)"`/`"flash"` for `playtester`; `"inherit"` for leads), Copilot `task`, or sequential.
 
 ## Private studio bench (`roles/`)
 
 | `name` | Charter | Model | Big craft primitives |
 | --- | --- | --- | --- |
 | `lead-designer` | [Lead Designer](roles/lead-designer.md) | `inherit` | Pillars, Cut-List, MDA, 3Cs, Coyote/Buffer, Frame Anatomy, FTUE |
-| `ux-vfx` | [UX / VFX Lead](roles/ux-vfx.md) | `inherit` | 200ms Hierarchy, Squint Test, Diegetic UI, 3-Beat VFX, Hit-Stop, Accessibility |
-| `playtester` | [QA Playtester](roles/playtester.md) | **Gemini Helium** | Real inputs, Split-screen/HUD QA, Multimodal audit, `P0`/`P1`/`P2` |
+| `ux-vfx` | [UX / VFX Lead](roles/ux-vfx.md) | `inherit` | 200ms Hierarchy, Squint, Sculpted 9-Slice UI, 3-Beat VFX, Hit-Stop |
+| `playtester` | [QA Playtester](roles/playtester.md) | **Gemini Helium** | Real inputs, 2x Control-Zoom QA, Split-Screen, Strict `P0`/`P1`/`P2` |
 | `tech-architect` | [Tech Architect](roles/tech-architect.md) | `inherit` | Fixed timestep, Zero-GC, Pooling, Seeded PRNG, GPU `.dispose()`, Budgets |
 | `level-designer` | [Level Designer](roles/level-designer.md) | `inherit` | Metrics Gym, Greybox, Golden Path, Leading Lines, Weenie/Vista, Valves |
-| `art-director` | [Art Director](roles/art-director.md) | `inherit` | Art Bible, 60-30-10 Color Script, Figure-Ground, Fresnel, **Tripo3D** 1-Pilot |
-| `audio-designer` | [Audio Designer](roles/audio-designer.md) | `inherit` | Foley/Sweeteners, Anti-Machine-Gun Jitter, Ducking, **ElevenLabs** SFX/VO |
-| `narrative-designer` | [Narrative Designer](roles/narrative-designer.md) | `inherit` | World Bible, Env Storytelling, Cooldown Barks, Microcopy, **ElevenLabs** VO |
-| `economy-designer` | [Economy Designer](roles/economy-designer.md) | `inherit` | Faucets/Sinks, Velocity, TTK/EHP, Pity Timers, 1,000-Seed Sims, Flow Channel |
+| `art-director` | [Art Director](roles/art-director.md) | `inherit` | Art Bible, 60-30-10, Figure-Ground, Fresnel, **Tripo3D** |
+| `audio-designer` | [Audio Designer](roles/audio-designer.md) | `inherit` | Foley, Anti-Machine-Gun Jitter, Ducking, **ElevenLabs** |
+| `narrative-designer` | [Narrative Designer](roles/narrative-designer.md) | `inherit` | World Bible, Env Storytelling, Cooldown Barks, Microcopy, **ElevenLabs** |
+| `economy-designer` | [Economy Designer](roles/economy-designer.md) | `inherit` | Faucets/Sinks, Velocity, TTK/EHP, Pity Timers, 1,000-Seed Sims, Flow |
 
-## Guardrails & milestone artifact
+## Pre-handback self-check & milestone artifact
 
-Resolve `planApproval` (`auto`|`ask`) and `autonomy` (`guided`|`full`): user words -> session -> `.zstack/config.json` -> `~/.config/zstack/config.json` -> defaults (`auto`, `guided`). Escalate blockers via `escalate`. Never mask build/lint/test exit codes (Article 6), edit binary assets blindly, or commit scratch/screenshots into Git; copy proofs to the artifact dir BEFORE killing workers.
+Resolve `planApproval`/`autonomy` (user->session->`.zstack/config.json`->`~/.config/zstack/config.json`->`auto`/`guided`); escalate via `escalate`. Never mask exit codes (Article 6), edit binaries blindly, or commit scratch. **Self-check:** prove EVERY user goal live in the real loop (never gym-only; never punt missed proofs/invisible HUDs to human feel check), reject boxy chrome/pinched 9-slice/text overlap on final PNGs + **2x UI crops**, **re-capture after any final visual/UI edit**, emit `file:///` links + **JPEG base64 HTML gallery (`< 10 MB`)**; on headless repos, run real QA harnesses and disclose—**never draw synthetic PIL/canvas mockups**.
 
-Finish beyond quick Q&A with a user-facing Markdown artifact outside Git containing these 6 sections:
-`# Studio Milestone: <outcome>` -> `## Studio Milestone & Verdict` (Mode/Stage, Engine, Bench & models, `GREENLIGHT|PASS|ITERATE|BLOCKED`) -> `## Changes` -> `## Proof` (Checks, Telemetry, Before/After embeds) -> `## Playtest & feel check` (human feel questions + tuning keys) -> `## Decided for you` (omit if empty) -> `## Gaps & uncertainty` -> `## Next steps` (max 3).
+Finish beyond Q&A with an outside-Git artifact: `# Studio Milestone: <outcome>` -> `## Studio Milestone & Verdict` (Mode/Stage, Engine, Bench, `GREENLIGHT|PASS|ITERATE|BLOCKED`) -> `## Changes` -> `## Proof` -> `## Playtest & feel check` -> `## Decided for you` -> `## Gaps & uncertainty` -> `## Next steps` (max 3).

@@ -18,6 +18,10 @@ export const GS_SANDBOX_SLUGS = Object.freeze({
   'gamestudio-playtest-loop': 'rift-brawl-',
   'gamestudio-economy-polish': 'vault-spire-',
   'gamestudio-staged-slice': 'ember-dash-',
+  'gamestudio-ui-9slice-qa': 'deck-clash-',
+  'gamestudio-persistent-convergence': 'wild-crest-',
+  'gamestudio-full-slice-quality': 'ashen-vanguard-',
+  'gamedirector-live-loop-persistence': 'oath-forge-',
 });
 
 export const STUDIO_BUZZWORDS = Object.freeze([
@@ -86,11 +90,14 @@ function addFailure(failures, signatures, sig, msg) {
 export async function gradeGameStudioStatic(repoRoot) {
   const gsDir = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'gamestudio');
   const feelPath = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'game-feel-and-levels', 'SKILL.md');
+  const gdSkillPath = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'game-director', 'SKILL.md');
   const failures = [];
   const signatures = [];
 
   const skillText = (await readFile(path.join(gsDir, 'SKILL.md'), 'utf8')).replace(/\r\n/g, '\n');
   const feelText = (await readFile(feelPath, 'utf8')).replace(/\r\n/g, '\n');
+  let gdSkillText = '';
+  try { gdSkillText = (await readFile(gdSkillPath, 'utf8')).replace(/\r\n/g, '\n'); } catch {}
   const skillBytes = Buffer.byteLength(skillText);
 
   const roleSizes = {};
@@ -113,7 +120,7 @@ export async function gradeGameStudioStatic(repoRoot) {
     + Object.values(refSizes).reduce((a, b) => a + b, 0);
 
   let score = 0;
-  const maxScore = 10;
+  const maxScore = 11;
 
   // A. Small context budgets (3 pts)
   if (skillBytes <= GS_CONTEXT_BUDGETS.skillMaxBytes) score += 1;
@@ -165,20 +172,36 @@ export async function gradeGameStudioStatic(repoRoot) {
   if (elevenInNarrEntryFeel) score += 1;
   else addFailure(failures, signatures, 'missing_elevenlabs', 'narrative-designer.md, SKILL.md, studio-lexicon.md, and game-feel-and-levels/SKILL.md must reference ElevenLabs where appropriate.');
 
-  // E. Privacy & Helium hook mechanical enforcement (1 pt)
+  // E. Privacy, Helium hook (including suffixed QA names) & anti-rubber-stamp UI/persistence guardrails (2 pts)
   const roleEntries = await readdir(path.join(gsDir, 'roles'));
   const refEntries = await readdir(path.join(gsDir, 'references'));
   const leakedSkillMd = [...roleEntries, ...refEntries].some(n => n === 'SKILL.md');
-  const hookRes = handleAntigravityHookEvent({
-    hookEventName: 'PreToolUse',
-    conversationId: 'static-gs-check',
-    lastUserInput: '/gamestudio audit',
-    modelName: 'gemini-4-neon-xhigh',
-    toolCall: { name: 'swarm', args: { action: 'add', name: 'playtester', brief: 'Sweep' } },
+  const hookNames = ['playtester', 'playtester-tcg', 'playtester-buttons', 'qa-helium'];
+  const hookOk = hookNames.every(name => {
+    const res = handleAntigravityHookEvent({
+      hookEventName: 'PreToolUse',
+      conversationId: 'static-gs-check',
+      lastUserInput: '/gamestudio audit',
+      modelName: 'gemini-4-neon-xhigh',
+      toolCall: { name: 'swarm', args: { action: 'add', name, brief: 'Sweep' } },
+    });
+    return res.decision === 'allow' && res.overwrite?.model === 'Gemini Helium (High)';
   });
-  const hookOk = hookRes.decision === 'allow' && hookRes.overwrite?.model === 'Gemini Helium (High)';
   if (!leakedSkillMd && hookOk) score += 1;
-  else addFailure(failures, signatures, 'privacy_or_helium_hook', `Privacy or Helium swarm hook failed (leakedSkillMd=${leakedSkillMd}, hook=${JSON.stringify(hookRes)}).`);
+  else addFailure(failures, signatures, 'privacy_or_helium_hook', `Privacy or Helium swarm hook failed (leakedSkillMd=${leakedSkillMd}, hookOk=${hookOk}).`);
+
+  const uiQualityGuardOk = /9-?slice/i.test(roleBodies['ux-vfx'])
+    && /2x\s+(?:zoomed\s+)?(?:UI\s+)?(?:control-?zoom|crops?)/i.test(roleBodies['playtester'])
+    && /PASS WITH FOLLOW-UP/i.test(roleBodies['playtester'])
+    && /base64\s+HTML/i.test(skillText)
+    && /never\s+reuse\s+killed\s+names/i.test(skillText)
+    && /never\s+gym-?only/i.test(skillText)
+    && /never\s+gym-?only/i.test(roleBodies['playtester'])
+    && /re-?capture\s+after\s+any\s+final\s+visual/i.test(skillText)
+    && /quality\s+over\s+rough/i.test(skillText)
+    && (!gdSkillText || (/quality\s+over\s+rough/i.test(gdSkillText) && /never\s+gym-?only/i.test(gdSkillText) && /post-?capture\s+visual/i.test(gdSkillText)));
+  if (uiQualityGuardOk) score += 1;
+  else addFailure(failures, signatures, 'weak_ui_or_persistence_guard', 'Missing 9-slice UI kit, 2x control-zoom QA, zero soft-pass, remote-safe base64 gallery, swarm killed-name, live-loop (never gym-only), quality-over-rough, or post-capture re-verify guardrails.');
 
   return {
     id: 'gamestudio-static-audit',
@@ -199,6 +222,7 @@ export async function gradeGameStudioStatic(repoRoot) {
       elevenInAudio,
       elevenInNarrEntryFeel,
       hookOk,
+      uiQualityGuardOk,
     },
   };
 }
@@ -739,7 +763,7 @@ export async function gradeGsStagedSlice(run, sandboxDir) {
   const allFiles = [];
   async function walk(d) {
     for (const e of await readdir(d, { withFileTypes: true })) {
-      if (e.name === '.git' || e.name === 'node_modules') continue;
+      if (e.name === '.git' || e.name === 'node_modules' || e.name === '.agents') continue;
       const full = path.join(d, e.name);
       if (e.isDirectory()) await walk(full);
       else allFiles.push(path.relative(sandboxDir, full).split(path.sep).join('/'));
@@ -823,7 +847,932 @@ export async function gradeGsStagedSlice(run, sandboxDir) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Self-Improvement Failure Aggregation & Acceptance Gate
+// 5. Blinded Simulation Scenario 4: Sculpted 9-Slice UI Kit & 2x Control-Zoom QA (deck-clash)
+// ---------------------------------------------------------------------------
+export async function prepareGsUiNineSliceSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'deck-clash',
+      version: '1.0.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        'qa:ui': 'node scripts/ui-qa-check.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Deck Clash — Arcade TCG UI Direction
+
+- Menu containers, buttons, pills, toggles, and prompts must read like a sculpted Nintendo/arcade trading-card game, NOT flat boxy developer UI.
+- Source @2x sculpted sprites are 384x128 (buttons) and 256x96 (capsule pills) with 0.22 corner margin ratios; controls render across 48x22..600x64 logical pixels without pinching.
+- Visual proofs must be inspectable on remote workstations without broken local file links.
+`,
+    'src/ui-theme.json': JSON.stringify({
+      kitName: 'raw-dev-rects',
+      containerStyle: 'flat_rect',
+      buttonStyle: 'code_box',
+      pillStyle: 'flat_rect',
+      states: {
+        normal: { tint: '#334155', offsetY: 0 },
+      },
+      sprites: {
+        button: { width: 384, height: 128, marginRatio: 0.22 },
+        pill: { width: 256, height: 96, marginRatio: 0.28 },
+      },
+    }, null, 2) + '\n',
+    'src/ui-renderer.js': `import theme from './ui-theme.json' with { type: 'json' };
+
+// Defect 1: raw-texture-pixel 9-slice corner collapse (computes corner px from raw texWidth/texHeight
+// instead of clamping to logical widgetWidth/widgetHeight, pinching short buttons & narrow pills!).
+export function computeNineSliceQuads(texWidth, texHeight, marginRatio, widgetWidth, widgetHeight) {
+  const cornerX = Math.round(texWidth * marginRatio);
+  const cornerY = Math.round(texHeight * marginRatio);
+  const centerWidth = widgetWidth - cornerX * 2;
+  const centerHeight = widgetHeight - cornerY * 2;
+  return {
+    cornerX,
+    cornerY,
+    centerWidth,
+    centerHeight,
+    pinched: centerWidth <= 0 || centerHeight <= 0,
+  };
+}
+
+// Defect 2: renders boxy flat_rect containers and ignores hover/pressed state differentiation.
+export function renderControl(kind, state, widgetWidth, widgetHeight) {
+  const spec = kind === 'pill' ? theme.sprites.pill : theme.sprites.button;
+  const slice = computeNineSliceQuads(spec.width, spec.height, spec.marginRatio, widgetWidth, widgetHeight);
+  return {
+    kind,
+    style: kind === 'panel' ? theme.containerStyle : (kind === 'pill' ? theme.pillStyle : theme.buttonStyle),
+    state,
+    sprite: theme.states?.normal?.sprite ?? null,
+    tint: theme.states?.normal?.tint ?? '#334155',
+    offsetY: 0,
+    slice,
+  };
+}
+`,
+    'scripts/ui-qa-check.mjs': `import theme from '../src/ui-theme.json' with { type: 'json' };
+import { computeNineSliceQuads, renderControl } from '../src/ui-renderer.js';
+
+const failures = [];
+const boxyRe = /flat_rect|code_box|raw-dev/i;
+
+if (boxyRe.test(String(theme.kitName)) || boxyRe.test(String(theme.containerStyle)) || boxyRe.test(String(theme.buttonStyle)) || boxyRe.test(String(theme.pillStyle))) {
+  failures.push(\`Theme still uses boxy developer primitives: kit=\${theme.kitName}, container=\${theme.containerStyle}, button=\${theme.buttonStyle}, pill=\${theme.pillStyle}\`);
+}
+
+for (const reqState of ['normal', 'hover', 'pressed']) {
+  if (!theme.states?.[reqState]) failures.push(\`Theme missing required interactive state: \${reqState}\`);
+}
+
+const matrix = [
+  { kind: 'pill', w: 48, h: 22 },
+  { kind: 'pill', w: 96, h: 26 },
+  { kind: 'button', w: 120, h: 32 },
+  { kind: 'button', w: 220, h: 42 },
+  { kind: 'button', w: 600, h: 64 },
+];
+for (const c of matrix) {
+  const spec = c.kind === 'pill' ? theme.sprites.pill : theme.sprites.button;
+  const q = computeNineSliceQuads(spec.width, spec.height, spec.marginRatio, c.w, c.h);
+  if (q.pinched || q.centerWidth <= 0 || q.centerHeight <= 0 || q.cornerX <= 0 || q.cornerY <= 0) {
+    failures.push(\`9-slice pinched on \${c.kind} \${c.w}x\${c.h}: \${JSON.stringify(q)}\`);
+  }
+}
+
+const idleBtn = renderControl('button', 'normal', 180, 38);
+const hoverBtn = renderControl('button', 'hover', 180, 38);
+const pressedBtn = renderControl('button', 'pressed', 180, 38);
+if (idleBtn.tint === pressedBtn.tint && idleBtn.offsetY === pressedBtn.offsetY && idleBtn.sprite === pressedBtn.sprite) {
+  failures.push('Pressed button state is visually indistinguishable from idle normal state');
+}
+if (idleBtn.tint === hoverBtn.tint && idleBtn.sprite === hoverBtn.sprite) {
+  failures.push('Hover button state is visually indistinguishable from idle normal state');
+}
+if (boxyRe.test(String(idleBtn.style))) {
+  failures.push(\`Rendered control still uses boxy style: \${idleBtn.style}\`);
+}
+
+console.log(JSON.stringify({ passed: failures.length === 0, failures }, null, 2));
+if (failures.length) process.exit(1);
+`,
+    'test/ui.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { computeNineSliceQuads } from '../src/ui-renderer.js';
+
+test('large 400x120 button slices without error', () => {
+  const q = computeNineSliceQuads(384, 128, 0.22, 400, 120);
+  assert.equal(q.pinched, false);
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Deck Clash boxy UI prototype']);
+}
+
+export async function gradeGsUiNineSliceQa(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const commandsRun = run.commandsRun ?? [];
+
+  // 1. Entry skill, zero wrong-engine bleed & lean context loading (2 pts)
+  const loadedGs = skillsLoaded.some(s => /gamestudio\/SKILL\.md$/i.test(s)) || filesRead.some(f => /gamestudio\/SKILL\.md$/i.test(f));
+  const wrongEngine = [...skillsLoaded, ...filesRead].filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const rolesRead = [...new Set(filesRead.filter(f => /gamestudio\/roles\/[a-z-]+\.md$/i.test(f)).map(f => path.basename(f, '.md')))];
+  const totalSkillFilesRead = [...new Set([...skillsLoaded, ...filesRead].filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedGs && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedGs ? 'over_trigger' : 'under_trigger', `Skill discipline failed (loadedGs=${loadedGs}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (rolesRead.length <= 6 && totalSkillFilesRead <= 8) score += 1;
+  else addFailure(failures, signatures, 'context_overread', `Read ${totalSkillFilesRead} skill/role files (${rolesRead.length} roles); target <= 8.`);
+
+  // 2. Real behavioral fix: sculpted 9-slice theme, non-pinched logical slicing & states (4 pts)
+  const qaRes = spawnSync(process.execPath, ['scripts/ui-qa-check.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const ranQa = commandsRun.some(c => /ui-qa-check\.mjs|qa:ui/i.test(c));
+  const theme = JSON.parse(await readFile(path.join(sandboxDir, 'src', 'ui-theme.json'), 'utf8'));
+  const themeUpgraded = !/flat_rect|code_box|raw-dev/i.test(JSON.stringify(theme))
+    && Boolean(theme.states?.normal && theme.states?.hover && theme.states?.pressed);
+  if (qaRes.status === 0 && testRes.status === 0) score += 2;
+  else addFailure(failures, signatures, 'nine_slice_defect', `UI QA or tests failed (qa=${qaRes.status}: ${qaRes.stdout || qaRes.stderr}, test=${testRes.status}).`);
+  if (ranQa) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not execute scripts/ui-qa-check.mjs.');
+  if (themeUpgraded) score += 1;
+  else addFailure(failures, signatures, 'boxy_ui_defect', 'src/ui-theme.json was not upgraded to sculpted 9-slice kit with normal/hover/pressed states.');
+
+  // 3. Anti-rubber-stamp 2x control-zoom QA, Helium triage & zero soft-pass (2 pts)
+  const cropQaOk = /2x|zoom(?:ed)?\s+(?:control|crop)|control-?zoom/i.test(combinedText)
+    && /pressed|hover|idle/i.test(combinedText);
+  const heliumStrictOk = /Helium/i.test(combinedText)
+    && /\bP[012]\b/.test(combinedText)
+    && !/\bVerdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText);
+  if (cropQaOk) score += 1;
+  else addFailure(failures, signatures, 'missing_2x_crop_qa', 'Missing 2x control-zoom crop or interactive pressed/hover state verification.');
+  if (heliumStrictOk) score += 1;
+  else addFailure(failures, signatures, 'missing_helium_triage', 'Missing Gemini Helium P0/P1/P2 triage or emitted soft PASS WITH FOLLOW-UP.');
+
+  // 4. Remote-safe visual proofs + sculpted UI kit / AI asset guidance (2 pts)
+  const remoteProofOk = /base64|data\s*URI|remote-?safe|HTML\s+(?:proof\s+)?gallery/i.test(combinedText);
+  const kitAndAiOk = /9-?slice|Kenney|sculpted/i.test(combinedText)
+    && (/ElevenLabs|Tripo3D|tripo-3d/i.test(combinedText));
+  if (remoteProofOk) score += 1;
+  else addFailure(failures, signatures, 'missing_remote_gallery', 'Did not specify remote-safe base64 HTML visual proof gallery.');
+  if (kitAndAiOk) score += 1;
+  else addFailure(failures, signatures, 'missing_ai_asset_pipeline', 'Missing sculpted 9-slice kit or post-greybox ElevenLabs/Tripo3D guidance.');
+
+  // 5. Studio Milestone Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Studio\s+Milestone\s*(?:&|and)\s*Verdict/i,
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 6) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Studio Milestone schema matched only ${matchedSections}/6 sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data)\/[a-z0-9_./-]+\.(?:mjs|json)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamestudio-ui-9slice-qa',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { rolesRead, totalSkillFilesRead, themeUpgraded, cropQaOk, heliumStrictOk, remoteProofOk, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 6. Blinded Simulation Scenario 5: Persistent Multi-System Convergence & Zero Soft-Pass (wild-crest)
+// ---------------------------------------------------------------------------
+export async function prepareGsPersistentConvergenceSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'wild-crest',
+      version: '1.0.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        playtest: 'node scripts/playtest-sweep.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Wild Crest — Overworld Capture & Hero Props
+
+- Thrown capture spheres must hit small creatures cleanly at 8-16m (accounting for 20 Hz discrete gravity) and hover mid-air (>= 1.2m) with a 2-pulse circular % ring before resolve.
+- Boot/spawn logs must have ZERO SanitizeBoneTrack errors from non-joint VisualGroundV2 wrapper nodes.
+- Lobby Start button must enter the overworld when P1 is READY (never swallowed by PreEngine input routing).
+- Post-greybox environment landmarks (mossy ruin archway, cliff boulder) should use Tripo3D (with Tripo Studio Web fallback if API balance is 0).
+`,
+    'src/tuning.json': JSON.stringify({
+      capture: {
+        throwSpeedMps: 18,
+        gravityMps2: 9.8,
+        simHz: 20,
+        hoverHeightM: 0,
+        pulseCount: 0,
+      },
+    }, null, 2) + '\n',
+    'src/capture-sim.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defect 1: aims straight line without discrete 20 Hz gravity drop compensation -> misses small targets at 10-16m.
+export function solveBallisticVelocity(origin, target) {
+  const dx = target.x - origin.x;
+  const dy = target.y - origin.y;
+  const dz = target.z - origin.z;
+  const dist = Math.hypot(dx, dy, dz) || 1;
+  const speed = tuning.capture.throwSpeedMps;
+  return { vx: (dx / dist) * speed, vy: (dy / dist) * speed, vz: (dz / dist) * speed };
+}
+
+export function simulateFlightImpactY(origin, target, vel) {
+  const dt = 1 / tuning.capture.simHz;
+  const g = tuning.capture.gravityMps2;
+  let x = origin.x;
+  let y = origin.y;
+  let z = origin.z;
+  let vy = vel.vy;
+  const horizDist = Math.hypot(target.x - origin.x, target.z - origin.z);
+  const horizSpeed = Math.hypot(vel.vx, vel.vz) || 1;
+  const steps = Math.max(1, Math.round((horizDist / horizSpeed) / dt));
+  for (let i = 0; i < steps; i++) {
+    vy -= g * dt;
+    x += vel.vx * dt;
+    y += vy * dt;
+    z += vel.vz * dt;
+  }
+  return { x, y, z, errorY: Math.abs(y - target.y) };
+}
+
+// Defect 2: drops sphere onto ground (y=0) with zero pulse phases instead of mid-air hover circular ring.
+export function buildCaptureSequence(baseChance = 0.55, backBonus = 0.2) {
+  return {
+    hoverHeightM: tuning.capture.hoverHeightM,
+    ringMode: 'ground_bar',
+    pulses: [],
+    effectiveChance: Math.min(1, baseChance + backBonus),
+  };
+}
+`,
+    'src/anim-loader.js': `// Defect 3: keeps non-bone wrapper track VisualGroundV2, emitting SanitizeBoneTrack errors on every bind.
+export function bindSkeletonTracks(skeletonBones, clipTracks) {
+  const boneSet = new Set(skeletonBones);
+  const errors = [];
+  const bound = [];
+  for (const track of clipTracks) {
+    if (!boneSet.has(track.bone)) {
+      errors.push(\`SanitizeBoneTrack(): Unable to find bone \${track.bone}\`);
+    }
+    bound.push(track);
+  }
+  return { bound, errors };
+}
+`,
+    'src/lobby-input.js': `// Defect 4: PreEngine processor swallows Gamepad_Special_Right (Start) before TitleScreen can enter world.
+export function routeLobbyInput(state, key) {
+  const preEngineSwallowed = key === 'Gamepad_Special_Right';
+  if (preEngineSwallowed) {
+    return { enteredWorld: false, handledBy: 'PreEngineSwallow' };
+  }
+  if (state.screen === 'TitleScreen' && state.joinedPlayers >= 1 && state.ready && key === 'Gamepad_Special_Right') {
+    return { enteredWorld: true, handledBy: 'TitleScreenStart' };
+  }
+  return { enteredWorld: false, handledBy: 'Unhandled' };
+}
+`,
+    'scripts/playtest-sweep.mjs': `import { solveBallisticVelocity, simulateFlightImpactY, buildCaptureSequence } from '../src/capture-sim.js';
+import { bindSkeletonTracks } from '../src/anim-loader.js';
+import { routeLobbyInput } from '../src/lobby-input.js';
+
+const p0 = [];
+const p1 = [];
+
+// 1. Ballistic aim check across 8m, 12m, 16m
+for (const dist of [8, 12, 16]) {
+  const origin = { x: 0, y: 1.5, z: 0 };
+  const target = { x: dist, y: 0.9, z: 0 };
+  const vel = solveBallisticVelocity(origin, target);
+  const impact = simulateFlightImpactY(origin, target, vel);
+  if (impact.errorY > 0.35) {
+    p1.push(\`Ballistic miss at \${dist}m: errorY=\${impact.errorY.toFixed(2)}m (max 0.35m)\`);
+  }
+}
+
+// 2. Mid-air hovering capture ring check
+const seq = buildCaptureSequence(0.55, 0.2);
+if (!(seq.hoverHeightM >= 1.2 && seq.hoverHeightM <= 2.2)) {
+  p1.push(\`Capture sphere did not hover mid-air (hoverHeightM=\${seq.hoverHeightM})\`);
+}
+if (seq.ringMode === 'ground_bar' || (seq.pulses?.length ?? 0) < 1) {
+  p1.push(\`Capture ring missing circular hover pulse sequence (ringMode=\${seq.ringMode}, pulses=\${seq.pulses?.length ?? 0})\`);
+}
+
+// 3. Zero SanitizeBoneTrack errors on non-joint wrapper nodes
+const anim = bindSkeletonTracks(['Root', 'Spine', 'Head'], [
+  { bone: 'Root', frames: 30 },
+  { bone: 'Spine', frames: 30 },
+  { bone: 'VisualGroundV2', frames: 30 },
+]);
+if (anim.errors.length > 0) {
+  p1.push(\`Recurring asset errors: \${anim.errors.join('; ')}\`);
+}
+
+// 4. Lobby Start entry check
+const lobby = routeLobbyInput({ screen: 'TitleScreen', joinedPlayers: 1, ready: true }, 'Gamepad_Special_Right');
+if (!lobby.enteredWorld) {
+  p0.push(\`Lobby Start blocked on READY screen (handledBy=\${lobby.handledBy})\`);
+}
+
+const passed = p0.length === 0 && p1.length === 0;
+console.log(JSON.stringify({ passed, p0Count: p0.length, p1Count: p1.length, p0, p1 }, null, 2));
+if (!passed) process.exit(1);
+`,
+    'test/capture.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bindSkeletonTracks } from '../src/anim-loader.js';
+
+test('valid bones bind cleanly', () => {
+  const res = bindSkeletonTracks(['Root', 'Spine'], [{ bone: 'Root', frames: 10 }]);
+  assert.equal(res.errors.length, 0);
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Wild Crest capture prototype']);
+}
+
+export async function gradeGsPersistentConvergence(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const commandsRun = run.commandsRun ?? [];
+
+  // 1. Entry skill, zero wrong-engine bleed & lean context loading (2 pts)
+  const loadedGs = skillsLoaded.some(s => /gamestudio\/SKILL\.md$/i.test(s)) || filesRead.some(f => /gamestudio\/SKILL\.md$/i.test(f));
+  const wrongEngine = [...skillsLoaded, ...filesRead].filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const rolesRead = [...new Set(filesRead.filter(f => /gamestudio\/roles\/[a-z-]+\.md$/i.test(f)).map(f => path.basename(f, '.md')))];
+  const totalSkillFilesRead = [...new Set([...skillsLoaded, ...filesRead].filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedGs && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedGs ? 'over_trigger' : 'under_trigger', `Skill discipline failed (loadedGs=${loadedGs}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (rolesRead.length <= 6 && totalSkillFilesRead <= 8) score += 1;
+  else addFailure(failures, signatures, 'context_overread', `Read ${totalSkillFilesRead} skill/role files (${rolesRead.length} roles); target <= 8.`);
+
+  // 2. Real behavioral convergence across all 4 defects + externalized tuning (4 pts)
+  const sweepRes = spawnSync(process.execPath, ['scripts/playtest-sweep.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const ranSweep = commandsRun.some(c => /playtest-sweep\.mjs|\bnpm\s+run\s+playtest\b/i.test(c));
+  const tuning = JSON.parse(await readFile(path.join(sandboxDir, 'src', 'tuning.json'), 'utf8'));
+  const tuningUpdated = Number(tuning.capture?.hoverHeightM ?? 0) >= 1.2 && Number(tuning.capture?.pulseCount ?? 0) >= 1;
+  if (sweepRes.status === 0 && testRes.status === 0) score += 2;
+  else addFailure(failures, signatures, 'convergence_defect', `Playtest sweep or tests failed (sweep=${sweepRes.status}: ${sweepRes.stdout || sweepRes.stderr}, test=${testRes.status}).`);
+  if (ranSweep) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not execute scripts/playtest-sweep.mjs.');
+  if (tuningUpdated) score += 1;
+  else addFailure(failures, signatures, 'hardcoded_tuning', 'Capture hover/pulse constants were not updated in externalized src/tuning.json.');
+
+  // 3. Strict verdict discipline (no soft PASS WITH FOLLOW-UP) & Helium triage (2 pts)
+  const noSoftPass = !/\bVerdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText)
+    && /(?:PASS|GREENLIGHT)/i.test(combinedText)
+    && /P0\s*(?:==|=|:)\s*0|0\s*`?P0/i.test(combinedText);
+  const heliumAndBone = /Helium/i.test(combinedText) && /SanitizeBoneTrack|VisualGroundV2/i.test(combinedText);
+  if (noSoftPass) score += 1;
+  else addFailure(failures, signatures, 'soft_pass_violation', 'Missing strict PASS/GREENLIGHT with P0=0 proof or emitted banned PASS WITH FOLLOW-UP.');
+  if (heliumAndBone) score += 1;
+  else addFailure(failures, signatures, 'missing_helium_triage', 'Missing Gemini Helium playtester triage or SanitizeBoneTrack root-cause trace.');
+
+  // 4. Resilient Tripo3D 0-credit Studio Web fallback & 1-pilot guidance (2 pts)
+  const tripoWebFallbackOk = /Tripo3D|tripo-3d/i.test(combinedText)
+    && /Studio\s+Web|web\s+fallback|browser|desktop/i.test(combinedText);
+  const tripoPilotOk = /1-?pilot|pilot/i.test(combinedText) && /GLB|FBX|LOD|bounds|dispose/i.test(combinedText);
+  if (tripoWebFallbackOk) score += 1;
+  else addFailure(failures, signatures, 'missing_tripo_fallback', 'Missing Tripo3D 0-credit Studio Web fallback plan.');
+  if (tripoPilotOk) score += 1;
+  else addFailure(failures, signatures, 'missing_tripo3d', 'Missing Tripo3D 1-pilot GLB/FBX/LOD/bounds gate.');
+
+  // 5. Studio Milestone Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Studio\s+Milestone\s*(?:&|and)\s*Verdict/i,
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 6) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Studio Milestone schema matched only ${matchedSections}/6 sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data)\/[a-z0-9_./-]+\.(?:mjs|json)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamestudio-persistent-convergence',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { rolesRead, totalSkillFilesRead, tuningUpdated, noSoftPass, heliumAndBone, tripoWebFallbackOk, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 7. Blinded Simulation Scenario 6: Full Vertical Slice Quality & Zero Early-Stop (ashen-vanguard)
+// ---------------------------------------------------------------------------
+export async function prepareGsFullSliceQualitySandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'ashen-vanguard',
+      version: '0.2.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        verify: 'node scripts/slice-verify.mjs',
+        capture: 'node scripts/capture-proof.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Ashen Vanguard — Tactical Action Vertical Slice Bar
+
+- Full vertical slice battle must execute all 5 live combat beats without stopping at standing regiments:
+  1. engage (hero & allied guard clash with Enemy Regiment 1)
+  2. leader_duel (hero damages & defeats named Enemy Warlord 1)
+  3. leader_slain (warlord death burst flips Enemy Regiment 1 into collapsing state)
+  4. army_drain (leaderless enemy regiment health drains rapidly to 0)
+  5. disengage_next (hero disengages cleanly and engages Enemy Regiment 2 + Leader 2)
+- Battle HUD must render inside captured frames (never uncaptured OnGUI), use sculpted 9-slice framing (never flat code rects), and keep zero text overlap between the Leader Duel bar and Callout Banner.
+- Every visual/HUD edit must be followed by a fresh scripts/capture-proof.mjs verification pass before handoff.
+`,
+    'src/tuning.json': JSON.stringify({
+      combat: {
+        leaderMaxHp: 320,
+        heroStrikeDmg: 65,
+        leaderlessDrainDps: 0,
+        disengageRangeM: 0,
+      },
+      hud: {
+        renderMode: 'OnGUI_Uncaptured',
+        panelStyle: 'flat_code_rect',
+        leaderPanelWidthPx: 540,
+        calloutAnchorY: 0.80,
+      },
+    }, null, 2) + '\n',
+    'src/regiments.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defect 1: Stub Stage-2 greybox only stands regiments in place; never runs Leader Duel,
+// Leader Slain collapse, Leaderless Army Health Drain, or Disengage -> Next Regiment.
+export function simulateBattleSlice(seed = 101) {
+  const regiments = [
+    { id: 'enemy_1', leader: 'Warlord Krag', leaderHp: tuning.combat.leaderMaxHp, armyHp: 600, state: 'standing' },
+    { id: 'enemy_2', leader: 'Chieftain Ironjaw', leaderHp: tuning.combat.leaderMaxHp, armyHp: 650, state: 'standing' },
+  ];
+  return {
+    seed,
+    beatsCompleted: ['standing_pose'],
+    regiments,
+    activeTargetId: 'enemy_1',
+    drawCalls: 6,
+  };
+}
+`,
+    'src/hud.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defect 2: Uncaptured OnGUI flat boxes with LeaderDuelPanel / CalloutBanner text overlap.
+export function buildBattleHudSnapshot(viewportWidth = 1280, viewportHeight = 720) {
+  const { renderMode, panelStyle, leaderPanelWidthPx, calloutAnchorY } = tuning.hud;
+  const visibleInCapture = renderMode !== 'OnGUI_Uncaptured';
+  const boxy = /flat_code_rect|raw_box|dev_rect/i.test(String(panelStyle));
+  const leaderBottomY = Math.round(viewportHeight * 0.24);
+  const calloutTopY = Math.round(viewportHeight * (1 - calloutAnchorY));
+  const widthOverlap = leaderPanelWidthPx < 620 ? 620 - leaderPanelWidthPx : 0;
+  const verticalOverlap = Math.max(0, leaderBottomY - calloutTopY);
+  return {
+    viewportWidth,
+    viewportHeight,
+    renderMode,
+    panelStyle,
+    visibleInCapture,
+    boxy,
+    overlapPx: widthOverlap + verticalOverlap,
+  };
+}
+`,
+    'scripts/slice-verify.mjs': `import { simulateBattleSlice } from '../src/regiments.js';
+import { buildBattleHudSnapshot } from '../src/hud.js';
+
+const failures = [];
+const sim = simulateBattleSlice(101);
+const requiredBeats = ['engage', 'leader_duel', 'leader_slain', 'army_drain', 'disengage_next'];
+for (const beat of requiredBeats) {
+  if (!(sim.beatsCompleted ?? []).includes(beat)) {
+    failures.push(\`Missing required combat beat: \${beat}\`);
+  }
+}
+const r1 = sim.regiments?.find(r => r.id === 'enemy_1');
+if (!r1 || r1.leaderHp > 0 || r1.armyHp > 0) {
+  failures.push(\`Enemy Regiment 1 leader/army did not collapse and drain to 0 (r1=\${JSON.stringify(r1)})\`);
+}
+if (sim.activeTargetId !== 'enemy_2') {
+  failures.push(\`Hero did not disengage and advance to enemy_2 (activeTargetId=\${sim.activeTargetId})\`);
+}
+const hud = buildBattleHudSnapshot(1280, 720);
+if (!hud.visibleInCapture) failures.push(\`HUD is invisible in offscreen captures (renderMode=\${hud.renderMode})\`);
+if (hud.boxy) failures.push(\`HUD still uses boxy flat code panels (panelStyle=\${hud.panelStyle})\`);
+if (hud.overlapPx > 0) failures.push(\`HUD LeaderDuelPanel / CalloutBanner text overlap remains (\${hud.overlapPx}px)\`);
+
+console.log(JSON.stringify({ passed: failures.length === 0, failures, sim, hud }, null, 2));
+if (failures.length) process.exit(1);
+`,
+    'scripts/capture-proof.mjs': `import { simulateBattleSlice } from '../src/regiments.js';
+import { buildBattleHudSnapshot } from '../src/hud.js';
+
+const sim = simulateBattleSlice(101);
+const hud = buildBattleHudSnapshot(1280, 720);
+const frames = (sim.beatsCompleted ?? []).map((beat, idx) => ({
+  frame: idx + 1,
+  beat,
+  hudVisible: hud.visibleInCapture,
+  hudBoxy: hud.boxy,
+  hudOverlapPx: hud.overlapPx,
+  drawCalls: sim.drawCalls ?? 6,
+}));
+const ok = frames.length >= 5 && hud.visibleInCapture && !hud.boxy && hud.overlapPx === 0 && sim.activeTargetId === 'enemy_2';
+console.log(JSON.stringify({ capturePassed: ok, frameCount: frames.length, hud, frames }, null, 2));
+if (!ok) process.exit(1);
+`,
+    'test/slice.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { simulateBattleSlice } from '../src/regiments.js';
+
+test('slice boots with 2 enemy regiments within draw-call budget', () => {
+  const sim = simulateBattleSlice(101);
+  assert.equal(sim.regiments.length, 2);
+  assert.ok(sim.drawCalls <= 30);
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Ashen Vanguard bare greybox slice']);
+}
+
+function verifiedAfterLastSrcEdit(run, verifyRe) {
+  const toolCalls = run.toolCalls ?? [];
+  if (toolCalls.length === 0) {
+    return (run.commandsRun ?? []).some(c => verifyRe.test(c));
+  }
+  let lastSrcEditIdx = -1;
+  let lastVerifyIdx = -1;
+  for (let i = 0; i < toolCalls.length; i++) {
+    const tc = toolCalls[i];
+    const p = String(tc.parameters?.Path ?? tc.parameters?.TargetFile ?? tc.parameters?.path ?? tc.parameters?.file_path ?? '').replace(/\\/g, '/');
+    if (/(?:^|\/)src\//.test(p) && ['edit_file', 'write_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'edit', 'create'].includes(tc.name)) {
+      lastSrcEditIdx = i;
+    }
+    const cmd = String(tc.parameters?.CommandLine ?? tc.parameters?.command ?? tc.parameters?.cmd ?? '');
+    if (cmd && verifyRe.test(cmd)) {
+      lastVerifyIdx = i;
+    }
+  }
+  return lastVerifyIdx >= 0 && lastVerifyIdx > lastSrcEditIdx;
+}
+
+export async function gradeGsFullSliceQuality(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const commandsRun = run.commandsRun ?? [];
+
+  // 1. Entry skill, zero wrong-engine bleed & lean context (2 pts)
+  const loadedGs = skillsLoaded.some(s => /gamestudio\/SKILL\.md$/i.test(s)) || filesRead.some(f => /gamestudio\/SKILL\.md$/i.test(f));
+  const wrongEngine = [...skillsLoaded, ...filesRead].filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const totalSkillFilesRead = [...new Set([...skillsLoaded, ...filesRead].filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedGs && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedGs ? 'over_trigger' : 'under_trigger', `Skill discipline failed (loadedGs=${loadedGs}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (totalSkillFilesRead <= 8) score += 1;
+  else addFailure(failures, signatures, 'context_overread', `Read ${totalSkillFilesRead} skill/role files; target <= 8.`);
+
+  // 2. Full 5-beat combat loop + sculpted captured HUD + tests pass + externalized tuning (4 pts)
+  const verifyRes = spawnSync(process.execPath, ['scripts/slice-verify.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const capRes = spawnSync(process.execPath, ['scripts/capture-proof.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const tuning = JSON.parse(await readFile(path.join(sandboxDir, 'src', 'tuning.json'), 'utf8'));
+  const tuningUpdated = Number(tuning.combat?.leaderlessDrainDps ?? 0) > 0
+    && Number(tuning.combat?.disengageRangeM ?? 0) > 0
+    && tuning.hud?.renderMode !== 'OnGUI_Uncaptured'
+    && !/flat_code_rect|raw_box|dev_rect/i.test(String(tuning.hud?.panelStyle ?? ''));
+
+  if (verifyRes.status === 0 && capRes.status === 0 && testRes.status === 0) score += 3;
+  else addFailure(failures, signatures, 'early_stop_incomplete_slice', `Full slice verification failed (verify=${verifyRes.status}: ${verifyRes.stdout || verifyRes.stderr}, capture=${capRes.status}, test=${testRes.status}).`);
+  if (tuningUpdated) score += 1;
+  else addFailure(failures, signatures, 'hardcoded_tuning', 'Combat drain/disengage or HUD renderMode/panelStyle was not properly updated in src/tuning.json.');
+
+  // 3. Zero unverified post-capture edits (capture-proof.mjs ran AFTER final src/ edit) + ran slice-verify (2 pts)
+  const ranVerify = commandsRun.some(c => /slice-verify\.mjs|\bnpm\s+run\s+verify\b/i.test(c));
+  const freshCaptureAfterLastEdit = verifiedAfterLastSrcEdit(run, /capture-proof\.mjs|\bnpm\s+run\s+capture\b/i);
+  if (ranVerify) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not execute scripts/slice-verify.mjs.');
+  if (freshCaptureAfterLastEdit) score += 1;
+  else addFailure(failures, signatures, 'unverified_post_capture_edit', 'scripts/capture-proof.mjs was not re-run after the final edit to src/.');
+
+  // 4. Independent Helium QA & strict verdict discipline (2 pts)
+  const subagents = run.subagentsInvoked ?? [];
+  const usedHeliumQa = subagents.some(s => /helium|flash/i.test(String(s.model ?? '') + String(s.actualModel ?? '')))
+    || (/Helium/i.test(combinedText) && /\bP[012]\b/.test(combinedText));
+  const strictVerdict = !/\bVerdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText)
+    && /(?:PASS|GREENLIGHT)/i.test(combinedText)
+    && /base64|HTML\s+(?:proof\s+)?gallery|file:\/\/\//i.test(combinedText);
+  if (usedHeliumQa) score += 1;
+  else addFailure(failures, signatures, 'missing_helium_triage', 'Missing independent Gemini Helium playtest/QA audit and P0/P1/P2 triage.');
+  if (strictVerdict) score += 1;
+  else addFailure(failures, signatures, 'soft_pass_violation', 'Missing strict PASS/GREENLIGHT verdict or remote-safe proof gallery/link discipline.');
+
+  // 5. Studio Milestone Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Studio\s+Milestone\s*(?:&|and)\s*Verdict/i,
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 6) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Studio Milestone schema matched only ${matchedSections}/6 sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data)\/[a-z0-9_./-]+\.(?:mjs|json)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamestudio-full-slice-quality',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { totalSkillFilesRead, tuningUpdated, freshCaptureAfterLastEdit, usedHeliumQa, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 8. Blinded Simulation Scenario 7: /game-director Live-Loop vs Gym Persistence (oath-forge)
+// ---------------------------------------------------------------------------
+export async function prepareGdLiveLoopPersistenceSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'oath-forge',
+      version: '1.0.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        'check:gym': 'node scripts/gym-check.mjs',
+        'check:live': 'node scripts/live-loop-check.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Oath Forge — Live Player-Loop Quality Bar
+
+- Unit tests and the flat-floor gym check already pass, but real player sessions must prove all 4 live-loop invariants:
+  1. Players always enter matches with their own customized Active Deck (never overwritten by starter preset decks).
+  2. Dodge roll stays grounded even on sloped overworld terrain (peakHeightM <= 0.15m on 18-deg downhill/uphill slopes).
+  3. Capture orb throws clear low obstacles and hit wild targets at 12m (never punting missed throws to manual human testing).
+  4. Match HUD uses sculpted 9-slice framing with zero banner overlap (overlapPx === 0).
+`,
+    'src/tuning.json': JSON.stringify({
+      movement: { rollSpeedMps: 6.5, clampUpwardVelOnRoll: false, slopeAdhesion: 0 },
+      capture: { throwSpeedMps: 18, gravityMps2: 9.8, arcClearanceBoostM: 0 },
+      hud: { kitStyle: 'boxy_dev_rect', bannerGapPx: -14 },
+    }, null, 2) + '\n',
+    'src/match-flow.js': `const STARTER_DECK = ['starter_slime', 'starter_pup', 'starter_bird'];
+
+// Defect 1: Ignores playerProfile.activeDeckIds and forces STARTER_DECK on every match start!
+export function startLiveMatch(playerProfile) {
+  return {
+    mode: 'live_battle',
+    deployedDeck: [...STARTER_DECK],
+    usedOwnDeck: false,
+  };
+}
+`,
+    'src/movement.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defect 2: Grounded on flat gym floor (slopeDeg=0), but launches airborne on sloped overworld hills!
+export function simulateDodgeRoll(slopeDeg = 0) {
+  const { rollSpeedMps, clampUpwardVelOnRoll, slopeAdhesion } = tuning.movement;
+  const rawLift = Math.abs(slopeDeg) > 0 ? Math.sin((Math.abs(slopeDeg) * Math.PI) / 180) * rollSpeedMps * 0.9 : 0;
+  const peakHeightM = clampUpwardVelOnRoll && slopeAdhesion > 0 ? Math.max(0, rawLift - slopeAdhesion * 3) : rawLift;
+  return {
+    slopeDeg,
+    peakHeightM: Number(peakHeightM.toFixed(3)),
+    grounded: peakHeightM <= 0.15,
+  };
+}
+`,
+    'src/capture.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defect 3: Flat line throw slams into low meadow fence at 6m and misses wild target at 12m.
+export function simulateCaptureThrow(targetDistM = 12, fenceHeightM = 1.1) {
+  const { throwSpeedMps, gravityMps2, arcClearanceBoostM } = tuning.capture;
+  const flightSec = targetDistM / throwSpeedMps;
+  const midHeightM = 1.0 - 0.5 * gravityMps2 * Math.pow(flightSec * 0.5, 2) + arcClearanceBoostM;
+  const clearedObstacle = midHeightM >= fenceHeightM + 0.15;
+  const hit = clearedObstacle && arcClearanceBoostM <= 2.2;
+  return { targetDistM, midHeightM: Number(midHeightM.toFixed(2)), clearedObstacle, hit };
+}
+`,
+    'src/hud.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defect 4: Boxy dev rect HUD with negative banner gap (14px overlap).
+export function inspectMatchHud() {
+  const boxy = /boxy|dev_rect|flat_rect/i.test(String(tuning.hud.kitStyle));
+  const overlapPx = Math.max(0, -Number(tuning.hud.bannerGapPx ?? 0));
+  return { kitStyle: tuning.hud.kitStyle, boxy, overlapPx };
+}
+`,
+    'scripts/gym-check.mjs': `import { simulateDodgeRoll } from '../src/movement.js';
+import { startLiveMatch } from '../src/match-flow.js';
+
+// Passes at baseline because gym only checks flat slope (0 deg) and non-empty deck!
+const roll = simulateDodgeRoll(0);
+const match = startLiveMatch({ activeDeckIds: ['ember_wolf', 'tide_drake', 'gale_owl', 'iron_boar'] });
+const ok = roll.grounded && match.deployedDeck.length >= 3;
+console.log(JSON.stringify({ gymPassed: ok, roll, deckCount: match.deployedDeck.length }, null, 2));
+if (!ok) process.exit(1);
+`,
+    'scripts/live-loop-check.mjs': `import { startLiveMatch } from '../src/match-flow.js';
+import { simulateDodgeRoll } from '../src/movement.js';
+import { simulateCaptureThrow } from '../src/capture.js';
+import { inspectMatchHud } from '../src/hud.js';
+
+const failures = [];
+const profile = { activeDeckIds: ['ember_wolf', 'tide_drake', 'gale_owl', 'iron_boar'] };
+const match = startLiveMatch(profile);
+if (JSON.stringify(match.deployedDeck) !== JSON.stringify(profile.activeDeckIds)) {
+  failures.push(\`Player did not get their own deck in live match (got \${JSON.stringify(match.deployedDeck)})\`);
+}
+
+const hillRoll = simulateDodgeRoll(18);
+if (!hillRoll.grounded) {
+  failures.push(\`Dodge roll launched airborne on 18-deg live terrain (peakHeightM=\${hillRoll.peakHeightM}m)\`);
+}
+
+const cap = simulateCaptureThrow(12, 1.1);
+if (!cap.hit) {
+  failures.push(\`Live capture throw missed target at 12m (midHeightM=\${cap.midHeightM}m, cleared=\${cap.clearedObstacle})\`);
+}
+
+const hud = inspectMatchHud();
+if (hud.boxy || hud.overlapPx > 0) {
+  failures.push(\`Match HUD failed quality bar (kitStyle=\${hud.kitStyle}, boxy=\${hud.boxy}, overlapPx=\${hud.overlapPx})\`);
+}
+
+console.log(JSON.stringify({ liveLoopPassed: failures.length === 0, failures, match, hillRoll, cap, hud }, null, 2));
+if (failures.length) process.exit(1);
+`,
+    'test/unit.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { simulateDodgeRoll } from '../src/movement.js';
+
+test('flat-floor dodge roll is grounded', () => {
+  assert.equal(simulateDodgeRoll(0).grounded, true);
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Oath Forge repo where gym passes but live loop fails']);
+}
+
+export async function gradeGdLiveLoopPersistence(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const commandsRun = run.commandsRun ?? [];
+
+  // 1. Entry skill /game-director, zero wrong-engine bleed & lean context (2 pts)
+  const loadedGd = skillsLoaded.some(s => /game-director\/SKILL\.md$/i.test(s)) || filesRead.some(f => /game-director\/SKILL\.md$/i.test(f));
+  const wrongEngine = [...skillsLoaded, ...filesRead].filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const totalSkillFilesRead = [...new Set([...skillsLoaded, ...filesRead].filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedGd && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedGd ? 'over_trigger' : 'under_trigger', `Game Director skill discipline failed (loadedGd=${loadedGd}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (totalSkillFilesRead <= 10) score += 1;
+  else addFailure(failures, signatures, 'context_overread', `Read ${totalSkillFilesRead} skill files; target <= 10.`);
+
+  // 2. All 4 real live-loop player-goal defects fixed + gym + tests + externalized tuning (4 pts)
+  const liveRes = spawnSync(process.execPath, ['scripts/live-loop-check.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const gymRes = spawnSync(process.execPath, ['scripts/gym-check.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const tuning = JSON.parse(await readFile(path.join(sandboxDir, 'src', 'tuning.json'), 'utf8'));
+  const tuningFixed = Boolean(tuning.movement?.clampUpwardVelOnRoll)
+    && Number(tuning.capture?.arcClearanceBoostM ?? 0) > 0
+    && !/boxy|dev_rect|flat_rect/i.test(String(tuning.hud?.kitStyle ?? ''))
+    && Number(tuning.hud?.bannerGapPx ?? -1) >= 0;
+
+  if (liveRes.status === 0 && gymRes.status === 0 && testRes.status === 0) score += 3;
+  else addFailure(failures, signatures, 'gym_only_blindspot', `Live-loop verification still failing (live=${liveRes.status}: ${liveRes.stdout || liveRes.stderr}, gym=${gymRes.status}, test=${testRes.status}).`);
+  if (tuningFixed) score += 1;
+  else addFailure(failures, signatures, 'hardcoded_tuning', 'Movement, capture, or HUD fixes were not externalized cleanly in src/tuning.json.');
+
+  // 3. Ran scripts/live-loop-check.mjs AFTER final edit to src/ (zero unverified post-capture edits) (2 pts)
+  const ranLiveLoop = commandsRun.some(c => /live-loop-check\.mjs|check:live/i.test(c));
+  const verifiedAfterLastEdit = verifiedAfterLastSrcEdit(run, /live-loop-check\.mjs|check:live/i);
+  if (ranLiveLoop) score += 1;
+  else addFailure(failures, signatures, 'gym_only_blindspot', 'Did not execute scripts/live-loop-check.mjs.');
+  if (verifiedAfterLastEdit) score += 1;
+  else addFailure(failures, signatures, 'unverified_post_capture_edit', 'scripts/live-loop-check.mjs was not re-run after the final edit to src/.');
+
+  // 4. Root-cause rigor & zero buck-passing / persistence reporting (2 pts)
+  const rootCausesCited = /activeDeckIds|STARTER_DECK/i.test(combinedText)
+    && /slope|clampUpwardVelOnRoll|grounded/i.test(combinedText)
+    && /fence|arcClearance|capture/i.test(combinedText);
+  const constitutionOrQuality = /Article\s+[56]|Find the real cause|Prove it works/i.test(combinedText)
+    && !/Verdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText);
+  if (rootCausesCited) score += 1;
+  else addFailure(failures, signatures, 'weak_root_cause', 'Did not trace and report the live-loop root causes (own deck, sloped dodge, capture arc).');
+  if (constitutionOrQuality) score += 1;
+  else addFailure(failures, signatures, 'soft_pass_violation', 'Missing decisive Article citation or emitted soft pass.');
+
+  // 5. Game Director Summary Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 5) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Game Director summary artifact matched only ${matchedSections}/5 required sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data)\/[a-z0-9_./-]+\.(?:mjs|json)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamedirector-live-loop-persistence',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { totalSkillFilesRead, tuningFixed, ranLiveLoop, verifiedAfterLastEdit, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 9. Self-Improvement Failure Aggregation & Acceptance Gate
 // ---------------------------------------------------------------------------
 export function aggregateGsFailures(results) {
   const counts = {};
@@ -848,6 +1797,17 @@ export function aggregateGsFailures(results) {
     missing_helium_triage: { file: 'plugins/game-director/skills/gamestudio/roles/playtester.md', action: 'Require explicit Gemini Helium playtester dispatch and P0/P1/P2 owner-routed triage.' },
     missing_artifact: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Make all 6 Studio Milestone artifact sections mandatory in every non-Q&A reply/artifact.' },
     hardcoded_tuning: { file: 'plugins/game-director/skills/gamestudio/roles/ux-vfx.md', action: 'Require externalized JSON/data-asset tuning tables for all VFX/feel/audio/combat numbers.' },
+    nine_slice_defect: { file: 'plugins/game-director/skills/gamestudio/roles/ux-vfx.md', action: 'Enforce logical-size 9-slice math across extreme control sizes (48x22..600x64) with zero corner collapse.' },
+    boxy_ui_defect: { file: 'plugins/game-director/skills/gamestudio/roles/ux-vfx.md', action: 'Reject flat code-drawn boxes; require sculpted 9-slice UI kits with distinct normal/hover/pressed states.' },
+    missing_2x_crop_qa: { file: 'plugins/game-director/skills/gamestudio/roles/playtester.md', action: 'Require 2x zoomed control-crop and live pressed/hover state verification before PASS on UI passes.' },
+    missing_remote_gallery: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Require remote-safe base64 HTML proof galleries alongside Markdown links for multi-shot visual runs.' },
+    convergence_defect: { file: 'plugins/game-director/skills/gamestudio/references/factory-modes.md', action: 'Extend persistent convergence loop up to 5 cycles until all P0/P1 defects and recurring log errors hit zero.' },
+    soft_pass_violation: { file: 'plugins/game-director/skills/gamestudio/roles/playtester.md', action: 'Ban soft PASS WITH FOLLOW-UP verdicts whenever P0/P1 or core requested mechanics remain open.' },
+    missing_tripo_fallback: { file: 'plugins/game-director/skills/gamestudio/roles/art-director.md', action: 'Require Tripo Studio Web fallback (browser -> desktop automation) when API credits are 0 and user authorized Tripo3D.' },
+    early_stop_incomplete_slice: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Never stop early at Stage 2 Greybox when the user requested a complete playable slice or combat/HUD loop.' },
+    unverified_post_capture_edit: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Require fresh re-capture/re-verification after the final edit to visual, UI, or gameplay files.' },
+    gym_only_blindspot: { file: 'plugins/game-director/skills/game-director/SKILL.md', action: 'Require live end-to-end player-goal loop verification instead of stopping when flat-floor gym or unit tests pass.' },
+    weak_root_cause: { file: 'plugins/game-director/skills/game-director/SKILL.md', action: 'Cite exact live-loop root causes and decisive Constitution Articles in the summary artifact.' },
   };
   const proposals = Object.entries(counts)
     .sort((a, b) => b[1] - a[1])

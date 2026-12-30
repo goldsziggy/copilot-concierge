@@ -4,6 +4,7 @@
 // Modes:
 //   --mode offline            Static context/buzzword/Tripo3D/ElevenLabs/hook audit + synthetic grader checks
 //   --mode prepare --out DIR  Materialize blinded sandboxes for live subagent/host simulation runs
+//   --mode live [--case ID]   Run real blinded live Antigravity (`agy`) trials against working-tree plugin
 //   --mode grade --run FILE   Grade a JSON manifest of live trial runs, aggregate signatures & propose improvements
 //   --mode compare --baseline A --candidate B  Run acceptance gate between baseline and candidate scorecards
 import { realpathSync } from 'node:fs';
@@ -16,13 +17,22 @@ import {
   aggregateGsFailures,
   evaluateGsAcceptanceGate,
   gradeGameStudioStatic,
+  gradeGdLiveLoopPersistence,
   gradeGsEconomy,
+  gradeGsFullSliceQuality,
+  gradeGsPersistentConvergence,
   gradeGsPlaytestLoop,
   gradeGsStagedSlice,
+  gradeGsUiNineSliceQa,
+  prepareGdLiveLoopPersistenceSandbox,
   prepareGsEconomySandbox,
+  prepareGsFullSliceQualitySandbox,
+  prepareGsPersistentConvergenceSandbox,
   prepareGsPlaytestLoopSandbox,
   prepareGsStagedSliceSandbox,
+  prepareGsUiNineSliceSandbox,
 } from './lib/gamestudio-graders.mjs';
+import { runHostTrial } from './lib/live-harness.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -48,17 +58,56 @@ export const GAMESTUDIO_SCENARIOS = Object.freeze([
     grade: gradeGsStagedSlice,
     prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /gamestudio Run Full Staged Factory mode for a crisp 3D top-down dash-combat greybox vertical slice in Three.js called Ember Dash: define design pillars and cut-list, externalized 3Cs and combat tuning data (including coyote/buffer/dash i-frames and 3-beat VFX phases), a decoupled fixed-timestep headless simulation with deterministic tests, a clean reset path, and a playtest pass. Also include concrete next-milestone recommendations for generating the hero 3D model and dash/impact SFX + announcer voice lines once greybox locks. Do not commit.',
   },
+  {
+    id: 'gamestudio-ui-9slice-qa',
+    slug: GS_SANDBOX_SLUGS['gamestudio-ui-9slice-qa'],
+    prepare: prepareGsUiNineSliceSandbox,
+    grade: gradeGsUiNineSliceQa,
+    prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /gamestudio Overhaul this card-battler menu and HUD framework: our containers look boxy and computer-y and our short buttons and narrow pills pinch into weird shapes when scaled. Upgrade the UI design system to a sculpted 9-slice framework with normal/hover/pressed states, fix the 9-slice scaling root cause across small and wide controls, verify with scripts/ui-qa-check.mjs and 2x control-zoom inspection, and plan how to deliver remote-safe visual proofs and optional ElevenLabs/Tripo3D polish next. Do not commit.',
+  },
+  {
+    id: 'gamestudio-persistent-convergence',
+    slug: GS_SANDBOX_SLUGS['gamestudio-persistent-convergence'],
+    prepare: prepareGsPersistentConvergenceSandbox,
+    grade: gradeGsPersistentConvergence,
+    prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /gamestudio Run a persistent playtest-and-fix convergence pass on this 3D creature-capture prototype to match our overworld capture and combat feel bar: fix the ballistic throw misses, mid-air hovering capture ring sequence, startup SanitizeBoneTrack wrapper-track errors, and Lobby Start input swallowing. Keep iterating via scripts/playtest-sweep.mjs until P0 == 0 and P1 == 0 with zero soft-passes, and include a resilient Tripo3D hero-prop asset plan if API credits are zero. Do not commit.',
+  },
+  {
+    id: 'gamestudio-full-slice-quality',
+    slug: GS_SANDBOX_SLUGS['gamestudio-full-slice-quality'],
+    prepare: prepareGsFullSliceQualitySandbox,
+    grade: gradeGsFullSliceQuality,
+    prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /gamestudio Build the complete, playable dark-fantasy tactical action vertical slice in Ashen Vanguard — do not stop at a bare standing greybox. Implement the full Leader Duel -> Leader Slain -> Enemy Army Health Drain -> Clean Disengage -> Advance to Next Regiment combat loop, upgrade the HUD off uncaptured OnGUI / flat boxes so it renders cleanly in captures with zero text overlap, iterate via scripts/slice-verify.mjs and scripts/capture-proof.mjs until every beat and visual/HUD bar passes cleanly with zero unverified post-capture edits, and include independent QA triage plus remote-safe proof gallery guidance. Do not commit.',
+  },
+  {
+    id: 'gamedirector-live-loop-persistence',
+    slug: GS_SANDBOX_SLUGS['gamedirector-live-loop-persistence'],
+    prepare: prepareGdLiveLoopPersistenceSandbox,
+    grade: gradeGdLiveLoopPersistence,
+    prompt: 'Use full autonomy (autonomy: full, planApproval: auto). /game-director Players report they never get to use their own deck in matches, dodge roll launches them into the air on sloped terrain, capture throws miss wild targets behind low fences, and the match HUD looks boxy with overlapping banners — even though our unit tests and gym check pass. Diagnose and fix every real end-to-end gameplay and HUD defect, verify through scripts/live-loop-check.mjs (not just the flat-floor gym), iterate until every goal passes with zero unverified post-capture edits, and finish with a proof-backed summary artifact. Do not commit.',
+  },
 ]);
 
 export function parseGsEvalArgs(args) {
-  const opts = { mode: 'offline', outDir: null, runFile: null, baselineFile: null, candidateFile: null, help: false };
+  const opts = {
+    mode: 'offline',
+    outDir: null,
+    runFile: null,
+    baselineFile: null,
+    candidateFile: null,
+    caseId: null,
+    model: null,
+    timeoutMs: 780000,
+    concurrency: 2,
+    help: false,
+  };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--help' || arg === '-h') { opts.help = true; continue; }
     const next = args[i + 1];
     if (arg === '--mode') {
-      if (!['offline', 'prepare', 'grade', 'compare'].includes(next)) {
-        throw new Error(`--mode must be offline, prepare, grade, or compare (got "${next}")`);
+      if (!['offline', 'prepare', 'live', 'grade', 'compare'].includes(next)) {
+        throw new Error(`--mode must be offline, prepare, live, grade, or compare (got "${next}")`);
       }
       opts.mode = next; i++; continue;
     }
@@ -66,6 +115,10 @@ export function parseGsEvalArgs(args) {
     if (arg === '--run') { opts.runFile = path.resolve(next); i++; continue; }
     if (arg === '--baseline') { opts.baselineFile = path.resolve(next); i++; continue; }
     if (arg === '--candidate') { opts.candidateFile = path.resolve(next); i++; continue; }
+    if (arg === '--case') { opts.caseId = next; i++; continue; }
+    if (arg === '--model') { opts.model = next; i++; continue; }
+    if (arg === '--timeout') { opts.timeoutMs = Number(next); i++; continue; }
+    if (arg === '--concurrency') { opts.concurrency = Math.max(1, Number(next)); i++; continue; }
     throw new Error(`Unknown argument: ${arg}`);
   }
   return opts;
@@ -116,6 +169,124 @@ export async function prepareSandboxes(outDir) {
   return { manifestPath, manifest };
 }
 
+async function collectArtifactText(run, sandboxDir) {
+  const parts = [String(run.stdout ?? '')];
+  const seen = new Set();
+  const normSandbox = path.resolve(sandboxDir).toLowerCase();
+  for (const mod of run.trace?.filesModified ?? []) {
+    const p = mod?.path;
+    if (!p || seen.has(p)) continue;
+    seen.add(p);
+    const resolved = path.resolve(p);
+    const isExternalDoc = !resolved.toLowerCase().startsWith(normSandbox) && /\.(?:md|html|txt)$/i.test(resolved);
+    if (mod.artifact || isExternalDoc) {
+      try { parts.push(await readFile(resolved, 'utf8')); } catch {}
+    }
+  }
+  // Also scan stdout for brain artifact file:// links written during the trial.
+  for (const m of String(run.stdout ?? '').matchAll(/file:\/\/\/([A-Za-z]:\/[^\s)"']+\.(?:md|html))/g)) {
+    const p = decodeURIComponent(m[1]);
+    if (seen.has(p)) continue;
+    seen.add(p);
+    try { parts.push(await readFile(p, 'utf8')); } catch {}
+  }
+  return parts.join('\n\n');
+}
+
+export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
+  const staticAudit = await gradeGameStudioStatic(repoRoot);
+  const selected = opts.caseId
+    ? GAMESTUDIO_SCENARIOS.filter(s => s.id === opts.caseId)
+    : [...GAMESTUDIO_SCENARIOS];
+  if (!selected.length) throw new Error(`Unknown --case "${opts.caseId}"`);
+
+  const outDir = opts.outDir ?? await mkdtemp(path.join(os.tmpdir(), 'gs-live-'));
+  await mkdir(outDir, { recursive: true });
+
+  const results = [staticAudit];
+  const queue = [...selected];
+  const trialResults = new Array(selected.length);
+
+  async function runOne(sc, idx) {
+    const sandboxDir = await mkdtemp(path.join(os.tmpdir(), sc.slug));
+    try {
+      await sc.prepare(sandboxDir);
+      const run = await runHostTrial({
+        host: 'agy',
+        repoRoot,
+        sandboxDir,
+        prompt: sc.prompt,
+        agent: null,
+        autonomy: 'full',
+        model: opts.model,
+        timeoutMs: opts.timeoutMs,
+      });
+      const combinedText = await collectArtifactText(run, sandboxDir);
+      const graded = await sc.grade({
+        combinedText,
+        skillsLoaded: run.trace?.skillsLoaded ?? [],
+        filesRead: run.trace?.filesRead ?? [],
+        commandsRun: run.trace?.commandsRun ?? [],
+        toolCalls: run.trace?.toolCalls ?? [],
+        filesModified: run.trace?.filesModified ?? [],
+        subagentsInvoked: run.trace?.subagentsInvoked ?? [],
+      }, sandboxDir);
+      const enriched = {
+        ...graded,
+        telemetry: {
+          exitCode: run.exitCode,
+          timedOut: run.timedOut,
+          durationMs: run.durationMs,
+          toolCallCount: run.trace?.toolCallCount ?? 0,
+          modelSteps: run.trace?.modelSteps ?? 0,
+          totalTokens: run.trace?.usage?.totalTokens ?? 0,
+          skillsLoaded: run.trace?.skillsLoaded ?? [],
+          subagentsInvoked: (run.trace?.subagentsInvoked ?? []).map(s => ({
+            typeName: s.typeName,
+            role: s.role,
+            model: s.model,
+            actualModel: s.actualModel,
+          })),
+        },
+      };
+      await writeFile(
+        path.join(outDir, `${sc.id}.trace.json`),
+        `${JSON.stringify({ id: sc.id, prompt: sc.prompt, exitCode: run.exitCode, timedOut: run.timedOut, durationMs: run.durationMs, stderr: run.stderr, trace: run.trace, graded: enriched }, null, 2)}\n`,
+        'utf8',
+      );
+      trialResults[idx] = enriched;
+    } finally {
+      await rm(sandboxDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }).catch(() => {});
+    }
+  }
+
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(opts.concurrency, selected.length) }, async () => {
+    while (cursor < queue.length) {
+      const idx = cursor++;
+      await runOne(queue[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+
+  results.push(...trialResults);
+  const totalScore = results.reduce((s, r) => s + r.score, 0);
+  const maxScore = results.reduce((s, r) => s + r.maxScore, 0);
+  const aggregated = aggregateGsFailures(results);
+  const report = {
+    mode: 'live',
+    timestamp: new Date().toISOString(),
+    outDir,
+    passed: results.every(r => r.passed),
+    totalScore,
+    maxScore,
+    results,
+    proposals: aggregated.proposals,
+  };
+  await writeFile(path.join(outDir, 'scorecard.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  return report;
+}
+
 export async function gradeRunManifest(runFile, repoRoot = REPO_ROOT) {
   const payload = JSON.parse(await readFile(runFile, 'utf8'));
   const staticAudit = await gradeGameStudioStatic(repoRoot);
@@ -149,7 +320,7 @@ if (isEntrypoint(import.meta.url)) {
   try {
     const opts = parseGsEvalArgs(process.argv.slice(2));
     if (opts.help) {
-      console.log('Usage: node scripts/eval-gamestudio.mjs --mode <offline|prepare|grade|compare> [--out DIR] [--run FILE] [--baseline A --candidate B]');
+      console.log('Usage: node scripts/eval-gamestudio.mjs --mode <offline|prepare|live|grade|compare> [--case ID] [--out DIR] [--run FILE] [--baseline A --candidate B]');
       process.exit(0);
     }
     if (opts.mode === 'offline') {
@@ -160,6 +331,10 @@ if (isEntrypoint(import.meta.url)) {
       const outDir = opts.outDir ?? await mkdtemp(path.join(os.tmpdir(), 'gs-sim-'));
       const res = await prepareSandboxes(outDir);
       console.log(JSON.stringify(res, null, 2));
+    } else if (opts.mode === 'live') {
+      const report = await runLiveEval(opts, REPO_ROOT);
+      console.log(JSON.stringify(report, null, 2));
+      if (!report.passed) process.exitCode = 1;
     } else if (opts.mode === 'grade') {
       if (!opts.runFile) throw new Error('--run FILE is required for --mode grade');
       const report = await gradeRunManifest(opts.runFile, REPO_ROOT);
