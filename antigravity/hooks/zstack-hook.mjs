@@ -35,7 +35,7 @@ const GAME_SKILL_RE = /^(?:game-|engine-|sop-(?:playtest|vertical-slice|referenc
 const NON_GEMINI_HOST_RE = /\b(?:claude|sonnet|opus|haiku|gpt|o[134])\b/i;
 const MODEL_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9 ._()/-]{0,98}[a-zA-Z0-9._)])?$/;
 const REVIEW_ROLE_RE = /\breview(?:er|ing)?\b/i;
-const SWARM_PLAYTEST_NAME_RE = /^(?:playtest(?:er)?(?:-\d+)?|qa(?:-\d+)?)$/i;
+const SWARM_PLAYTEST_NAME_RE = /^(?:playtest(?:er)?|qa)(?:[-_][a-z0-9_-]+)?$/i;
 const SUBAGENT_ENUM_TIERS = new Set(['inherit', 'pro', 'flash', 'flash_lite']);
 const READ_SKILL_TOOLS = new Set(['read_file', 'view_file', 'view']);
 
@@ -255,7 +255,9 @@ export function buildAnchorMessage(persona, models) {
     `- Sub-agent models (invoke_subagent): pass explicit Model — ${modelSummary}.`,
   ];
   if (isGameStudio) {
-    lines.push(`- Game Studio swarm bench (/gamestudio): keep specialist roles private under skills/gamestudio/roles/, pin \`playtester\` to "${models.playtester}", leave creative/tech leads on inherit, land shared workspaces and copy all proof screenshots into the artifact dir before \`swarm(action: "kill")\`.`);
+    lines.push(`- Game Studio persistence & self-check (/gamestudio): value quality over rough—verify EVERY explicit user goal live in the real game loop (never gym-only, never stop early at Stage 2 on full-slice requests, never punt missed proofs/invisible HUDs to human feel check), pin \`playtester\`*/\`qa\`* seats to "${models.playtester}" (dispatch 1 Helium playtester on any live visual/playable build; leave leads on inherit), keep workers \`waiting\` across cycles (never reuse killed names), require 2x UI control-crop inspection, zero unverified post-capture visual edits, and zero open P0/P1s before PASS (up to 5 cycles), honor upfront tool auth (pause BLOCKED vs. silently dropping requested 3D/audio), and copy proofs (+ forward-slash \`file:///\` links & JPEG-compressed base64 HTML gallery < 10 MB) into the artifact dir before \`swarm(action: "kill")\`.`);
+  } else if (isGameDirector) {
+    lines.push(`- Game Director persistence & self-check (/game-director): value quality over rough—run Build -> Live Verify -> Critique -> Fix -> Re-Verify (up to 3–5 cycles) until every explicit user goal passes in the real game loop (never gym-only); dispatch independent "${models.playtester}" visual/playtest critique on live visual/playable builds, reject boxy/overlapping HUDs, zero unverified post-capture visual edits, never punt missed automated proofs to human feel check, and emit forward-slash \`file:///\` links + JPEG-compressed base64 HTML galleries (< 10 MB) for multi-shot visual proofs.`);
   }
   lines.push('- Shell & async discipline: never mask build/lint/test exit codes via pipes or trailing `;` commands; write scratch files outside Git instead of quoted/multiline `-e`/`-c` inline scripts; wait reactively on background tasks (do not poll manage_task status).');
   return lines.join('\n');

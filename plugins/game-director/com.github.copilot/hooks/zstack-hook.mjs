@@ -38,12 +38,16 @@ export function buildCopilotAnchor(persona) {
     : isGameDirector
       ? '## Changes, ## Proof (checks + telemetry + before/after embeds), ## Playtest & feel check, ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)'
       : '## Changes, ## Proof (checks + before/after embeds), ## Decided for you, ## Gaps & uncertainty, ## Next steps (max 3)';
-  return [
+  const lines = [
     `[zstack tenet anchor: active persona=${persona}]`,
     '- Constitution (11 Articles): 1 KISS, 2 Design as if always there, 3 Model the domain, 4 Safe to run twice, 5 Find the real cause, 6 Prove it works, 7 One system at a time, 8 Choose for the user, 9 Build the lever, 10 Guard attention, 11 Enough then stop.',
     `- Beyond the fast path, finish with a Markdown summary artifact outside Git covering: ${sections}.`,
     '- Sub-agent models (`task`): default `auto` for research/browser/reviewer/playtester; omit `model` (`inherit`) for worker unless overridden in `.zstack/config.json`. Never pipe away build/test exit codes.',
-  ].join('\n');
+  ];
+  if (isGameStudio || isGameDirector) {
+    lines.push('- Quality-over-rough persistence & self-check: verify every explicit user goal live in the real game loop (never gym-only or early Stage 2 handback), iterate Critique -> Fix -> Re-Verify (3–5 cycles) with independent visual/playtest review on playable builds, never leave unverified post-capture visual edits or punt missed proofs to human feel check.');
+  }
+  return lines.join('\n');
 }
 
 export function handleCopilotHookEvent(payload, { stateDir } = {}) {

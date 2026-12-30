@@ -19,6 +19,7 @@ Put durable systems and tuning contracts in clean C++, respect the binary `.uass
 - **Reflection & GC safety (Article 5):** Mark every UObject pointer field with `UPROPERTY()` (prefer `TObjectPtr<T>` for owned references and `TWeakObjectPtr<T>` for non-owning observers); guard validity with `IsValid(...)`; clear timers (`FTimerHandle`) and unbind delegates in `EndPlay`/`Deinitialize` (Article 4).
 - **Tick & compile hygiene (Article 1, Article 11):** Disable `PrimaryActorTick.bCanEverTick = false` unless per-frame ticking is genuinely needed—prefer timers, Enhanced Input triggers or delegates. Forward-declare types in `.h` headers and keep `#include`s minimal in `Public/` headers to avoid rebuild cascades (check impact with `scout`'s `repomap.mjs blast <header>`).
 - **Module dependencies:** Keep `*.Build.cs` `PublicDependencyModuleNames` / `PrivateDependencyModuleNames` minimal and explicit; do not add unused engine modules.
+- **Slate UI 9-slice scaling trap:** `ESlateBrushDrawType::Box` computes 9-slice corner margins from the raw texture's `ActualSize` rather than logical `Brush->ImageSize`, which collapses short buttons and narrow pills into pinched diamond/football shapes. When rendering high-DPI `@2x` sculpted UI sprites at compact widget sizes, render pixel-exact 9-quad UV subregions (or appropriately scaled source slices) and verify with 2x zoomed crops.
 
 ## Verification & proof loop (Article 6)
 

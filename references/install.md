@@ -15,11 +15,11 @@ copilot plugin install ziggy@zstack
 
 App: open **Customize → Plugins**, add `goldsziggy/zstack` as a marketplace, and install **ziggy**. Restart the app if a CLI installation does not appear.
 
-Pin a specific release with `goldsziggy/zstack#v2.5.0`.
+Pin a specific release with `goldsziggy/zstack#v2.6.0`.
 
 ### From a local copy or release ZIP
 
-Extract `ziggy-2.5.0.zip` or clone the repository, then register the folder:
+Extract `ziggy-2.6.0.zip` or clone the repository, then register the folder:
 
 ```sh
 copilot plugin marketplace add /path/to/zstack
@@ -91,7 +91,7 @@ agy plugin validate --strict /path/to/zstack/antigravity
 agy plugin install /path/to/zstack/antigravity
 ```
 
-Or extract `ziggy-antigravity-2.5.0.zip` (or the unified `zstack-antigravity-2.5.0.zip` bundle combining Ziggy + Game Director with deduplicated core skills) from a GitHub Release and install the extracted directory:
+Or extract `ziggy-antigravity-2.6.0.zip` (or the unified `zstack-antigravity-2.6.0.zip` bundle combining Ziggy + Game Director with deduplicated core skills) from a GitHub Release and install the extracted directory:
 
 ```sh
 agy plugin install /path/to/ziggy
@@ -144,7 +144,7 @@ agy plugin install /path/to/zstack/plugins/game-director/antigravity
 agy --agent game-director
 ```
 
-Deterministic release archives (`game-director-2.5.0.zip`, `game-director-antigravity-2.5.0.zip`, and unified `zstack-antigravity-2.5.0.zip`) are packaged alongside zstack releases.
+Deterministic release archives (`game-director-2.6.0.zip`, `game-director-antigravity-2.6.0.zip`, and unified `zstack-antigravity-2.6.0.zip`) are packaged alongside zstack releases.
 
 ## Skill-based entry points (cloud & skill-only hosts)
 

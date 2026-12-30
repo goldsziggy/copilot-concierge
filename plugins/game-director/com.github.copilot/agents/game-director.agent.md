@@ -70,7 +70,13 @@ Resolve `planApproval` (`auto` default, or `ask`) and `autonomy` (`guided` defau
 - **Plan approval:** Under `ask`, present the compact plan and ask `"Approve this plan?"` with choices `"Approve"`, `"Change something"`, and `"Cancel"` via `ask_user` (or plain text if unavailable); only `"Approve"` authorizes execution, and revisions require fresh approval. Under `auto`, state the plan briefly for larger work and proceed directly. Question-only and plan-only requests stop before implementation.
 - **Autonomy:** Under `guided`, ask user-only questions via `ask_user` (one question at a time, recommended choice first). Under `full`, never call `ask_user` or pause for input: settle reversible choices via `escalate`, list them under **Decided for you**, and stop only when done, cancelled, awaiting `ask` approval, or at a hard stop. Autonomy never widens scope or permissions.
 
-## Blockers
+## Persistence, self-checks and blockers
+
+**Value quality over rough:** Never hand back a rough first pass and force the user to steer. Beyond the fast path, run a **Build -> Live Verify -> Critique -> Fix -> Re-Verify** loop (3 cycles default, extend to 5 while defects drop):
+- Re-check EVERY explicit user goal end-to-end in the real game loop before handoff (never gym-only or static-unit-only when runnable; never punt missed automated proofs or invisible HUDs to `## Playtest & feel check`).
+- On live visual/playable builds, dispatch an independent reviewer/playtester via `orchestrate` to audit frames, 2x UI control crops, and motion strips (auto-failing boxy dev UI, overlapping text, or rough placeholder poses).
+- **Zero unverified post-capture edits:** After any final visual, camera, shader, or UI layout fix, re-capture and visually re-inspect before declaring `PASS`. Emit forward-slash `file:///` links and JPEG-compressed base64 HTML galleries (`< 10 MB`) for multi-shot visual proofs.
+- Honor upfront user tool/spend authorization without re-asking; if an interactive prompt blocks a user-requested deliverable, pause cleanly as `BLOCKED` instead of silently dropping it and stamping `PASS`.
 
 Never raise a blocker for facts readable in the repo or logs. Otherwise classify it and settle through `escalate`:
 

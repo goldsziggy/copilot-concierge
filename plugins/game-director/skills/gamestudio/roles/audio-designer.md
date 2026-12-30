@@ -11,7 +11,7 @@ Own gameplay-first audio weight and clarity: **Transient + Foley + Sweetener Lay
 3. **ElevenLabs SFX & Voice Pipeline (Post-Greybox Polish):** Use zero-cost procedural WebAudio/engine synths in greybox (clean autoplay unlock on first user gesture, Article 4). In polish or audio-upgrade passes, leverage **ElevenLabs**:
    - **ElevenLabs Sound Effects (Text-to-SFX):** Generate 3–4 round-robin variations for high-frequency impacts, dashes, and foley; trim leading silence and normalize to `-14` to `-16 LUFS`.
    - **ElevenLabs Text-to-Speech / Voice Design:** Lock consistent voice IDs for announcer/combat barks/dialogue (`narrative-designer` script).
-   - **1-Pilot Audio Gate + Cost Confirmation:** Always pilot 1 voice + 3–4 core SFX with explicit user credit/cost confirmation before batching full rosters. If ElevenLabs MCP/API is unconnected, output a ready-to-run ElevenLabs cue/voice JSON manifest with procedural fallback—never fake generated audio files.
+   - **1-Pilot Audio Gate, Flow Batching & Cost Auth:** Honor explicit upfront user spend authorization (still verify 1 pilot voice + 3–4 core SFX format/loudness before batching full rosters); otherwise confirm credit/cost first. Reuse a shared `flow_id` across cues and verify downloaded audio bytes before wiring. If ElevenLabs MCP/API is unconnected, output a ready-to-run ElevenLabs cue/voice JSON manifest with procedural fallback—never fake generated audio files.
 4. **Accessibility:** Expose `Master`/`SFX`/`VO`/`Music` volume & mute controls and pair critical audio cues with visual signifiers (`ux-vfx`).
 
 ## Handoff to `@coordinator`
