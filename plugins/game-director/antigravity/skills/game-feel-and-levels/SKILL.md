@@ -16,9 +16,11 @@ Prove playability in greybox before spending time on art, shaders or menus (Arti
 
 Apply only the primitives that fit the genre, driven by external tuning data (Article 3, Article 8):
 
-- **Responsiveness:** Input buffering (queue jump/attack slightly before landing/recovery), coyote time (brief grace window after leaving a ledge), distinct acceleration vs. deceleration curves, and clean deadzone/sensitivity curves.
-- **Readable feedback ("juice"):** Clear telegraph before attacks/hazards, brief hit-stop or recoil on impact, micro camera shake (clamped & toggleable for accessibility), diegetic cues and crisp state-change indicators.
-- **Camera discipline:** Smooth damped follow/lookahead, collision/occlusion clamping so the camera never clips inside geometry, consistent framing at target aspect ratios (including 2P/4P split-screen viewports), and safe instant snap on teleport/respawn.
+- **Responsiveness & Frame Anatomy:** Input buffering (`70–160ms`, cleared on interruption), coyote time (`80–130ms`), distinct accel/decel & deadzone curves, explicit **Wind-up -> Active -> Recovery** frame splits (hitboxes active ONLY during Active with per-swing hit tracking), deliberate **Cancel Frames**, and **Forgiving Hitboxes** closely matching visible art.
+- **Impact Feedback ("juice"):** Recognizable **Enemy Telegraphs** (distinct cue per timing + punish window), **Anticipation & Follow-Through** (never snap straight to idle), **Hitstop** (`2–5` frames on confirmed contact; keep HUD alive), non-stacking **Impact Flash** (`1–3` frames), cosmetic-only **Squash & Stretch** (never deform collision boxes), **Hit Sparks** at exact contact point (not target center), **Attack Trails** matching actual hitbox arcs, **Knockback** / **Hitstun** without light-hit combo breaks or infinite stun-locks, **Combo Escalation**, tight **Perfect Parry**, rare **Finisher Slow Motion**, and **Layered Hit Audio** (whoosh on swing -> contact transient only on hit -> low accent on heavies).
+- **Camera discipline:** Smooth damped follow/lookahead, **Directional Camera Kick** (local spring impulse along strike vector, decoupled from aim/collision), clamped damped **Screen Shake** (`0` under `reduceMotion`), occlusion clamping, split-screen safe framing, and instant snap on teleport/respawn.
+
+> **Progressive discovery:** Load [Combat Feel Field Notes](references/combat-feel-field-notes.md) ONLY when designing, implementing, or auditing melee/action combat, combos, hit feedback, parries, or telegraphs.
 
 ## Level blockout & spatial checks
 

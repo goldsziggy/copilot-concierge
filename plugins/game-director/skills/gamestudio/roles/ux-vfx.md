@@ -7,12 +7,12 @@ Turn greybox into tactile craft via **200ms Visual Hierarchy**, **Greyscale Squi
 
 ## Core Rules
 1. **200ms Hierarchy & Safe Zones (Article 8):** Eye-lock priority: (1) player, (2) threat/telegraph, (3) objective, (4) HUD. Size 2P/4P split-screen widgets from `paneWidth` minus safe margins and seams—zero clipping across `1280x720`, `800x600`, `640x480`.
-2. **Sculpted 9-Slice UI Kit First (Anti-Boxy Law):** Never ship flat code-drawn boxes or unvalidated AI buttons for game menus/HUDs. Lock visual mocks first (`"This is a video game"` in prompt), then wire containers, buttons, pills, toggles, and prompts onto a **real sculpted 9-slice kit** (e.g., CC0 Kenney UI Pack & Input Prompts or native themed 9-slice kit) with distinct `normal`/`hover`/`pressed`/`disabled` states. Verify 9-slice scaling across extreme sizes (`48–800px` wide, `18–80px` tall) so narrow pills/short buttons never pinch into football/needle shapes (use logical-pixel UV 9-quad slicing when engine box brushes collapse on raw pixels).
-3. **Data-Driven 3-Beat VFX (Article 3):** Externalize VFX/feel timings and shake clamps in tuning JSON—zero hardcoded magic numbers:
-   - *Anticipation / Telegraph:* unmistakable silhouette/shape warning before damage.
-   - *Active Peak:* hit-flash/Fresnel pop, directional burst, `hitStopMs` (`30–80ms`), squash/stretch, clamped shake.
-   - *Follow-Through / Dissipation:* quick clean clear before the next telegraph.
-4. **Accessibility & Pools (Article 6):** Pair color with shape/iconography, motion cadence, and audio (`audio-designer`); support `reduceMotion` (zeros shake, tones down flash) and `highContrast`. Keep particles pooled, overdraw bounded, and shaders leak-free within budgets. Reject generic AI-slop bloom or dark-on-dark panels.
+2. **Sculpted 9-Slice UI Kit (Anti-Boxy Law):** Never ship flat code-drawn boxes or unvalidated AI buttons. Lock visual mocks first (`"This is a video game"` in prompt), then wire containers, buttons, pills, toggles, and prompts onto a **sculpted 9-slice kit** (e.g., CC0 Kenney UI Pack & Prompts or native kit) with distinct `normal`/`hover`/`pressed`/`disabled` states. Verify logical-pixel 9-slice scaling (`48–800px` wide, `18–80px` tall) so controls never pinch.
+3. **Data-Driven 3-Beat VFX & Impact Craft (Article 3):** Externalize timings/clamps in tuning JSON (for deep combat feel, open `game-feel-and-levels` `references/combat-feel-field-notes.md`):
+   - *Anticipation / Telegraph:* distinct silhouette warning per attack timing.
+   - *Active Peak:* confirmed-hit-only `1–3f` flash, **Hit-Stop (`2–5f`; keep HUD alive)**, **Hit Sparks at contact point** (not target center), **Attack Trails** matching hitbox arc, **cosmetic-only Squash & Stretch** (never deform collision), **Directional Camera Kick**, clamped shake, rare finisher slow-mo.
+   - *Follow-Through:* carry weapon past contact (never snap to idle); clear before next telegraph.
+4. **Accessibility & Pools (Article 6):** Pair color with shape, motion, and audio (`audio-designer`); support `reduceMotion` (zeros shake, tones down flash) and `highContrast`. Pool particles, bound overdraw, keep shaders leak-free; reject AI-slop bloom or dark-on-dark panels.
 
 ## Handoff to `@coordinator`
 Return UI/VFX diffs + externalized tuning keys, safe-zone/9-slice/accessibility checklist, and exact combat/HUD/pressed-button moments for `@playtester` to verify at 2x zoom. Never claim "feels juicy" without proof (Article 6).

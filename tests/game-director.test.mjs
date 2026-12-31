@@ -84,6 +84,20 @@ test('game-director companion plugin ships 1 agent, 25 skills (10 synced core + 
       await read(`${GAME_DIRECTOR_DIR}/skills/gamestudio/references/${ref}.md`),
     );
   }
+
+  // Progressive-discovery deep references for combat feel and storytelling stay linked and byte-synced.
+  const feelSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-feel-and-levels/SKILL.md`);
+  const designSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-design/SKILL.md`);
+  assert.ok(feelSkill.includes('(references/combat-feel-field-notes.md)'));
+  assert.ok(designSkill.includes('(references/storytelling-laws.md)'));
+  assert.equal(
+    await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-feel-and-levels/references/combat-feel-field-notes.md`),
+    await read(`${GAME_DIRECTOR_DIR}/skills/game-feel-and-levels/references/combat-feel-field-notes.md`),
+  );
+  assert.equal(
+    await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-design/references/storytelling-laws.md`),
+    await read(`${GAME_DIRECTOR_DIR}/skills/game-design/references/storytelling-laws.md`),
+  );
 });
 
 test('validateRoot catches game-director tool restrictions, SOP defects, gamestudio role privacy violations, manifest drift and skill drift', async t => {

@@ -4,7 +4,7 @@
 
 **zstack** is a personal, Constitution-driven suite of native plugins for **GitHub Copilot CLI / app** and **Google Antigravity**—led by **Ziggy** (your core engineering agent) and the opt-in **Game Director** companion plugin. It adds no service, no credentials and no permission bypass: each plugin ships **one agent** and task-specific skills loaded lazily on demand, running directly on the host's own tools and permissions.
 
-The main branch tracks **2.6.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
+The main branch tracks **2.6.1**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
 
 ## Why choose zstack
 
@@ -29,7 +29,7 @@ copilot --agent ziggy:ziggy
 
 ### Google Antigravity
 
-Clone this repository (or extract `ziggy-antigravity-2.6.0.zip` — or the unified `zstack-antigravity-2.6.0.zip` bundle combining Ziggy and Game Director with deduplicated core skills — from a release), install the plugin, and launch **ziggy**:
+Clone this repository (or extract `ziggy-antigravity-2.6.1.zip` — or the unified `zstack-antigravity-2.6.1.zip` bundle combining Ziggy and Game Director with deduplicated core skills — from a release), install the plugin, and launch **ziggy**:
 
 ```sh
 agy plugin install /path/to/zstack/antigravity
