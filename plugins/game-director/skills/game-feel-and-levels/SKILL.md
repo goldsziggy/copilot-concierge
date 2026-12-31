@@ -20,7 +20,13 @@ Apply only the primitives that fit the genre, driven by external tuning data (Ar
 - **Impact Feedback ("juice"):** Recognizable **Enemy Telegraphs** (distinct cue per timing + punish window), **Anticipation & Follow-Through** (never snap straight to idle), **Hitstop** (`2–5` frames on confirmed contact; keep HUD alive), non-stacking **Impact Flash** (`1–3` frames), cosmetic-only **Squash & Stretch** (never deform collision boxes), **Hit Sparks** at exact contact point (not target center), **Attack Trails** matching actual hitbox arcs, **Knockback** / **Hitstun** without light-hit combo breaks or infinite stun-locks, **Combo Escalation**, tight **Perfect Parry**, rare **Finisher Slow Motion**, and **Layered Hit Audio** (whoosh on swing -> contact transient only on hit -> low accent on heavies).
 - **Camera discipline:** Smooth damped follow/lookahead, **Directional Camera Kick** (local spring impulse along strike vector, decoupled from aim/collision), clamped damped **Screen Shake** (`0` under `reduceMotion`), occlusion clamping, split-screen safe framing, and instant snap on teleport/respawn.
 
-> **Progressive discovery:** Load [Combat Feel Field Notes](references/combat-feel-field-notes.md) ONLY when designing, implementing, or auditing melee/action combat, combos, hit feedback, parries, or telegraphs.
+> **Progressive discovery (open ONLY the playbook matching the active task):**
+> - Melee/action combat, combos, hitstop, parries, or telegraphs -> [Combat Feel Field Notes](references/combat-feel-field-notes.md)
+> - Movement, jumping, slopes, gamepad deadzones, or camera follow/occlusion -> [Camera, Movement & 3Cs Field Notes](references/camera-and-3cs-field-notes.md)
+> - Level blockouts, Kishotenketsu pacing, Combat Chess, Attack Tokens, or bosses -> [Level & Encounter Field Notes](references/level-and-encounter-field-notes.md)
+> - Sculpted 9-slice UI, 200ms hierarchy, drain ghosting, or 2x control-zoom QA -> [Game UI & Polish Field Notes](references/game-ui-and-polish-field-notes.md)
+> - 3D topology, MikkTSpace/OpenGL-vs-DirectX normals, ORM packing, rigging/skinning, LODs, or Tripo3D/Blender -> [3D Modeling & Rigging Field Notes](references/3d-modeling-and-rigging-field-notes.md)
+> - 2D sprite gen, uniform PPU/anti-mixels, hue shifting, smear frames, POT atlases/extrusion, Point vs. PMA, or HD-2D -> [2D Sprite & Atlas Field Notes](references/2d-sprite-and-atlas-field-notes.md)
 
 ## Level blockout & spatial checks
 

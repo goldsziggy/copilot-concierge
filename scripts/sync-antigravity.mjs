@@ -48,8 +48,10 @@ export const GAMESTUDIO_ROLES = Object.freeze([
   'economy-designer',
   'lead-designer',
   'level-designer',
+  'modeler-3d',
   'narrative-designer',
   'playtester',
+  'sprite-artist-2d',
   'tech-architect',
   'ux-vfx',
 ]);
@@ -73,6 +75,7 @@ export const GAME_DIRECTOR_SKILLS = Object.freeze([
   'game-feel-and-levels',
   'gamestudio',
   'sop-balance-pass',
+  'sop-feature-factory',
   'sop-perf-audit',
   'sop-playtest',
   'sop-reference-study',

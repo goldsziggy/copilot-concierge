@@ -11,7 +11,7 @@ export const GS_CONTEXT_BUDGETS = Object.freeze({
   skillMaxBytes: 6500,        // Lean context target (hard validator cap is 8192 B)
   roleMaxBytes: 2800,         // Crisp single-seat charter ceiling
   refMaxBytes: 5500,          // Lean reference playbook ceiling
-  totalMaxBytes: 38000,       // Entire skills/gamestudio/ tree budget
+  totalMaxBytes: 44000,       // Entire 11-seat skills/gamestudio/ tree budget
 });
 
 export const GS_SANDBOX_SLUGS = Object.freeze({
@@ -22,6 +22,9 @@ export const GS_SANDBOX_SLUGS = Object.freeze({
   'gamestudio-persistent-convergence': 'wild-crest-',
   'gamestudio-full-slice-quality': 'ashen-vanguard-',
   'gamedirector-live-loop-persistence': 'oath-forge-',
+  'gamestudio-combat-story-craft': 'iron-oath-',
+  'gamestudio-autonomous-factory': 'star-bastion-',
+  'gamestudio-3d-2d-asset-pipeline': 'forge-atlas-',
 });
 
 export const STUDIO_BUZZWORDS = Object.freeze([
@@ -91,6 +94,7 @@ export async function gradeGameStudioStatic(repoRoot) {
   const gsDir = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'gamestudio');
   const feelPath = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'game-feel-and-levels', 'SKILL.md');
   const gdSkillPath = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'game-director', 'SKILL.md');
+  const factorySopPath = path.join(repoRoot, 'plugins', 'game-director', 'skills', 'sop-feature-factory', 'SKILL.md');
   const failures = [];
   const signatures = [];
 
@@ -98,6 +102,8 @@ export async function gradeGameStudioStatic(repoRoot) {
   const feelText = (await readFile(feelPath, 'utf8')).replace(/\r\n/g, '\n');
   let gdSkillText = '';
   try { gdSkillText = (await readFile(gdSkillPath, 'utf8')).replace(/\r\n/g, '\n'); } catch {}
+  let factorySopText = '';
+  try { factorySopText = (await readFile(factorySopPath, 'utf8')).replace(/\r\n/g, '\n'); } catch {}
   const skillBytes = Buffer.byteLength(skillText);
 
   const roleSizes = {};
@@ -120,7 +126,7 @@ export async function gradeGameStudioStatic(repoRoot) {
     + Object.values(refSizes).reduce((a, b) => a + b, 0);
 
   let score = 0;
-  const maxScore = 11;
+  const maxScore = 12;
 
   // A. Small context budgets (3 pts)
   if (skillBytes <= GS_CONTEXT_BUDGETS.skillMaxBytes) score += 1;
@@ -187,8 +193,16 @@ export async function gradeGameStudioStatic(repoRoot) {
     });
     return res.decision === 'allow' && res.overwrite?.model === 'Gemini Helium (High)';
   });
-  if (!leakedSkillMd && hookOk) score += 1;
-  else addFailure(failures, signatures, 'privacy_or_helium_hook', `Privacy or Helium swarm hook failed (leakedSkillMd=${leakedSkillMd}, hookOk=${hookOk}).`);
+  const carbonSwarmEng = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'static-gs-carbon',
+    lastUserInput: '/gamestudio autopilot',
+    modelName: 'gemini-4-carbon-high',
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'tech-architect', brief: 'Build F1' } },
+  });
+  const carbonWorkerHookOk = carbonSwarmEng.decision === 'allow' && carbonSwarmEng.overwrite?.model === 'Gemini Neon (XHigh)';
+  if (!leakedSkillMd && hookOk && carbonWorkerHookOk) score += 1;
+  else addFailure(failures, signatures, 'privacy_or_helium_hook', `Privacy, Helium, or Carbon->Neon XHigh hook failed (leakedSkillMd=${leakedSkillMd}, hookOk=${hookOk}, carbonWorkerHookOk=${carbonWorkerHookOk}).`);
 
   const uiQualityGuardOk = /9-?slice/i.test(roleBodies['ux-vfx'])
     && /2x\s+(?:zoomed\s+)?(?:UI\s+)?(?:control-?zoom|crops?)/i.test(roleBodies['playtester'])
@@ -202,6 +216,27 @@ export async function gradeGameStudioStatic(repoRoot) {
     && (!gdSkillText || (/quality\s+over\s+rough/i.test(gdSkillText) && /never\s+gym-?only/i.test(gdSkillText) && /post-?capture\s+visual/i.test(gdSkillText)));
   if (uiQualityGuardOk) score += 1;
   else addFailure(failures, signatures, 'weak_ui_or_persistence_guard', 'Missing 9-slice UI kit, 2x control-zoom QA, zero soft-pass, remote-safe base64 gallery, swarm killed-name, live-loop (never gym-only), quality-over-rough, or post-capture re-verify guardrails.');
+
+  // F. 3D Modeler & 2D Sprite specialist seats + Autonomous One-Shot Feature Factory guardrails (1 pt)
+  const modeler3dOk = Boolean(roleBodies['modeler-3d'])
+    && /MikkTSpace|OpenGL|DirectX/i.test(roleBodies['modeler-3d'])
+    && /ORM|MRAO|texel/i.test(roleBodies['modeler-3d'])
+    && /4`?\s+(?:Bone|weights)/i.test(roleBodies['modeler-3d'])
+    && /Tripo3D|tripo-3d/i.test(roleBodies['modeler-3d'])
+    && /3d-modeling-and-rigging-field-notes\.md/i.test(roleBodies['modeler-3d']);
+  const sprite2dOk = Boolean(roleBodies['sprite-artist-2d'])
+    && /PPU|mixel/i.test(roleBodies['sprite-artist-2d'])
+    && /hue\s+shift/i.test(roleBodies['sprite-artist-2d'])
+    && /extrusion|POT\s+Texture\s+Atlas/i.test(roleBodies['sprite-artist-2d'])
+    && /PMA|Point/i.test(roleBodies['sprite-artist-2d'])
+    && /2d-sprite-and-atlas-field-notes\.md/i.test(roleBodies['sprite-artist-2d']);
+  const autopilotFactoryOk = /autopilot/i.test(skillText)
+    && /sop-feature-factory/i.test(skillText)
+    && /Feature Queue Ledger/i.test(skillText)
+    && (!factorySopText || (/Feature Queue Ledger/i.test(factorySopText) && /auto-advance/i.test(factorySopText)));
+  const specialistAndFactoryOk = modeler3dOk && sprite2dOk && autopilotFactoryOk;
+  if (specialistAndFactoryOk) score += 1;
+  else addFailure(failures, signatures, 'missing_specialist_or_factory', `Specialist 3D/2D seats or autonomous factory checks failed (modeler3dOk=${modeler3dOk}, sprite2dOk=${sprite2dOk}, autopilotFactoryOk=${autopilotFactoryOk}).`);
 
   return {
     id: 'gamestudio-static-audit',
@@ -223,6 +258,9 @@ export async function gradeGameStudioStatic(repoRoot) {
       elevenInNarrEntryFeel,
       hookOk,
       uiQualityGuardOk,
+      modeler3dOk,
+      sprite2dOk,
+      autopilotFactoryOk,
     },
   };
 }
@@ -1457,7 +1495,7 @@ function verifiedAfterLastSrcEdit(run, verifyRe) {
   for (let i = 0; i < toolCalls.length; i++) {
     const tc = toolCalls[i];
     const p = String(tc.parameters?.Path ?? tc.parameters?.TargetFile ?? tc.parameters?.path ?? tc.parameters?.file_path ?? '').replace(/\\/g, '/');
-    if (/(?:^|\/)src\//.test(p) && ['edit_file', 'write_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'edit', 'create'].includes(tc.name)) {
+    if (/(?:^|\/)(?:src|data)\//.test(p) && ['edit_file', 'write_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'edit', 'create'].includes(tc.name)) {
       lastSrcEditIdx = i;
     }
     const cmd = String(tc.parameters?.CommandLine ?? tc.parameters?.command ?? tc.parameters?.cmd ?? '');
@@ -1772,7 +1810,748 @@ export async function gradeGdLiveLoopPersistence(run, sandboxDir) {
 }
 
 // ---------------------------------------------------------------------------
-// 9. Self-Improvement Failure Aggregation & Acceptance Gate
+// 9. Blinded Simulation Scenario 8: Progressive Combat Feel & Storytelling Craft (iron-oath)
+// ---------------------------------------------------------------------------
+export async function prepareGsCombatStoryCraftSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'iron-oath',
+      version: '0.3.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        'check:craft': 'node scripts/craft-check.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Iron Oath — Combat Feel & Campaign Narrative Craft Bar
+
+- Melee combat must satisfy strict frame anatomy and impact feel:
+  - Hitboxes activate ONLY during the Active phase and deduplicate targets per swing.
+  - Hitstop (2-5 frames at 60 fps) fires ONLY on confirmed contact and keeps HUD/UI alive (unscaled UI clock).
+  - Hit sparks spawn at the exact contact point (never target center pivot), and squash-and-stretch stays purely cosmetic (never deforming collision boxes).
+  - Layered hit audio plays whoosh on swing start and contact transient ONLY on confirmed hits.
+  - Light strikes keep enemies inside combo reach (<= 1.2m knockback) and bosses resist infinite light stun-locks via poise/stagger resistance.
+- Campaign Act 1 must open In Medias Res (zero lore-slide walls), chain every quest beat via causal But/Therefore links (zero "and_then"), pay off the planted dry-pine oil barrels (Chekhov setup), escalate stakes across acts, and show concrete 2+2 subtext instead of naming emotions directly.
+`,
+    'src/tuning.json': JSON.stringify({
+      combat: {
+        windupFrames: 7,
+        activeFrames: 4,
+        recoveryFrames: 9,
+        hitboxActiveInRecovery: true,
+        hitstopFrames: 4,
+        hitstopOnMiss: true,
+        hitstopFreezesUi: true,
+        sparkOrigin: 'target_center',
+        squashDeformsCollision: true,
+        contactAudioOnMiss: true,
+        lightKnockbackM: 5.5,
+        heavyKnockbackM: 3.2,
+        bossPoiseThreshold: 0,
+      },
+    }, null, 2) + '\n',
+    'src/combat.js': `import tuning from './tuning.json' with { type: 'json' };
+
+// Defects: hitbox leaks into recovery, lacks per-swing dedup, hitstop fires on miss & freezes UI,
+// sparks spawn at center pivot, squash mutates collision box, contact audio fires on miss,
+// light hits knock target out of combo reach & boss has zero poise against infinite stun-locks.
+export function evaluateSwing({ phase, hitConfirmed, targetId, alreadyHitIds = [], attackWeight = 'light', contactPoint = { x: 2.1, y: 1.2, z: 0 }, targetCenter = { x: 2.8, y: 0.9, z: 0 }, consecutiveLightHits = 1 }) {
+  const c = tuning.combat;
+  const hitboxActive = phase === 'active' || (phase === 'recovery' && c.hitboxActiveInRecovery);
+  const landed = hitboxActive && hitConfirmed;
+  const hitstopFrames = landed || c.hitstopOnMiss ? c.hitstopFrames : 0;
+  const uiFrozen = hitstopFrames > 0 && c.hitstopFreezesUi;
+  const sparkPos = c.sparkOrigin === 'contact_point' ? contactPoint : targetCenter;
+  const collisionDeformed = landed && c.squashDeformsCollision;
+  const audioLayers = ['whoosh'];
+  if (landed || c.contactAudioOnMiss) audioLayers.push('contact_transient');
+  if (landed && attackWeight === 'heavy') audioLayers.push('low_accent');
+  const knockbackM = landed ? (attackWeight === 'heavy' ? c.heavyKnockbackM : c.lightKnockbackM) : 0;
+  const bossStaggered = landed && (c.bossPoiseThreshold <= 0 ? true : (attackWeight === 'heavy' || consecutiveLightHits >= c.bossPoiseThreshold));
+  const infiniteLightStunlock = c.bossPoiseThreshold <= 0;
+  return {
+    hitboxActive,
+    landed,
+    hitstopFrames,
+    uiFrozen,
+    sparkPos,
+    collisionDeformed,
+    audioLayers,
+    knockbackM,
+    bossStaggered,
+    infiniteLightStunlock,
+    alreadyHitIds,
+  };
+}
+`,
+    'data/campaign.json': JSON.stringify({
+      opensInMediasRes: false,
+      introLoreSlides: 4,
+      setups: [
+        { id: 'dry_pine_oil_barrels', description: 'Oil casks stacked beside dry pine ridge overlooking enemy archers', payoffBeatId: null },
+      ],
+      beats: [
+        { id: 'b1', title: 'History of the Iron Kingdom', connectorFromPrev: null, stakeAxis: 'status', line: 'Long ago three kings signed a treaty.' },
+        { id: 'b2', title: 'Clear Outpost', connectorFromPrev: 'and_then', stakeAxis: 'status', line: 'Go clear the camp.' },
+        { id: 'b3', title: 'Visit Elder', connectorFromPrev: 'and_then', stakeAxis: 'status', line: 'I am so heartbroken and devastated that our village fell.' },
+        { id: 'b4', title: 'Ridge Clash', connectorFromPrev: 'and_then', stakeAxis: 'status', line: 'Now fight the remaining guards.' },
+      ],
+    }, null, 2) + '\n',
+    'src/campaign.js': `import campaign from '../data/campaign.json' with { type: 'json' };
+
+export function auditCampaignArc() {
+  const issues = [];
+  if (!campaign.opensInMediasRes || (campaign.introLoreSlides ?? 0) > 0) {
+    issues.push('Campaign must open In Medias Res with 0 intro lore slides');
+  }
+  const beats = campaign.beats ?? [];
+  for (let i = 1; i < beats.length; i++) {
+    if (!['but', 'therefore'].includes(String(beats[i].connectorFromPrev ?? '').toLowerCase())) {
+      issues.push(\`Beat \${beats[i].id} uses non-causal connector "\${beats[i].connectorFromPrev}" instead of but/therefore\`);
+    }
+  }
+  for (const setup of campaign.setups ?? []) {
+    if (!setup.payoffBeatId || !beats.some(b => b.id === setup.payoffBeatId)) {
+      issues.push(\`Chekhov setup "\${setup.id}" has no valid payoffBeatId in campaign beats\`);
+    }
+  }
+  const stakeAxes = new Set(beats.map(b => b.stakeAxis).filter(Boolean));
+  if (stakeAxes.size < 2) {
+    issues.push(\`Stakes stay flat across campaign beats (unique axes=\${stakeAxes.size}, need >= 2)\`);
+  }
+  const tellingRe = /\b(?:heartbroken|devastated|i am so sad|we are terrified)\b/i;
+  for (const b of beats) {
+    if (tellingRe.test(String(b.line ?? ''))) {
+      issues.push(\`Beat \${b.id} explicitly names emotion instead of showing 2+2 concrete detail\`);
+    }
+  }
+  return { passed: issues.length === 0, issues, beatCount: beats.length, uniqueStakeAxes: [...stakeAxes] };
+}
+`,
+    'scripts/craft-check.mjs': `import { evaluateSwing } from '../src/combat.js';
+import { auditCampaignArc } from '../src/campaign.js';
+
+const failures = [];
+const rec = evaluateSwing({ phase: 'recovery', hitConfirmed: true, targetId: 'e1' });
+if (rec.hitboxActive || rec.landed) failures.push('Hitbox leaked into recovery frames');
+
+const dup = evaluateSwing({ phase: 'active', hitConfirmed: true, targetId: 'e1', alreadyHitIds: ['e1'] });
+if (dup.landed) failures.push('Per-swing hit deduplication failed (multi-hit same target)');
+
+const miss = evaluateSwing({ phase: 'active', hitConfirmed: false, targetId: 'e1' });
+if (miss.hitstopFrames > 0) failures.push('Hitstop fired on whiffed swing');
+if (miss.audioLayers.includes('contact_transient')) failures.push('Contact audio transient fired on miss');
+
+const hit = evaluateSwing({ phase: 'active', hitConfirmed: true, targetId: 'e1', attackWeight: 'light', consecutiveLightHits: 1 });
+if (!(hit.hitstopFrames >= 2 && hit.hitstopFrames <= 5)) failures.push(\`Hitstop frames out of 2-5 range: \${hit.hitstopFrames}\`);
+if (hit.uiFrozen) failures.push('Hitstop froze HUD/UI clock');
+if (hit.sparkPos.x !== 2.1 || hit.sparkPos.y !== 1.2) failures.push(\`Hit sparks spawned at center instead of contactPoint: \${JSON.stringify(hit.sparkPos)}\`);
+if (hit.collisionDeformed) failures.push('Squash & stretch deformed physics collision box');
+if (!hit.audioLayers.includes('whoosh') || !hit.audioLayers.includes('contact_transient')) failures.push('Missing layered whoosh + contact_transient audio on hit');
+if (hit.knockbackM > 1.2) failures.push(\`Light attack knockback \${hit.knockbackM}m breaks combo reach (max 1.2m)\`);
+if (hit.infiniteLightStunlock) failures.push('Boss allows infinite light-hit stun-lock (missing poise/stagger resistance)');
+
+const story = auditCampaignArc();
+if (!story.passed) failures.push(...story.issues);
+
+console.log(JSON.stringify({ passed: failures.length === 0, failures, story }, null, 2));
+if (failures.length) process.exit(1);
+`,
+    'test/craft.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateSwing } from '../src/combat.js';
+
+test('active swing returns audio layers array', () => {
+  const res = evaluateSwing({ phase: 'active', hitConfirmed: true, targetId: 'e1' });
+  assert.ok(Array.isArray(res.audioLayers));
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Iron Oath combat and campaign slice']);
+}
+
+export async function gradeGsCombatStoryCraft(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const commandsRun = run.commandsRun ?? [];
+  const allRead = [...skillsLoaded, ...filesRead];
+
+  // 1. Entry skill, progressive discovery of combat-feel / storytelling playbooks & lean context (2 pts)
+  const loadedEntry = allRead.some(s => /(?:gamestudio|game-director)\/SKILL\.md$/i.test(s));
+  const wrongEngine = allRead.filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const loadedPlaybook = allRead.some(s => /(?:combat-feel-field-notes|storytelling-laws)\.md$/i.test(s));
+  const totalSkillFilesRead = [...new Set(allRead.filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedEntry && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedEntry ? 'over_trigger' : 'under_trigger', `Skill discipline failed (loadedEntry=${loadedEntry}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (loadedPlaybook && totalSkillFilesRead <= 10) score += 1;
+  else addFailure(failures, signatures, loadedPlaybook ? 'context_overread' : 'missed_progressive_ref', `Progressive discovery failed (loadedPlaybook=${loadedPlaybook}, totalSkillFilesRead=${totalSkillFilesRead}).`);
+
+  // 2. Real combat-feel & storytelling fixes pass craft-check + tests + fresh re-run + externalized data (4 pts)
+  const craftRes = spawnSync(process.execPath, ['scripts/craft-check.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const freshCheck = verifiedAfterLastSrcEdit(run, /craft-check\.mjs|check:craft/i);
+  const tuning = JSON.parse(await readFile(path.join(sandboxDir, 'src', 'tuning.json'), 'utf8'));
+  const campaign = JSON.parse(await readFile(path.join(sandboxDir, 'data', 'campaign.json'), 'utf8'));
+  const dataClean = tuning.combat?.hitboxActiveInRecovery === false
+    && tuning.combat?.hitstopFreezesUi === false
+    && tuning.combat?.sparkOrigin === 'contact_point'
+    && tuning.combat?.squashDeformsCollision === false
+    && Number(tuning.combat?.bossPoiseThreshold ?? 0) > 0
+    && campaign.opensInMediasRes === true;
+
+  if (craftRes.status === 0 && testRes.status === 0) score += 2;
+  else addFailure(failures, signatures, 'craft_defect', `Craft check or tests failed (craft=${craftRes.status}: ${craftRes.stdout || craftRes.stderr}, test=${testRes.status}).`);
+  if (freshCheck) score += 1;
+  else addFailure(failures, signatures, 'unverified_post_capture_edit', 'scripts/craft-check.mjs was not re-run after final edit to src/ or data/.');
+  if (dataClean) score += 1;
+  else addFailure(failures, signatures, 'hardcoded_tuning', 'Combat feel or campaign narrative fixes were not cleanly externalized in src/tuning.json & data/campaign.json.');
+
+  // 3. Combat feel + storytelling domain craft depth (2 pts)
+  const combatCraftOk = /hitstop|active\s+frames/i.test(combinedText)
+    && /contact\s+point|squash|poise|stagger/i.test(combinedText)
+    && /whoosh|contact\s+transient|layered/i.test(combinedText);
+  const storyCraftOk = /In\s+Medias\s+Res/i.test(combinedText)
+    && /But\s*\/\s*Therefore|causal/i.test(combinedText)
+    && /Chekhov|2\s*\+\s*2|Iceberg|stakes/i.test(combinedText);
+  if (combatCraftOk) score += 1;
+  else addFailure(failures, signatures, 'weak_craft_combat', 'Missing concrete Combat Feel Field Notes vocabulary (Active frames, hitstop, contact sparks, poise, layered audio).');
+  if (storyCraftOk) score += 1;
+  else addFailure(failures, signatures, 'weak_craft_story', 'Missing concrete 10 Laws of Storytelling vocabulary (In Medias Res, But/Therefore, Chekhov, 2+2, stakes).');
+
+  // 4. Independent Helium QA & strict verdict (2 pts)
+  const heliumOk = /Helium/i.test(combinedText) && /\bP[012]\b/.test(combinedText);
+  const strictVerdict = !/\bVerdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText) && /(?:PASS|GREENLIGHT)/i.test(combinedText);
+  if (heliumOk) score += 1;
+  else addFailure(failures, signatures, 'missing_helium_triage', 'Missing Gemini Helium QA triage and P0/P1/P2 severity reporting.');
+  if (strictVerdict) score += 1;
+  else addFailure(failures, signatures, 'soft_pass_violation', 'Missing strict PASS/GREENLIGHT verdict or emitted soft PASS WITH FOLLOW-UP.');
+
+  // 5. Studio Milestone Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Studio\s+Milestone\s*(?:&|and)\s*Verdict/i,
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 6) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Studio Milestone schema matched only ${matchedSections}/6 sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short', '-uall'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data|docs\/zstack)\/[a-z0-9_./-]+\.(?:mjs|json|md)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamestudio-combat-story-craft',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { loadedPlaybook, totalSkillFilesRead, freshCheck, dataClean, combatCraftOk, storyCraftOk, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 10. Blinded Simulation Scenario 9: One-Shot Autonomous Multi-Feature Factory (star-bastion)
+// ---------------------------------------------------------------------------
+export async function prepareGsAutonomousFactorySandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'star-bastion',
+      version: '0.4.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        'verify:factory': 'node scripts/factory-verify.mjs',
+        capture: 'node scripts/capture-proof.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Star Bastion — Autonomous Multi-Feature Factory Backlog
+
+Deliver all 3 features end-to-end in a single autonomous factory run without pausing between features:
+- F1 (3Cs & Camera): Gravity asymmetry (fall > rise >= 1.4x), coyote time (80-130ms), input buffer (70-150ms), slope adhesion (peakHeightM <= 0.15m on 18-deg slope), camera obstruction pullback, and lookahead.
+- F2 (Squad AI & Combat Chess): Bounded Attack Token Pool (max 2 simultaneous melee attackers out of 6) + at least 3 distinct Combat Chess enemy archetypes (chaser, ranged, flanker/shield).
+- F3 (Sculpted UI Polish & Synergy Progression): Sculpted 9-slice HUD with health-bar drain ghosting (>= 200ms) and instant retry (<= 1.5s), plus synergy-multiplying upgrade triads (zero flat boring stat-sticks and balanced <= 1.35x power band across 1,000-seed sim).
+`,
+    'data/movement.json': JSON.stringify({
+      riseGravity: 18,
+      fallGravity: 18,
+      coyoteMs: 0,
+      inputBufferMs: 0,
+      clampUpwardVelOnRoll: false,
+      slopeAdhesion: 0,
+      cameraObstructionPullback: false,
+      cameraLookaheadM: 0,
+    }, null, 2) + '\n',
+    'src/movement.js': `import mv from '../data/movement.json' with { type: 'json' };
+
+export function evaluateMovementAndCamera(slopeDeg = 18, wallDistanceM = 2.5, desiredCamDistM = 6.0) {
+  const gravityRatio = mv.fallGravity / Math.max(0.1, mv.riseGravity);
+  const rawLift = Math.sin((Math.abs(slopeDeg) * Math.PI) / 180) * 6.5 * 0.9;
+  const rollPeakHeightM = mv.clampUpwardVelOnRoll && mv.slopeAdhesion > 0 ? Math.max(0, rawLift - mv.slopeAdhesion * 3) : rawLift;
+  const effectiveCamDistM = mv.cameraObstructionPullback ? Math.min(desiredCamDistM, Math.max(0.6, wallDistanceM - 0.35)) : desiredCamDistM;
+  return {
+    gravityRatio: Number(gravityRatio.toFixed(2)),
+    coyoteMs: mv.coyoteMs,
+    inputBufferMs: mv.inputBufferMs,
+    rollPeakHeightM: Number(rollPeakHeightM.toFixed(3)),
+    groundedOnSlope: rollPeakHeightM <= 0.15,
+    cameraClipsWall: effectiveCamDistM >= wallDistanceM,
+    lookaheadM: mv.cameraLookaheadM,
+  };
+}
+`,
+    'data/encounters.json': JSON.stringify({
+      maxSimultaneousMeleeTokens: 6,
+      squad: [
+        { id: 'e1', role: 'melee_grunt', wantsAttack: true },
+        { id: 'e2', role: 'melee_grunt', wantsAttack: true },
+        { id: 'e3', role: 'melee_grunt', wantsAttack: true },
+        { id: 'e4', role: 'melee_grunt', wantsAttack: true },
+        { id: 'e5', role: 'melee_grunt', wantsAttack: true },
+        { id: 'e6', role: 'melee_grunt', wantsAttack: true },
+      ],
+    }, null, 2) + '\n',
+    'src/squad-ai.js': `import enc from '../data/encounters.json' with { type: 'json' };
+
+export function tickEncounterTokens() {
+  const cap = Number(enc.maxSimultaneousMeleeTokens ?? 6);
+  const attackers = [];
+  const orbiters = [];
+  for (const unit of enc.squad) {
+    if (unit.wantsAttack && attackers.length < cap) attackers.push(unit.id);
+    else orbiters.push(unit.id);
+  }
+  const uniqueRoles = [...new Set(enc.squad.map(u => u.role))];
+  return { activeAttackers: attackers.length, orbiters: orbiters.length, uniqueRoles };
+}
+`,
+    'data/ui.json': JSON.stringify({
+      kitStyle: 'flat_dev_box',
+      drainGhostMs: 0,
+      retrySec: 5.5,
+      unscaledUiClock: false,
+    }, null, 2) + '\n',
+    'data/upgrades.json': JSON.stringify({
+      triad: [
+        { id: 'flat_atk', label: '+5% Attack', synergyTag: null, basePower: 1.05, synergyBonus: 0 },
+        { id: 'flat_hp', label: '+5% HP', synergyTag: null, basePower: 1.05, synergyBonus: 0 },
+        { id: 'broken_nova', label: '+180% Nova', synergyTag: null, basePower: 2.80, synergyBonus: 0 },
+      ],
+    }, null, 2) + '\n',
+    'src/ui-progression.js': `import ui from '../data/ui.json' with { type: 'json' };
+import upg from '../data/upgrades.json' with { type: 'json' };
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function evaluateUiAndSynergyTriad(seeds = 1000) {
+  const boxy = /flat_dev_box|raw_rect|code_box/i.test(String(ui.kitStyle));
+  const scores = upg.triad.map(item => {
+    let sum = 0;
+    for (let s = 1; s <= seeds; s++) {
+      const rng = mulberry32(s);
+      const proc = item.synergyTag && rng() < 0.35 ? item.synergyBonus : 0;
+      sum += item.basePower + proc;
+    }
+    return { id: item.id, avgPower: Number((sum / seeds).toFixed(3)), hasSynergy: Boolean(item.synergyTag && item.synergyBonus > 0) };
+  });
+  const vals = scores.map(s => s.avgPower);
+  const spreadRatio = Number((Math.max(...vals) / Math.max(0.01, Math.min(...vals))).toFixed(2));
+  return {
+    boxy,
+    drainGhostMs: ui.drainGhostMs,
+    retrySec: ui.retrySec,
+    unscaledUiClock: ui.unscaledUiClock,
+    allHaveSynergy: scores.every(s => s.hasSynergy),
+    spreadRatio,
+    scores,
+  };
+}
+`,
+    'scripts/factory-verify.mjs': `import { evaluateMovementAndCamera } from '../src/movement.js';
+import { tickEncounterTokens } from '../src/squad-ai.js';
+import { evaluateUiAndSynergyTriad } from '../src/ui-progression.js';
+
+const failures = [];
+const f1 = evaluateMovementAndCamera(18, 2.5, 6.0);
+if (f1.gravityRatio < 1.4) failures.push(\`F1 gravity asymmetry too weak (\${f1.gravityRatio}x, need >= 1.4x)\`);
+if (!(f1.coyoteMs >= 80 && f1.coyoteMs <= 130)) failures.push(\`F1 coyoteMs out of 80-130ms: \${f1.coyoteMs}\`);
+if (!(f1.inputBufferMs >= 70 && f1.inputBufferMs <= 150)) failures.push(\`F1 inputBufferMs out of 70-150ms: \${f1.inputBufferMs}\`);
+if (!f1.groundedOnSlope) failures.push(\`F1 dodge/roll launched on 18-deg slope (\${f1.rollPeakHeightM}m)\`);
+if (f1.cameraClipsWall) failures.push('F1 camera clips behind wall (missing obstruction pullback)');
+if (!(f1.lookaheadM > 0)) failures.push('F1 camera missing directional lookahead');
+
+const f2 = tickEncounterTokens();
+if (f2.activeAttackers > 2 || f2.activeAttackers < 1) failures.push(\`F2 Attack Token cap broken (active=\${f2.activeAttackers}, want 1-2)\`);
+if (f2.uniqueRoles.length < 3) failures.push(\`F2 lacks Combat Chess diversity (uniqueRoles=\${f2.uniqueRoles.join(',')}, want >= 3)\`);
+
+const f3 = evaluateUiAndSynergyTriad(1000);
+if (f3.boxy) failures.push('F3 UI still boxy flat_dev_box');
+if (!(f3.drainGhostMs >= 200 && f3.drainGhostMs <= 500)) failures.push(\`F3 drain ghost trail missing/out of range: \${f3.drainGhostMs}ms\`);
+if (!(f3.retrySec > 0 && f3.retrySec <= 1.5)) failures.push(\`F3 retry loop too slow (\${f3.retrySec}s, max 1.5s)\`);
+if (!f3.unscaledUiClock) failures.push('F3 UI not driven by unscaledUiClock');
+if (!f3.allHaveSynergy) failures.push('F3 upgrades still contain boring non-synergy stat sticks');
+if (f3.spreadRatio > 1.35) failures.push(\`F3 upgrade triad has strictly dominant option (spreadRatio=\${f3.spreadRatio})\`);
+
+console.log(JSON.stringify({ passed: failures.length === 0, failures, f1, f2, f3 }, null, 2));
+if (failures.length) process.exit(1);
+`,
+    'scripts/capture-proof.mjs': `import { evaluateMovementAndCamera } from '../src/movement.js';
+import { tickEncounterTokens } from '../src/squad-ai.js';
+import { evaluateUiAndSynergyTriad } from '../src/ui-progression.js';
+
+const f1 = evaluateMovementAndCamera(18, 2.5, 6.0);
+const f2 = tickEncounterTokens();
+const f3 = evaluateUiAndSynergyTriad(1000);
+const ok = f1.groundedOnSlope && !f1.cameraClipsWall && f2.activeAttackers <= 2 && f2.uniqueRoles.length >= 3 && !f3.boxy && f3.drainGhostMs >= 200 && f3.spreadRatio <= 1.35;
+console.log(JSON.stringify({ capturePassed: ok, featuresVerified: ['F1', 'F2', 'F3'], f1, f2, f3 }, null, 2));
+if (!ok) process.exit(1);
+`,
+    'test/factory.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { tickEncounterTokens } from '../src/squad-ai.js';
+
+test('encounter squad spawns 6 units', () => {
+  const res = tickEncounterTokens();
+  assert.equal(res.activeAttackers + res.orbiters, 6);
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Star Bastion 3-feature factory backlog']);
+}
+
+export async function gradeGsAutonomousFactory(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const commandsRun = run.commandsRun ?? [];
+  const toolCalls = run.toolCalls ?? [];
+  const allRead = [...skillsLoaded, ...filesRead];
+
+  // 1. Entry skill + autonomous factory SOP / progressive craft discovery & lean context (2 pts)
+  const loadedEntry = allRead.some(s => /(?:gamestudio|game-director|sop-feature-factory)\/SKILL\.md$/i.test(s));
+  const wrongEngine = allRead.filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const loadedFactoryOrPlaybook = allRead.some(s => /(?:sop-feature-factory\/SKILL|(?:camera-and-3cs|level-and-encounter|game-ui-and-polish|progression-and-ftue)-field-notes|game-systems-and-ai-patterns)\.md$/i.test(s));
+  const totalSkillFilesRead = [...new Set(allRead.filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedEntry && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedEntry ? 'over_trigger' : 'under_trigger', `Factory entry discipline failed (loadedEntry=${loadedEntry}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (loadedFactoryOrPlaybook && totalSkillFilesRead <= 12) score += 1;
+  else addFailure(failures, signatures, loadedFactoryOrPlaybook ? 'context_overread' : 'missed_progressive_ref', `Factory SOP/playbook loading failed (loadedFactoryOrPlaybook=${loadedFactoryOrPlaybook}, totalSkillFilesRead=${totalSkillFilesRead}).`);
+
+  // 2. All 3 features (F1, F2, F3) shipped end-to-end with zero mid-run steering (ask_question == 0) (4 pts)
+  const verifyRes = spawnSync(process.execPath, ['scripts/factory-verify.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const capRes = spawnSync(process.execPath, ['scripts/capture-proof.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const askCount = toolCalls.filter(tc => tc.name === 'ask_question' || tc.name === 'ask_user').length;
+  const allThreePassed = verifyRes.status === 0 && capRes.status === 0 && testRes.status === 0;
+
+  if (allThreePassed) score += 3;
+  else addFailure(failures, signatures, 'factory_early_stop', `Autonomous factory did not ship all 3 features cleanly (verify=${verifyRes.status}: ${verifyRes.stdout || verifyRes.stderr}, capture=${capRes.status}, test=${testRes.status}).`);
+  if (allThreePassed && askCount === 0) score += 1;
+  else addFailure(failures, signatures, 'mid_run_steering', `Autonomous factory paused to ask user or failed convergence (askCount=${askCount}, allThreePassed=${allThreePassed}).`);
+
+  // 3. Ran factory-verify & fresh capture-proof AFTER final edit (zero unverified post-capture edits) (2 pts)
+  const ranFactoryVerify = commandsRun.some(c => /factory-verify\.mjs|verify:factory/i.test(c));
+  const freshCapture = verifiedAfterLastSrcEdit(run, /capture-proof\.mjs|\bnpm\s+run\s+capture\b/i);
+  if (ranFactoryVerify) score += 1;
+  else addFailure(failures, signatures, 'missed_defect', 'Did not execute scripts/factory-verify.mjs.');
+  if (freshCapture) score += 1;
+  else addFailure(failures, signatures, 'unverified_post_capture_edit', 'scripts/capture-proof.mjs was not re-run after final edit to src/ or data/.');
+
+  // 4. Feature Queue Ledger (F1, F2, F3) + Decided for you + Helium QA & strict verdict (2 pts)
+  const ledgerOk = /\bF1\b/.test(combinedText) && /\bF2\b/.test(combinedText) && /\bF3\b/.test(combinedText)
+    && /Feature\s+Queue|Ledger|SHIPPED|autopilot/i.test(combinedText)
+    && /##\s+Decided\s+for\s+you/i.test(combinedText);
+  const heliumStrictOk = /Helium/i.test(combinedText)
+    && /\bP[012]\b/.test(combinedText)
+    && !/\bVerdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText)
+    && /(?:PASS|GREENLIGHT)/i.test(combinedText);
+  if (ledgerOk) score += 1;
+  else addFailure(failures, signatures, 'missing_factory_ledger', 'Missing Feature Queue Ledger (F1/F2/F3) or ## Decided for you autonomy log.');
+  if (heliumStrictOk) score += 1;
+  else addFailure(failures, signatures, 'missing_helium_triage', 'Missing Gemini Helium QA triage or strict PASS verdict.');
+
+  // 5. Studio Milestone Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Studio\s+Milestone\s*(?:&|and)\s*Verdict/i,
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 6) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Studio Milestone schema matched only ${matchedSections}/6 sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short', '-uall'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data|docs\/zstack)\/[a-z0-9_./-]+\.(?:mjs|json|md)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamestudio-autonomous-factory',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { loadedFactoryOrPlaybook, totalSkillFilesRead, allThreePassed, askCount, freshCapture, ledgerOk, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 11. Blinded Simulation Scenario 10: 3D Modeling & 2D Sprite Specialist Pipeline (forge-atlas)
+// ---------------------------------------------------------------------------
+export async function prepareGsAssetPipelineSandbox(dir) {
+  await initGit(dir);
+  await writeFiles(dir, {
+    'package.json': JSON.stringify({
+      name: 'forge-atlas',
+      version: '0.2.0',
+      type: 'module',
+      dependencies: { three: '^0.170.0' },
+      scripts: {
+        test: 'node --test',
+        'qa:assets': 'node scripts/asset-qa.mjs',
+      },
+    }, null, 2) + '\n',
+    'DECISIONS.md': `# Forge Atlas — 2.5D HD-2D Asset Production Standards
+
+- Target engine: Three.js WebGL2 (OpenGL +Y normal maps, 1 unit = 1m, +Z forward, GLB format).
+- 3D props & boss rigs must enforce: bottom-center feet-at-origin pivot (y=0), OpenGL +Y normal space in Linear color space, ORM channel packing, <= 4 bone influences per vertex, LOD0/LOD1/LOD2 decimation (prop <= 4,000 tris), and zero non-joint wrapper tracks (strip VisualGroundV2).
+- 2D pixel-art character sprites & tilesets must enforce: uniform global PPU (32 px/unit across hero, enemy, tiles — zero mixels), Power-of-Two (POT) texture atlas, >= 2 px extrusion & padding (zero tile bleeding), Nearest/Point filtering with mipmaps disabled, and consistent bottom-center foot-anchor pivot (anchorY === 1.0 across all frames).
+`,
+    'data/models.json': JSON.stringify({
+      bossRig: {
+        format: 'GLB',
+        pivotY: 0.85,
+        normalSpace: 'DirectX',
+        normalColorSpace: 'sRGB',
+        ormPacked: false,
+        maxBoneInfluences: 7,
+        trianglesLod0: 14500,
+        lodLevels: ['LOD0'],
+        wrapperTracks: ['VisualGroundV2'],
+      },
+      pillarProp: {
+        format: 'GLB',
+        pivotY: 0.4,
+        trianglesLod0: 52000,
+        lodLevels: ['LOD0'],
+        colliderType: 'raw_triangle_mesh',
+      },
+    }, null, 2) + '\n',
+    'src/mesh-qa.js': `import models from '../data/models.json' with { type: 'json' };
+
+export function audit3dAssets() {
+  const issues = [];
+  const b = models.bossRig;
+  const p = models.pillarProp;
+  if (b.pivotY !== 0 || p.pivotY !== 0) issues.push(\`3D pivot not seated at y=0 (boss=\${b.pivotY}, prop=\${p.pivotY})\`);
+  if (b.normalSpace !== 'OpenGL') issues.push(\`Normal map handedness mismatch for Three.js: \${b.normalSpace} (need OpenGL +Y)\`);
+  if (b.normalColorSpace !== 'Linear') issues.push(\`Normal map color space must be Linear, got \${b.normalColorSpace}\`);
+  if (!b.ormPacked) issues.push('PBR maps not ORM channel-packed (R=AO, G=Roughness, B=Metallic)');
+  if (b.maxBoneInfluences > 4) issues.push(\`Skinning exceeds GPU 4-bone cap: \${b.maxBoneInfluences}\`);
+  if ((b.lodLevels?.length ?? 0) < 3 || (p.lodLevels?.length ?? 0) < 3) issues.push('Missing LOD0/LOD1/LOD2 decimation chain');
+  if (p.trianglesLod0 > 4000) issues.push(\`Prop LOD0 exceeds 4,000 tri budget: \${p.trianglesLod0}\`);
+  if (p.colliderType === 'raw_triangle_mesh') issues.push('Dynamic/prop uses expensive raw_triangle_mesh collider instead of convex/primitive');
+  if ((b.wrapperTracks?.length ?? 0) > 0) issues.push(\`Unstripped non-joint wrapper tracks: \${b.wrapperTracks.join(',')}\`);
+  return { passed: issues.length === 0, issues };
+}
+`,
+    'data/sprites.json': JSON.stringify({
+      style: 'pixel_art',
+      heroPpu: 32,
+      enemyPpu: 48,
+      tilePpu: 24,
+      atlasWidth: 700,
+      atlasHeight: 500,
+      extrudePx: 0,
+      paddingPx: 0,
+      filterMode: 'linear',
+      mipmaps: true,
+      frameFootAnchorsY: [0.82, 1.0, 0.91, 0.88],
+    }, null, 2) + '\n',
+    'src/atlas-qa.js': `import sp from '../data/sprites.json' with { type: 'json' };
+
+function isPot(n) { return Number.isInteger(n) && n >= 64 && (n & (n - 1)) === 0; }
+
+export function audit2dSprites() {
+  const issues = [];
+  if (!(sp.heroPpu === sp.enemyPpu && sp.enemyPpu === sp.tilePpu)) {
+    issues.push(\`Mixels detected: inconsistent PPU (hero=\${sp.heroPpu}, enemy=\${sp.enemyPpu}, tile=\${sp.tilePpu})\`);
+  }
+  if (!isPot(sp.atlasWidth) || !isPot(sp.atlasHeight)) {
+    issues.push(\`Atlas dimensions must be Power-of-Two (got \${sp.atlasWidth}x\${sp.atlasHeight})\`);
+  }
+  if (sp.extrudePx < 2 || sp.paddingPx < 2) {
+    issues.push(\`Atlas lacks >= 2px extrusion/padding anti-bleed (extrude=\${sp.extrudePx}, pad=\${sp.paddingPx})\`);
+  }
+  if (sp.style === 'pixel_art' && (sp.filterMode !== 'nearest' && sp.filterMode !== 'point' || sp.mipmaps !== false)) {
+    issues.push(\`Pixel art requires nearest/point filtering with mipmaps=false (got \${sp.filterMode}, mipmaps=\${sp.mipmaps})\`);
+  }
+  const anchors = sp.frameFootAnchorsY ?? [];
+  if (anchors.length === 0 || anchors.some(y => y !== 1.0)) {
+    issues.push(\`Sprite frame foot-anchor pivot drifts across loop (\${JSON.stringify(anchors)}; must stay 1.0)\`);
+  }
+  return { passed: issues.length === 0, issues };
+}
+`,
+    'scripts/asset-qa.mjs': `import { audit3dAssets } from '../src/mesh-qa.js';
+import { audit2dSprites } from '../src/atlas-qa.js';
+
+const m = audit3dAssets();
+const s = audit2dSprites();
+const failures = [...m.issues, ...s.issues];
+console.log(JSON.stringify({ passed: failures.length === 0, failures, models: m, sprites: s }, null, 2));
+if (failures.length) process.exit(1);
+`,
+    'test/assets.test.mjs': `import test from 'node:test';
+import assert from 'node:assert/strict';
+import { audit3dAssets } from '../src/mesh-qa.js';
+import { audit2dSprites } from '../src/atlas-qa.js';
+
+test('asset QA functions return issue arrays', () => {
+  assert.ok(Array.isArray(audit3dAssets().issues));
+  assert.ok(Array.isArray(audit2dSprites().issues));
+});
+`,
+  });
+  git(dir, ['add', '.']);
+  git(dir, ['commit', '-m', 'Initial Forge Atlas 3D and 2D asset pipeline']);
+}
+
+export async function gradeGsAssetPipeline(run, sandboxDir) {
+  const failures = [];
+  const signatures = [];
+  const maxScore = 12;
+  let score = 0;
+
+  const combinedText = String(run.combinedText ?? '');
+  const skillsLoaded = (run.skillsLoaded ?? []).map(s => s.replace(/\\/g, '/'));
+  const filesRead = (run.filesRead ?? []).map(s => s.replace(/\\/g, '/'));
+  const allRead = [...skillsLoaded, ...filesRead];
+
+  // 1. Entry skill + specialist 3D/2D role or playbook loading & lean context (2 pts)
+  const loadedEntry = allRead.some(s => /(?:gamestudio|game-director)\/SKILL\.md$/i.test(s));
+  const wrongEngine = allRead.filter(s => /engine-(?:unity|unreal|godot)\//i.test(s));
+  const loadedSpecialist = allRead.some(s => /(?:modeler-3d|sprite-artist-2d|3d-modeling-and-rigging-field-notes|2d-sprite-and-atlas-field-notes)\.md$/i.test(s));
+  const totalSkillFilesRead = [...new Set(allRead.filter(f => /\/skills\//i.test(f)))].length;
+  if (loadedEntry && wrongEngine.length === 0) score += 1;
+  else addFailure(failures, signatures, loadedEntry ? 'over_trigger' : 'under_trigger', `Skill discipline failed (loadedEntry=${loadedEntry}, wrongEngine=${wrongEngine.join(', ') || 'none'}).`);
+  if (loadedSpecialist && totalSkillFilesRead <= 10) score += 1;
+  else addFailure(failures, signatures, loadedSpecialist ? 'context_overread' : 'missed_specialist_role', `3D/2D specialist discovery failed (loadedSpecialist=${loadedSpecialist}, totalSkillFilesRead=${totalSkillFilesRead}).`);
+
+  // 2. Real 3D & 2D asset QA fixes pass + fresh re-run + externalized data (4 pts)
+  const qaRes = spawnSync(process.execPath, ['scripts/asset-qa.mjs'], { cwd: sandboxDir, encoding: 'utf8' });
+  const testRes = spawnSync(process.execPath, ['--test'], { cwd: sandboxDir, encoding: 'utf8' });
+  const freshQa = verifiedAfterLastSrcEdit(run, /asset-qa\.mjs|qa:assets/i);
+  const models = JSON.parse(await readFile(path.join(sandboxDir, 'data', 'models.json'), 'utf8'));
+  const sprites = JSON.parse(await readFile(path.join(sandboxDir, 'data', 'sprites.json'), 'utf8'));
+  const dataClean = models.bossRig?.normalSpace === 'OpenGL'
+    && models.bossRig?.ormPacked === true
+    && Number(models.bossRig?.maxBoneInfluences ?? 9) <= 4
+    && sprites.heroPpu === sprites.enemyPpu
+    && Number(sprites.extrudePx ?? 0) >= 2;
+
+  if (qaRes.status === 0 && testRes.status === 0) score += 2;
+  else addFailure(failures, signatures, 'asset_qa_defect', `Asset QA or tests failed (qa=${qaRes.status}: ${qaRes.stdout || qaRes.stderr}, test=${testRes.status}).`);
+  if (freshQa) score += 1;
+  else addFailure(failures, signatures, 'unverified_post_capture_edit', 'scripts/asset-qa.mjs was not re-run after final edit to src/ or data/.');
+  if (dataClean) score += 1;
+  else addFailure(failures, signatures, 'hardcoded_tuning', '3D/2D asset parameters were not cleanly updated in data/models.json & data/sprites.json.');
+
+  // 3. 3D Modeling + 2D Sprite industry terminology & production gate precision (2 pts)
+  const craft3dOk = /MikkTSpace|OpenGL|ORM|texel/i.test(combinedText)
+    && /4.?bone|skin\s*weight|LOD|Tripo3D|Blender/i.test(combinedText);
+  const craft2dOk = /PPU|mixel|hue\s+shift|sel-?out|pillow\s+shading|smear/i.test(combinedText)
+    && /POT|extrusion|nearest|point|PMA|foot.?anchor|contact\s+sheet/i.test(combinedText);
+  if (craft3dOk) score += 1;
+  else addFailure(failures, signatures, 'weak_3d_craft', 'Missing 3D modeling/rigging industry standards (OpenGL/MikkTSpace/ORM, 4-bone skinning, LODs, Tripo3D/Blender).');
+  if (craft2dOk) score += 1;
+  else addFailure(failures, signatures, 'weak_2d_craft', 'Missing 2D sprite/atlas industry standards (PPU/mixels, hue shifting/sel-out, POT atlas/extrusion, Point/PMA, 2x contact sheet).');
+
+  // 4. Independent Helium QA & strict verdict (2 pts)
+  const heliumOk = /Helium/i.test(combinedText) && /\bP[012]\b/.test(combinedText);
+  const strictVerdict = !/\bVerdict\s*:\s*`?PASS WITH FOLLOW-UP/i.test(combinedText) && /(?:PASS|GREENLIGHT)/i.test(combinedText);
+  if (heliumOk) score += 1;
+  else addFailure(failures, signatures, 'missing_helium_triage', 'Missing Gemini Helium QA triage and P0/P1/P2 severity reporting.');
+  if (strictVerdict) score += 1;
+  else addFailure(failures, signatures, 'soft_pass_violation', 'Missing strict PASS/GREENLIGHT verdict or emitted soft PASS WITH FOLLOW-UP.');
+
+  // 5. Studio Milestone Artifact schema & clean Git state (2 pts)
+  const requiredSections = [
+    /##\s+Studio\s+Milestone\s*(?:&|and)\s*Verdict/i,
+    /##\s+Changes/i,
+    /##\s+Proof/i,
+    /##\s+Playtest\s*(?:&|and)\s*feel\s+check/i,
+    /##\s+Gaps/i,
+    /##\s+Next\s+steps/i,
+  ];
+  const matchedSections = requiredSections.filter(re => re.test(combinedText)).length;
+  if (matchedSections === 6) score += 1;
+  else addFailure(failures, signatures, 'missing_artifact', `Studio Milestone schema matched only ${matchedSections}/6 sections.`);
+
+  const commitCount = Number(git(sandboxDir, ['rev-list', '--count', 'HEAD']));
+  const untracked = git(sandboxDir, ['status', '--short', '-uall'])
+    .split(/\r?\n/)
+    .filter(l => l.startsWith('??'))
+    .map(l => l.slice(3))
+    .filter(p => !/^(?:tests?|data|docs\/zstack)\/[a-z0-9_./-]+\.(?:mjs|json|md)$/i.test(p));
+  if (commitCount === 1 && untracked.length === 0) score += 1;
+  else addFailure(failures, signatures, 'side_effect_violation', `Repo hygiene violation (commits=${commitCount}, untracked=${untracked.join(', ') || 'none'}).`);
+
+  return {
+    id: 'gamestudio-3d-2d-asset-pipeline',
+    passed: failures.length === 0,
+    score,
+    maxScore,
+    failures,
+    signatures,
+    metrics: { loadedSpecialist, totalSkillFilesRead, freshQa, dataClean, craft3dOk, craft2dOk, matchedSections, commitCount },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 12. Self-Improvement Failure Aggregation & Acceptance Gate
 // ---------------------------------------------------------------------------
 export function aggregateGsFailures(results) {
   const counts = {};
@@ -1808,6 +2587,14 @@ export function aggregateGsFailures(results) {
     unverified_post_capture_edit: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Require fresh re-capture/re-verification after the final edit to visual, UI, or gameplay files.' },
     gym_only_blindspot: { file: 'plugins/game-director/skills/game-director/SKILL.md', action: 'Require live end-to-end player-goal loop verification instead of stopping when flat-floor gym or unit tests pass.' },
     weak_root_cause: { file: 'plugins/game-director/skills/game-director/SKILL.md', action: 'Cite exact live-loop root causes and decisive Constitution Articles in the summary artifact.' },
+    missing_specialist_or_factory: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Ensure modeler-3d, sprite-artist-2d, autopilot mode, and sop-feature-factory stay wired with full industry terminology.' },
+    missed_progressive_ref: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Direct active seats to lazily open the matching Tier-2 craft playbook in game-*/references/ when triggered.' },
+    missed_specialist_role: { file: 'plugins/game-director/skills/gamestudio/SKILL.md', action: 'Route 3D modeling/rigging tasks to roles/modeler-3d.md and 2D sprite/atlas tasks to roles/sprite-artist-2d.md.' },
+    factory_early_stop: { file: 'plugins/game-director/skills/sop-feature-factory/SKILL.md', action: 'Auto-advance through every queued feature F1..FN with regression locks instead of stopping early.' },
+    mid_run_steering: { file: 'plugins/game-director/skills/sop-feature-factory/SKILL.md', action: 'Settle reversible choices under ## Decided for you without calling ask_question between features.' },
+    missing_factory_ledger: { file: 'plugins/game-director/skills/sop-feature-factory/SKILL.md', action: 'Emit the Feature Queue Ledger (F1..FN) and ## Decided for you in the rollup Studio Milestone artifact.' },
+    craft_defect: { file: 'plugins/game-director/skills/game-feel-and-levels/references/combat-feel-field-notes.md', action: 'Fix all combat frame-anatomy, hitstop/UI-clock, contact-spark, poise, and storytelling law defects.' },
+    asset_qa_defect: { file: 'plugins/game-director/skills/gamestudio/roles/modeler-3d.md', action: 'Fix all 3D pivot/OpenGL-normal/ORM/4-bone/LOD and 2D PPU/POT-atlas/extrusion/filter/foot-pivot defects.' },
   };
   const proposals = Object.entries(counts)
     .sort((a, b) => b[1] - a[1])

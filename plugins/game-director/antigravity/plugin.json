@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "game-director",
   "displayName": "Game Director",
-  "version": "2.6.1",
-  "description": "zstack game-dev plugin: single-agent Game Director and /gamestudio 9-seat swarm software factory for Three.js, Unity, Unreal and Godot using zstack's 11-Article Constitution, Gemini Helium playtesting, and proof-backed workflows.",
+  "version": "2.7.0",
+  "description": "zstack game-dev plugin: single-agent Game Director and /gamestudio 11-seat autonomous AI game factory (with 3D Modeler, 2D Sprite Artist, Gemini Neon XHigh Carbon delegation, and Gemini Helium playtesting) for Three.js, Unity, Unreal and Godot.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Design and build a greybox vertical slice for a new mechanic with visual proof",
