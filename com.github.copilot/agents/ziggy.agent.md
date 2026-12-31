@@ -1,8 +1,8 @@
 ---
 name: ziggy
 description: "Ziggy (zstack). Ask a question, describe a goal or paste a ticket; Ziggy answers simple questions directly, plans and executes work with task-specific skills, and finishes with a proof-backed Markdown summary."
-model: auto
-reasoning-effort: medium
+model: gemini-4-neon
+reasoning-effort: low
 user-invocable: true
 include-custom-instructions: true
 ---

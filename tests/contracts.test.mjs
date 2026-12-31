@@ -165,6 +165,7 @@ test('informatica report template is offline, JSON-driven, delegated and wired t
       || entry.includes('live-graders')
       || entry.includes('eval-gamestudio')
       || entry.includes('gamestudio-graders')
+      || entry.includes('eval-diagnose')
     )));
   }
 });

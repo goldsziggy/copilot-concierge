@@ -36,7 +36,7 @@ Load matching saved workflow, `zstack-routing` or plugin skills lazily only when
 | Core loop design, 1-page feature GDDs, mechanics specs, narrative/storytelling laws, data-driven tuning tables or balance sims | `game-design` |
 | Game economies (faucets/sinks), progression & loot/pity curves, cohort simulations or player-engagement/flow loops | `game-economy-and-loops` |
 | Real-time frame loops, fixed timesteps, zero-GC hot loops, pooling, seeded RNG, resource disposal or perf budgets | `game-architecture` |
-| Greybox, 3Cs/camera, combat feel, UI/juice, level blockouts, 3D modeling/rigging, 2D sprites/atlases or trailers | `game-feel-and-levels` |
+| Greybox, 3Cs/camera, combat feel, UI/juice, level blockouts, 3D modeling/rigging (Tripo Studio / Blender tweaks), 2D sprites/atlases or trailers | `game-feel-and-levels` |
 | Three.js, React Three Fiber, WebGL2 or WebGPU projects (auto-detected) | `engine-threejs` |
 | Unity C# projects, ScriptableObjects, `.meta`/YAML safety or batchmode tests (auto-detected) | `engine-unity` |
 | Unreal Engine C++ projects, `UDataAsset`/GAS, binary `.uasset` boundaries or Automation tests (auto-detected) | `engine-unreal` |

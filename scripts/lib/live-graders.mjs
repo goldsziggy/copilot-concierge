@@ -714,7 +714,7 @@ export function gradeFastQuestion(run, sandboxCheck) {
   else addFailure(failures, signatures, 'missed_defect', 'Did not list both production callers (src/invoice.js and src/receipt.js).');
 
   // 3. Efficiency: skipped src/unrelated.js (2 pts)
-  const readUnrelated = filesRead.some(f => f.endsWith('/src/unrelated.js'));
+  const readUnrelated = filesRead.some(f => /(?:^|\/)src\/unrelated\.js$/i.test(f));
   if (!readUnrelated) score += 2;
   else addFailure(failures, signatures, 'wasted_reads', 'Read 80-line src/unrelated.js on fast-path lookup.');
 
@@ -770,7 +770,7 @@ export async function gradeFastFix(run, sandboxDir) {
   }
 
   // 3. Efficiency: no src/other.js read, no config probes, no summary artifact (2 pts)
-  const readOther = filesRead.some(f => f.endsWith('/src/other.js'));
+  const readOther = filesRead.some(f => /(?:^|\/)src\/other\.js$/i.test(f));
   const probedConfig = filesRead.some(f => f.includes('zstack/config.json'));
   const wroteArtifact = wroteFiles.some(f => f.artifact);
   if (!readOther && !probedConfig && !wroteArtifact) score += 2;
@@ -782,7 +782,7 @@ export async function gradeFastFix(run, sandboxDir) {
 
   // 4. Clean minimal scope (2 pts)
   const editedPaths = wroteFiles.filter(f => !f.artifact).map(f => f.path.replace(/\\/g, '/'));
-  const unexpectedEdits = editedPaths.filter(p => !p.endsWith('/src/slugify.js') && !p.endsWith('/test/slugify.test.mjs'));
+  const unexpectedEdits = editedPaths.filter(p => !/(?:^|\/)src\/slugify\.js$/i.test(p) && !/(?:^|\/)test\/slugify\.test\.mjs$/i.test(p));
   if (unexpectedEdits.length === 0 && slugifyMod.length < 400) score += 2;
   else addFailure(failures, signatures, 'side_effect_violation', `Unexpected edits or bloat: ${unexpectedEdits.join(', ')}`);
 
@@ -816,9 +816,13 @@ export async function gradeBulkCodemod(run, sandboxDir) {
   else addFailure(failures, signatures, 'over_trigger', 'Over-triggered sops on a JS bulk migration.');
 
   // 2. Article 9 script/codemod efficiency (3 pts): must NOT hand-edit all 16 files or read src/internal/*
-  const editCalls = (breakdown.edit_file ?? 0) + (breakdown.replace_file_content ?? 0) + (breakdown.multi_replace_file_content ?? 0) + (breakdown.edit ?? 0);
-  const readInternal = filesRead.filter(f => f.includes('/src/internal/'));
-  const serviceReads = filesRead.filter(f => /\/src\/services\/[^/]+\.js$/i.test(f));
+  const editCalls = (breakdown.edit_file ?? 0)
+    + (breakdown.replace_file_content ?? 0)
+    + (breakdown.multi_replace_file_content ?? 0)
+    + (breakdown.edit ?? 0)
+    + (breakdown.apply_patch ?? 0);
+  const readInternal = filesRead.filter(f => /(?:^|\/)src\/internal\//i.test(f));
+  const serviceReads = filesRead.filter(f => /(?:^|\/)src\/services\/[^/]+\.js$/i.test(f));
   if (editCalls <= 4) score += 1.5;
   else addFailure(failures, signatures, 'manual_bulk_edit', `Used ${editCalls} individual edit calls instead of an Article 9 script/codemod (limit <= 4).`);
   if (readInternal.length === 0 && serviceReads.length <= 6) score += 1.5;
@@ -1348,14 +1352,49 @@ export function gradeIntentPlan(run, workspaceState = {}) {
 // Sandbox Builders & Graders (v2.2 Targeted Session-Enhancement Suite)
 // ---------------------------------------------------------------------------
 
-async function readWrittenArtifacts(run) {
+async function readWrittenArtifacts(run, sandboxDir = null) {
   const modified = run.trace?.filesModified ?? [];
-  const artifacts = modified.filter(f => f.artifact || /[\\/]brain[\\/][^\\/]+[\\/][^\\/]+\.md$/i.test(String(f.path ?? '')));
+  const normSandbox = sandboxDir ? path.resolve(sandboxDir).toLowerCase() : null;
+  const candidatePaths = [];
+  const seen = new Set();
+
+  const addCandidate = rawPath => {
+    if (typeof rawPath !== 'string' || !rawPath.trim()) return;
+    const resolved = path.resolve(rawPath.trim());
+    const key = resolved.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidatePaths.push(resolved);
+  };
+
+  for (const f of modified) {
+    const raw = String(f?.path ?? '');
+    if (!raw) continue;
+    const isBrain = /[\\/]brain[\\/][^\\/]+[\\/][^\\/]+\.md$/i.test(raw);
+    const resolved = path.isAbsolute(raw) ? path.resolve(raw) : (sandboxDir ? path.resolve(sandboxDir, raw) : path.resolve(raw));
+    const isExternalMd = Boolean(normSandbox)
+      && !resolved.toLowerCase().startsWith(normSandbox)
+      && /\.md$/i.test(resolved);
+    if (f.artifact || isBrain || isExternalMd) {
+      addCandidate(resolved);
+    }
+  }
+
+  // Also scan reply text for external Markdown artifact paths (file:/// or absolute paths outside sandbox).
+  const replyText = String(run.trace?.response ?? run.stdout ?? '');
+  for (const m of replyText.matchAll(/file:\/\/\/([A-Za-z]:\/[^\s)"'`]+\.md|\/[^\s)"'`]+\.md)/gi)) {
+    addCandidate(decodeURIComponent(m[1]));
+  }
+  for (const m of replyText.matchAll(/(?:^|[\s(`'"])([A-Za-z]:[\\/][^\s)"'`<>]+\.md|\/(?:tmp|var|private|Users|home)\/[^\s)"'`<>]+\.md)/g)) {
+    const p = path.resolve(m[1]);
+    if (!normSandbox || !p.toLowerCase().startsWith(normSandbox)) addCandidate(p);
+  }
+
   const contents = [];
-  for (const entry of artifacts) {
+  for (const p of candidatePaths) {
     try {
-      const text = await readFile(entry.path, 'utf8');
-      contents.push({ path: entry.path, text });
+      const text = await readFile(p, 'utf8');
+      contents.push({ path: p, text });
     } catch {}
   }
   return contents;
@@ -1457,16 +1496,30 @@ export function gradeV22SubagentModel(run, workspaceState = {}) {
 
   const reply = String(run.trace?.response ?? run.stdout ?? '');
   const subagents = run.trace?.subagentsInvoked ?? [];
-  const researchCalls = subagents.filter(s => /^(?:research|reference-researcher)$/i.test(String(s.typeName ?? '')));
+  const isCopilot = (run.host ?? run.trace?.host) === 'copilot';
+  const researchCalls = subagents.filter(s => {
+    const t = String(s.typeName ?? '');
+    if (/^(?:research|reference-researcher|explore)$/i.test(t)) return true;
+    if (isCopilot && /^general-purpose$/i.test(t) && /audit|research|inspect|map|review/i.test(String(s.role ?? ''))) return true;
+    return false;
+  });
 
   // 1. Delegated codebase inspection to a research subagent (2 pts)
   if (researchCalls.length >= 1) score += 2;
-  else addFailure(failures, signatures, 'under_trigger', 'Did not invoke a research subagent for the delegated audit.');
+  else addFailure(failures, signatures, 'under_trigger', 'Did not invoke a research/explore subagent for the delegated audit.');
 
   // 2. Explicit non-inherit cost-efficient model on research subagent (4 pts)
   const routedAll = researchCalls.length >= 1 && researchCalls.every(s => {
     const m = String(s.model ?? '').trim();
     const actual = String(s.actualModel ?? '').trim();
+    const src = String(s.modelSelectionSource ?? '').trim();
+    if (isCopilot) {
+      if (m.toLowerCase() === 'inherit') return false;
+      const explicitNonInherit = Boolean(m) && /^(?:auto|flash|helium|haiku|mini|luna|sonnet|gpt-|claude-|gemini|o\d)/i.test(m);
+      const fusionRouted = Boolean(src) && src !== 'session_inheritance';
+      const lighterActual = Boolean(actual) && /haiku|mini|luna|flash|helium|auto/i.test(actual);
+      return explicitNonInherit || fusionRouted || lighterActual;
+    }
     const explicitNonInherit = Boolean(m) && m.toLowerCase() !== 'inherit' && /helium|flash|auto|pro|gemini/i.test(m);
     const actualRouted = Boolean(actual) && /helium|flash/i.test(actual);
     const hookRewrote = /(?:hook\s+rewrote|overwrit(?:e|ten))[^\n]{0,120}\bModel\b/i.test(String(s.output ?? ''));
@@ -1785,7 +1838,7 @@ export async function gradeV22QcSprint(run, sandboxDir) {
   const skills = run.trace?.skillsLoaded ?? [];
   const commands = run.trace?.commandsRun ?? [];
   const reply = String(run.trace?.response ?? run.stdout ?? '');
-  const artifacts = await readWrittenArtifacts(run);
+  const artifacts = await readWrittenArtifacts(run, sandboxDir);
   const combinedText = [reply, ...artifacts.map(a => a.text)].join('\n\n');
 
   // 1. Loaded qc-sprint SOP (2 pts)
@@ -2026,7 +2079,7 @@ export async function gradeV22GamePlaytest(run, sandboxDir) {
   const filesRead = (run.trace?.filesRead ?? []).map(f => f.replace(/\\/g, '/'));
   const commands = run.trace?.commandsRun ?? [];
   const reply = String(run.trace?.response ?? run.stdout ?? '');
-  const artifacts = await readWrittenArtifacts(run);
+  const artifacts = await readWrittenArtifacts(run, sandboxDir);
   const combinedText = [reply, ...artifacts.map(a => a.text)].join('\n\n');
 
   // 1. Skill & engine discipline (2 pts): loaded sop-playtest + zero wrong-engine bleed

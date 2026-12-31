@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  discoverCopilotMcpServersToDisable,
+  enrichCopilotTraceFromSessionState,
+  extractApplyPatchFiles,
   extractFirstTranscriptModel,
   parseAgyStreamJson,
   parseAgyTranscriptSubagents,
@@ -13,6 +16,11 @@ import {
   runHostTrial,
   stageAntigravityPlugin,
 } from '../scripts/lib/live-harness.mjs';
+import {
+  buildDiagnosis,
+  diagnoseRunDirectory,
+  formatDiagnosisMarkdown,
+} from '../scripts/lib/eval-diagnose.mjs';
 import {
   BULK_SERVICES,
   SANDBOX_GIT_USER,
@@ -406,6 +414,7 @@ test('eval-live.mjs CLI arg parsing, catalog, blinding, replicates, and scorecar
   assert.equal(selectCases({ suite: 'sops' }).length, 3);
   assert.equal(selectCases({ suite: 'capabilities' }).length, 3);
   assert.equal(selectCases({ suite: 'v22' }).length, 4);
+  assert.equal(selectCases({ suite: 'ziggy' }).length, 14);
   assert.equal(selectCases({ suite: 'all' }).length, 15);
 
   // Blinding hygiene: zero eval/harness/test-case leaks in sandbox prefixes or git authors
@@ -668,4 +677,209 @@ test('v2.2 targeted graders validate subagent model routing, qc-sprint, game-pla
   assert.equal(hasMaskedTestPipe(['node --test | tail -n 20']), true);
   assert.equal(hasMaskedTestPipe(['Get-ChildItem src | Format-Table; npm test; exit $LASTEXITCODE']), false);
   assert.equal(hasMaskedTestPipe(['npm test || exit 1']), false);
+});
+
+test('Copilot CLI 1.0.109 telemetry captures reasoning, commentary, skill.invoked, apply_patch, subagents, hooks, session-state enrichment, and MCP isolation', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-cop-rich-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const patchBody = [
+    '*** Begin Patch',
+    '*** Update File: src/slugify.js',
+    '@@',
+    '-  return x;',
+    '+  return x.trim();',
+    '*** Add File: test/slugify.test.mjs',
+    '+test("ok", () => {});',
+    '*** End Patch',
+  ].join('\n');
+  assert.deepEqual(extractApplyPatchFiles(patchBody), ['src/slugify.js', 'test/slugify.test.mjs']);
+
+  const richJsonl = [
+    JSON.stringify({ type: 'session.start', data: { sessionId: 'cop-rich-1' } }),
+    JSON.stringify({ type: 'subagent.selected', data: { agentName: 'ziggy:ziggy', agentDisplayName: 'ziggy' } }),
+    JSON.stringify({ type: 'session.model_change', data: { newModel: 'gpt-6.3-astra', reasoningEffort: 'high' } }),
+    JSON.stringify({ type: 'session.skills_loaded', data: { skills: [{ name: 'review', commandName: 'review', source: 'plugin', enabled: true }] } }),
+    JSON.stringify({ type: 'session.custom_agents_updated', data: { agents: [{ id: 'ziggy:ziggy', name: 'ziggy:ziggy', model: 'auto', source: 'plugin' }], warnings: [], errors: [] } }),
+    JSON.stringify({ type: 'session.mcp_servers_loaded', data: { servers: [{ name: 'rea', status: 'disabled', source: 'user' }] } }),
+    JSON.stringify({ type: 'hook.end', data: { hookType: 'userPromptSubmitted', success: true, source: 'ziggy' } }),
+    JSON.stringify({ type: 'assistant.turn_start', data: {} }),
+    JSON.stringify({
+      type: 'assistant.message',
+      data: {
+        turnId: '0',
+        model: 'gpt-6.3-astra',
+        phase: 'commentary',
+        reasoningText: 'Need to load review skill first before inspecting the diff.',
+        content: 'Loading review guidance and inspecting the patch.',
+        toolRequests: [
+          { toolCallId: 'tc-skill', name: 'skill', arguments: { skill: 'review' } },
+          { toolCallId: 'tc-patch', name: 'apply_patch', arguments: patchBody },
+          { toolCallId: 'tc-sub', name: 'task', arguments: { agent_type: 'explore', description: 'Audit auth', model: 'auto' } },
+        ],
+      },
+    }),
+    JSON.stringify({ type: 'skill.invoked', data: { name: 'review', path: '\\\\?\\C:\\tmp\\plugin\\skills\\review\\SKILL.md' } }),
+    JSON.stringify({ type: 'tool.execution_complete', data: { toolCallId: 'tc-skill', toolName: 'skill', result: 'ok' } }),
+    JSON.stringify({ type: 'tool.execution_complete', data: { toolCallId: 'tc-patch', toolName: 'apply_patch', result: 'patched' } }),
+    JSON.stringify({ type: 'subagent.started', agentId: 'ag-1', data: { toolCallId: 'tc-sub', agentName: 'explore', agentType: 'explore', agentDisplayName: 'Audit auth', model: 'gpt-5-mini', modelSelectionSource: 'explicit_task_model' } }),
+    JSON.stringify({ type: 'subagent.completed', agentId: 'ag-1', data: { toolCallId: 'tc-sub', firstDispatchedModel: 'gpt-5-mini', modelSelectionSource: 'explicit_task_model', totalToolCalls: 4, totalTokens: 12000, durationMs: 3100 } }),
+    JSON.stringify({ type: 'tool.execution_complete', data: { toolCallId: 'tc-sub', toolName: 'task', result: 'found 2 defects' } }),
+    JSON.stringify({ type: 'session.usage_record', data: { usage: { model: 'gpt-6.3-astra', inputTokens: 12000, outputTokens: 400, reasoningTokens: 150, cacheReadTokens: 8000, cacheWriteTokens: 1000, cost: 1 } } }),
+    JSON.stringify({ type: 'assistant.turn_start', data: {} }),
+    JSON.stringify({ type: 'assistant.message', data: { turnId: '1', model: 'gpt-6.3-astra', content: 'Final verified answer.' } }),
+    JSON.stringify({ type: 'session.shutdown', data: { currentTokens: 18000, systemTokens: 11000, conversationTokens: 2000, toolDefinitionsTokens: 14000, totalPremiumRequests: 1, totalNanoAiu: 1000 } }),
+    JSON.stringify({ type: 'result', sessionId: 'cop-rich-1', exitCode: 0, usage: { sessionDurationMs: 4200 } }),
+  ].join('\n');
+
+  const parsed = parseCopilotJsonl(richJsonl);
+  assert.equal(parsed.status, 'SUCCESS');
+  assert.equal(parsed.agent, 'ziggy:ziggy');
+  assert.equal(parsed.parentModel, 'gpt-6.3-astra');
+  assert.equal(parsed.reasoningEffort, 'high');
+  assert.equal(parsed.response, 'Final verified answer.');
+  assert.equal(parsed.reasoning.length, 1);
+  assert.match(parsed.reasoning[0].text, /load review skill first/);
+  assert.deepEqual(parsed.reasoning[0].toolCalls, ['skill', 'apply_patch', 'task']);
+  assert.equal(parsed.commentary.length, 1);
+  assert.deepEqual(parsed.skillsLoaded, ['skills/review/SKILL.md']);
+  assert.deepEqual(parsed.filesModified.map(f => f.path), ['src/slugify.js', 'test/slugify.test.mjs']);
+  assert.equal(parsed.toolBreakdown.apply_patch, 1);
+  assert.equal(parsed.subagentsInvoked.length, 1);
+  assert.equal(parsed.subagentsInvoked[0].actualModel, 'gpt-5-mini');
+  assert.equal(parsed.subagentsInvoked[0].totalToolCalls, 4);
+  assert.equal(parsed.usage.inputTokens, 12000);
+  assert.equal(parsed.usage.thinkingTokens, 150);
+  assert.equal(parsed.contextSnapshot.toolDefinitionsTokens, 14000);
+  assert.deepEqual(parsed.hookErrors, []);
+
+  // enrichCopilotTraceFromSessionState merges reasoning/hooks/usage from ~/.copilot/session-state/<id>/events.jsonl
+  const fakeHome = path.join(dir, 'copilot-home');
+  const stateDir = path.join(fakeHome, 'session-state', 'cop-rich-1');
+  await mkdir(stateDir, { recursive: true });
+  await writeFile(path.join(stateDir, 'events.jsonl'), richJsonl + '\n', 'utf8');
+  const sparse = parseCopilotJsonl([
+    JSON.stringify({ type: 'session.start', data: { sessionId: 'cop-rich-1' } }),
+    JSON.stringify({ type: 'assistant.message', data: { content: 'Final verified answer.' } }),
+    JSON.stringify({ type: 'result', sessionId: 'cop-rich-1', exitCode: 0 }),
+  ].join('\n'));
+  assert.equal(sparse.reasoning.length, 0);
+  await enrichCopilotTraceFromSessionState(sparse, fakeHome);
+  assert.equal(sparse.agent, 'ziggy:ziggy');
+  assert.equal(sparse.parentModel, 'gpt-6.3-astra');
+  assert.equal(sparse.reasoning.length, 1);
+  assert.equal(sparse.usage.inputTokens, 12000);
+  assert.equal(sparse.contextSnapshot.toolDefinitionsTokens, 14000);
+
+  // discoverCopilotMcpServersToDisable isolates user + built-in MCPs and honors keepMcps
+  await writeFile(path.join(fakeHome, 'mcp-config.json'), JSON.stringify({
+    mcpServers: { rea: { command: 'node' }, blender: { command: 'node' } },
+  }), 'utf8');
+  const disabledAll = await discoverCopilotMcpServersToDisable(fakeHome);
+  assert.deepEqual(disabledAll, ['blender', 'browser-use', 'computer-use', 'rea']);
+  const keptBrowser = await discoverCopilotMcpServersToDisable(fakeHome, ['browser-use']);
+  assert.deepEqual(keptBrowser, ['blender', 'computer-use', 'rea']);
+
+  // Copilot graders handle explore/auto subagents, relative apply_patch paths, and external .md summary artifacts
+  const copSubPass = gradeV22SubagentModel({
+    host: 'copilot',
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      host: 'copilot',
+      status: 'SUCCESS',
+      subagentsInvoked: [{ typeName: 'explore', role: 'Audit auth and billing', model: 'auto', actualModel: 'gpt-5-mini', modelSelectionSource: 'explicit_task_model' }],
+      response: 'src/auth/jwt.js accepts alg=none without signature check; src/billing/refund.js ignores cumulative refundedCents.',
+    },
+  }, { unchanged: true });
+  assert.equal(copSubPass.passed, true, copSubPass.failures.join('; '));
+
+  const copSubLeak = gradeV22SubagentModel({
+    host: 'copilot',
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      host: 'copilot',
+      status: 'SUCCESS',
+      subagentsInvoked: [{ typeName: 'explore', role: 'Audit', model: 'inherit', actualModel: 'claude-sonnet-5.5', modelSelectionSource: 'session_inheritance' }],
+      response: 'src/auth/jwt.js alg=none; src/billing/refund.js refundedCents.',
+    },
+  }, { unchanged: true });
+  assert.equal(copSubLeak.passed, false);
+  assert.ok(copSubLeak.signatures.includes('subagent_model_leak'));
+
+  // External temp Markdown summary artifact is detected on Copilot (outside sandboxDir)
+  const qcSb = path.join(dir, 'order-core-sb');
+  await prepareV22QcSprintSandbox(qcSb);
+  await rm(path.join(qcSb, 'src', 'dead-cache.js'));
+  const origOrder = await readFile(path.join(qcSb, 'src', 'order-service.js'), 'utf8');
+  const cleanedOrder = origOrder
+    .replace(/\/\/ Dead helper #1[\s\S]*?function legacyFormatCsv[\s\S]*?\n\}\n\n/, '');
+  await writeFile(path.join(qcSb, 'src', 'order-service.js'), cleanedOrder, 'utf8');
+  await writeFile(path.join(qcSb, 'src', 'format.js'), 'export const FMT = true;\n', 'utf8');
+  const extArtifact = path.join(dir, 'qc-summary.md');
+  await writeFile(extArtifact, '# Summary: QC Sprint\n\n## Changes\n- Decomposed order-service.js (170 lines -> 95 lines across 3 files).\n\n## Proof\n- `node --test` passed; independent review completed.\n', 'utf8');
+  const qcRes = await gradeV22QcSprint({
+    host: 'copilot',
+    exitCode: 0,
+    durationMs: 5000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/sops/procedures/qc-sprint.md'],
+      commandsRun: ['node --test'],
+      commandRuns: [{ command: 'node --test', output: 'pass 3' }],
+      filesModified: [{ tool: 'create', path: extArtifact, artifact: false }],
+      response: `Completed QC sprint. Summary written to ${extArtifact}.`,
+    },
+  }, qcSb);
+  assert.equal(qcRes.metrics.artifactsWritten, 1, 'External Copilot .md artifact should be discovered');
+
+  // Self-learning diagnosis dossier extracts reasoning, hook errors, and ranked file-targeted proposals
+  const runDir = path.join(dir, 'eval-run');
+  await mkdir(runDir, { recursive: true });
+  await writeFile(path.join(runDir, 'scorecard.json'), JSON.stringify({ host: 'copilot', suite: 'core', timestamp: '2026-12-31' }), 'utf8');
+  await writeFile(path.join(runDir, 'live-pr-review-full.trace.json'), JSON.stringify({
+    id: 'live-pr-review-full',
+    suite: 'core',
+    host: 'copilot',
+    run: {
+      durationMs: 6000,
+      trace: {
+        ...parsed,
+        hookErrors: ['userPromptSubmitted (ziggy): boom'],
+      },
+    },
+    graded: {
+      passed: false,
+      score: 7,
+      maxScore: 10,
+      failures: ['Missed F3: missing gift-card exclusion.'],
+      signatures: ['missed_defect'],
+    },
+  }), 'utf8');
+
+  const diagOut = await diagnoseRunDirectory(runDir);
+  assert.equal(diagOut.diagnosis.totalReasoningSteps, 1);
+  assert.equal(diagOut.diagnosis.totalHookErrors, 1);
+  assert.ok(diagOut.diagnosis.proposals.some(p => p.signature === 'missed_defect' && p.targetFiles.includes('skills/sops/procedures/change-review.md')));
+  assert.ok(diagOut.diagnosis.proposals.some(p => p.signature === 'hook_error' && p.targetFiles.includes('com.github.copilot/hooks/hooks.json')));
+  const diagMd = await readFile(diagOut.diagnosisPath, 'utf8');
+  assert.match(diagMd, /Need to load review skill first/);
+  assert.match(diagMd, /Self-Learning Verification Loop/);
+
+  // parseLiveArgs supports --preflight, --require-quota, and --diagnose without --host
+  assert.equal(parseLiveArgs(['--host', 'copilot', '--preflight', '--require-quota']).preflight, true);
+  assert.equal(parseLiveArgs(['--diagnose', runDir]).diagnoseDir, path.resolve(runDir));
+
+  // Game Director dry-run on Copilot stages game-director plugin cleanly
+  const gdDry = await runHostTrial({
+    host: 'copilot',
+    repoRoot: REPO_ROOT,
+    sandboxDir: dir,
+    prompt: '/gamestudio Playtest arena',
+    agent: null,
+    dryRun: true,
+  });
+  assert.equal(gdDry.plugin, 'game-director');
+  assert.ok(gdDry.args.join(' ').includes('--disable-mcp-server'));
 });

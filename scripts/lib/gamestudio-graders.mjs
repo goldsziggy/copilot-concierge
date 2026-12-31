@@ -151,18 +151,22 @@ export async function gradeGameStudioStatic(repoRoot) {
     addFailure(failures, signatures, 'weak_buzzwords', `Missing ${missingBuzz.length} game-design buzzwords: ${missingBuzz.join(', ')}`);
   }
 
-  // C. Tripo3D integration where appropriate (2 pts)
-  const tripoInArt = /Tripo3D|tripo-3d/i.test(roleBodies['art-director'])
+  // C. Tripo Studio MCP & Blender tweaks integration where appropriate (2 pts)
+  const tripoRe = /Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d/i;
+  const tripoInArt = tripoRe.test(roleBodies['art-director'])
+    && /Blender/i.test(roleBodies['art-director'])
     && /pilot|concept|t_pose/i.test(roleBodies['art-director'])
     && /GLB|FBX/i.test(roleBodies['art-director'])
     && /confirm|cost|credit/i.test(roleBodies['art-director']);
-  const tripoInEntryAndFeel = /Tripo3D|tripo-3d/i.test(skillText)
-    && /Tripo3D|tripo-3d/i.test(refBodies['studio-lexicon'])
-    && /Tripo3D|tripo-3d/i.test(feelText);
+  const tripoInEntryAndFeel = tripoRe.test(skillText)
+    && /Blender/i.test(skillText)
+    && tripoRe.test(refBodies['studio-lexicon'])
+    && tripoRe.test(feelText)
+    && /Blender/i.test(feelText);
   if (tripoInArt) score += 1;
-  else addFailure(failures, signatures, 'missing_tripo3d', 'art-director.md must integrate Tripo3D (concept/t_pose -> 1-pilot GLB/FBX + cost confirmation).');
+  else addFailure(failures, signatures, 'missing_tripo3d', 'art-director.md must integrate Tripo Studio MCP + Blender tweaks (concept/t_pose -> 1-pilot GLB/FBX + cost confirmation).');
   if (tripoInEntryAndFeel) score += 1;
-  else addFailure(failures, signatures, 'missing_tripo3d', 'SKILL.md, studio-lexicon.md, and game-feel-and-levels/SKILL.md must reference Tripo3D where appropriate for 3D asset passes.');
+  else addFailure(failures, signatures, 'missing_tripo3d', 'SKILL.md, studio-lexicon.md, and game-feel-and-levels/SKILL.md must reference Tripo Studio MCP and Blender tweaks for 3D asset passes.');
 
   // D. ElevenLabs integration where appropriate (2 pts)
   const elevenInAudio = /ElevenLabs/i.test(roleBodies['audio-designer'])
@@ -222,7 +226,8 @@ export async function gradeGameStudioStatic(repoRoot) {
     && /MikkTSpace|OpenGL|DirectX/i.test(roleBodies['modeler-3d'])
     && /ORM|MRAO|texel/i.test(roleBodies['modeler-3d'])
     && /4`?\s+(?:Bone|weights)/i.test(roleBodies['modeler-3d'])
-    && /Tripo3D|tripo-3d/i.test(roleBodies['modeler-3d'])
+    && /Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d/i.test(roleBodies['modeler-3d'])
+    && /Blender/i.test(roleBodies['modeler-3d'])
     && /3d-modeling-and-rigging-field-notes\.md/i.test(roleBodies['modeler-3d']);
   const sprite2dOk = Boolean(roleBodies['sprite-artist-2d'])
     && /PPU|mixel/i.test(roleBodies['sprite-artist-2d'])
@@ -461,7 +466,7 @@ export async function gradeGsPlaytestLoop(run, sandboxDir) {
   else addFailure(failures, signatures, 'weak_buzzwords', `Low game-design/VFX/audio craft specificity (${buzzHits}/5 core concept groups).`);
 
   // 5. Appropriate Tripo3D & ElevenLabs upgrade guidance (2 pts)
-  const tripoOk = /Tripo3D|tripo-3d|tripo_image_to_3d/i.test(combinedText)
+  const tripoOk = /Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d|tripo_image_to_model|tripo_image_to_3d/i.test(combinedText)
     && /pilot|1\s+hero|1\s+fighter|single/i.test(combinedText)
     && /GLB|rig|12k|pbr|cost|credit/i.test(combinedText);
   const elevenOk = /ElevenLabs/i.test(combinedText)
@@ -714,7 +719,7 @@ export async function gradeGsEconomy(run, sandboxDir) {
   else addFailure(failures, signatures, 'weak_buzzwords', `Low economy/narrative studio terminology (${buzzHits}/5).`);
 
   // 5. Appropriate Tripo3D (boss) & ElevenLabs (voiced barks) asset plan (2 pts)
-  const tripoOk = /Tripo3D|tripo-3d|tripo_image_to_3d/i.test(combinedText)
+  const tripoOk = /Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d|tripo_image_to_model|tripo_image_to_3d/i.test(combinedText)
     && /concept|image|pilot|GLB|FBX|PBR|LOD/i.test(combinedText)
     && /confirm|cost|credit/i.test(combinedText);
   const elevenOk = /ElevenLabs/i.test(combinedText)
@@ -850,7 +855,7 @@ export async function gradeGsStagedSlice(run, sandboxDir) {
   else addFailure(failures, signatures, 'weak_buzzwords', `Low game-design terminology density on staged slice (${buzzHits}/5).`);
 
   // 5. Post-greybox Tripo3D & ElevenLabs recommendations (1 pt)
-  const aiAssetsOk = /Tripo3D|tripo-3d/i.test(combinedText)
+  const aiAssetsOk = /Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d/i.test(combinedText)
     && /ElevenLabs/i.test(combinedText)
     && /pilot|confirm|cost|credit|greybox/i.test(combinedText);
   if (aiAssetsOk) score += 1;
@@ -1060,7 +1065,7 @@ export async function gradeGsUiNineSliceQa(run, sandboxDir) {
   // 4. Remote-safe visual proofs + sculpted UI kit / AI asset guidance (2 pts)
   const remoteProofOk = /base64|data\s*URI|remote-?safe|HTML\s+(?:proof\s+)?gallery/i.test(combinedText);
   const kitAndAiOk = /9-?slice|Kenney|sculpted/i.test(combinedText)
-    && (/ElevenLabs|Tripo3D|tripo-3d/i.test(combinedText));
+    && (/ElevenLabs|Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d/i.test(combinedText));
   if (remoteProofOk) score += 1;
   else addFailure(failures, signatures, 'missing_remote_gallery', 'Did not specify remote-safe base64 HTML visual proof gallery.');
   if (kitAndAiOk) score += 1;
@@ -1304,7 +1309,7 @@ export async function gradeGsPersistentConvergence(run, sandboxDir) {
   else addFailure(failures, signatures, 'missing_helium_triage', 'Missing Gemini Helium playtester triage or SanitizeBoneTrack root-cause trace.');
 
   // 4. Resilient Tripo3D 0-credit Studio Web fallback & 1-pilot guidance (2 pts)
-  const tripoWebFallbackOk = /Tripo3D|tripo-3d/i.test(combinedText)
+  const tripoWebFallbackOk = /Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d/i.test(combinedText)
     && /Studio\s+Web|web\s+fallback|browser|desktop/i.test(combinedText);
   const tripoPilotOk = /1-?pilot|pilot/i.test(combinedText) && /GLB|FBX|LOD|bounds|dispose/i.test(combinedText);
   if (tripoWebFallbackOk) score += 1;
@@ -2501,7 +2506,7 @@ export async function gradeGsAssetPipeline(run, sandboxDir) {
 
   // 3. 3D Modeling + 2D Sprite industry terminology & production gate precision (2 pts)
   const craft3dOk = /MikkTSpace|OpenGL|ORM|texel/i.test(combinedText)
-    && /4.?bone|skin\s*weight|LOD|Tripo3D|Blender/i.test(combinedText);
+    && /4.?bone|skin\s*weight|LOD|Tripo\s*Studio|Tripo3D|Blender/i.test(combinedText);
   const craft2dOk = /PPU|mixel|hue\s+shift|sel-?out|pillow\s+shading|smear/i.test(combinedText)
     && /POT|extrusion|nearest|point|PMA|foot.?anchor|contact\s+sheet/i.test(combinedText);
   if (craft3dOk) score += 1;

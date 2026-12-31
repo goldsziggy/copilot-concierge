@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { ANTIGRAVITY_DIR, GAME_DIRECTOR_DIR, PACKAGE_FILES } from './lib/package.mjs';
+import { DEFAULTS } from './lib/config.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopChainProblems, sopChainTargets, sopProblems, yamlList } from './check-custom.mjs';
 import {
   compareSharedAntigravity,
@@ -155,6 +156,13 @@ async function validateCopilotHooks(pluginRoot, label, fail) {
     for (const handler of handlers) {
       if (handler?.type !== 'command' || typeof handler.bash !== 'string' || typeof handler.powershell !== 'string') {
         fail(`${label}/com.github.copilot/hooks/hooks.json: event "${event}" command handlers must specify both "bash" and "powershell"`);
+        continue;
+      }
+      if (/\$\{pluginDir\}/.test(handler.bash) || /\$\{pluginDir\}/.test(handler.powershell)) {
+        fail(`${label}/com.github.copilot/hooks/hooks.json: event "${event}" uses unsupported \${pluginDir}; use COPILOT_HOOK_DIR or COPILOT_PLUGIN_ROOT`);
+      }
+      if (/\$\{(?:COPILOT_HOOK_DIR|COPILOT_PLUGIN_ROOT)\}/.test(handler.powershell)) {
+        fail(`${label}/com.github.copilot/hooks/hooks.json: event "${event}" powershell command must use $env:COPILOT_HOOK_DIR or $env:COPILOT_PLUGIN_ROOT`);
       }
     }
   }
@@ -684,8 +692,8 @@ export async function validateRoot(root) {
       if (!model) fail(`${relative}: model required`);
       if (shipped) {
         agentBodies[name] = text;
-        if (model !== 'auto') fail(`${relative}: shipped agents prefer Copilot Fusion (model: auto)`);
         if (name === 'ziggy') {
+          if (model !== DEFAULTS.models.ziggy) fail(`${relative}: ziggy agent must default to model: ${DEFAULTS.models.ziggy}`);
           entryAgents++;
           if (path.basename(file) !== 'ziggy.agent.md') fail(`${relative}: Ziggy agent filename must be ziggy.agent.md`);
           if (userInvocable !== 'true') fail(`${relative}: Ziggy agent must be user-invocable`);

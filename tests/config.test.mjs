@@ -7,7 +7,7 @@ import { AUTONOMY_MODES, DEFAULTS, extraDirectoryArguments, loadConfig, resolveC
 
 test('defaults and nearest-scope precedence work independently per setting', () => {
   assert.deepEqual(AUTONOMY_MODES, ['guided', 'full']);
-  assert.equal(DEFAULTS.models.ziggy, 'auto');
+  assert.equal(DEFAULTS.models.ziggy, 'gemini-4-neon');
   assert.equal(DEFAULTS.models.gameDirector, 'auto');
   assert.deepEqual(DEFAULTS.models.antigravity, {
     research: 'Gemini Helium (High)',
@@ -17,10 +17,10 @@ test('defaults and nearest-scope precedence work independently per setting', () 
     worker: 'inherit',
   });
   assert.deepEqual(DEFAULTS.models.copilot, {
-    research: 'auto',
-    browser: 'auto',
-    reviewer: 'auto',
-    playtester: 'auto',
+    research: 'gpt-6-luna',
+    browser: 'inherit',
+    reviewer: 'inherit',
+    playtester: 'inherit',
     worker: 'inherit',
   });
   const base = resolveConfig();
