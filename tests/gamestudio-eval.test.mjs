@@ -71,6 +71,9 @@ test('gradeGameStudioStatic passes on live repo and catches bloat & missing Trip
   assert.equal(res.metrics.elevenInNarrEntryFeel, true);
   assert.equal(res.metrics.hookOk, true);
   assert.equal(res.metrics.uiQualityGuardOk, true);
+  assert.equal(res.metrics.modeler3dOk, true);
+  assert.equal(res.metrics.sprite2dOk, true);
+  assert.equal(res.metrics.autopilotFactoryOk, true);
 
   // Mutated copy must be caught mechanically (context bloat + dropped Tripo3D/ElevenLabs).
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'gs-static-neg-'));
@@ -90,7 +93,7 @@ test('gradeGameStudioStatic passes on live repo and catches bloat & missing Trip
 
     const gsSkillPath = path.join(dstPlugins, 'gamestudio', 'SKILL.md');
     const gsSkillRaw = await readFile(gsSkillPath, 'utf8');
-    await writeFile(gsSkillPath, gsSkillRaw.replace(/never gym-only/gi, 'gym-ok'), 'utf8');
+    await writeFile(gsSkillPath, gsSkillRaw.replace(/never gym-only/gi, 'gym-ok').replace(/autopilot/gi, 'manual-only'), 'utf8');
 
     const neg = await gradeGameStudioStatic(tmp);
     assert.equal(neg.passed, false);
@@ -98,6 +101,7 @@ test('gradeGameStudioStatic passes on live repo and catches bloat & missing Trip
     assert.ok(neg.signatures.includes('missing_tripo3d'));
     assert.ok(neg.signatures.includes('missing_elevenlabs'));
     assert.ok(neg.signatures.includes('weak_ui_or_persistence_guard'));
+    assert.ok(neg.signatures.includes('missing_specialist_or_factory'));
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
@@ -107,11 +111,11 @@ test('runOfflineEval passes static audit, negative sandbox guards, and keeps san
   for (const [id, slug] of Object.entries(GS_SANDBOX_SLUGS)) {
     assert.doesNotMatch(slug, BLINDING_RE, `Sandbox slug for ${id} leaked eval/suite terms`);
   }
-  assert.equal(GAMESTUDIO_SCENARIOS.length, 7);
+  assert.equal(GAMESTUDIO_SCENARIOS.length, 10);
 
   const report = await runOfflineEval(REPO_ROOT);
   assert.equal(report.passed, true, `Offline eval failed: ${JSON.stringify(report.staticAudit.failures)}`);
-  assert.equal(report.sandboxChecks.length, 7);
+  assert.equal(report.sandboxChecks.length, 10);
   for (const check of report.sandboxChecks) {
     assert.equal(check.passed, true, `Negative guard failed: ${check.id} (${check.detail})`);
   }

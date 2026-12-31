@@ -31,13 +31,13 @@ async function fullRepoFixture(t) {
   return dir;
 }
 
-test('game-director companion plugin ships 1 agent, 25 skills (10 synced core + game-director & gamestudio entry points + 13 game skills) and exact Constitution parity', async () => {
+test('game-director companion plugin ships 1 agent, 26 skills (10 synced core + game-director & gamestudio entry points + 14 game skills) and exact Constitution parity', async () => {
   const result = await validateRoot(root);
   assert.deepEqual(result.errors, []);
   assert.ok(result.gameDirector, 'validateRoot checks plugins/game-director');
   assert.equal(result.gameDirector.agents, 1);
   assert.equal(result.gameDirector.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
-  assert.equal(result.gameDirector.skills, 25);
+  assert.equal(result.gameDirector.skills, 26);
   assert.equal(result.gameDirector.antigravity.agents, 1);
   assert.equal(result.gameDirector.antigravity.skills, CORE_SKILLS.length + GAME_DIRECTOR_SKILLS.length);
 
@@ -53,23 +53,23 @@ test('game-director companion plugin ships 1 agent, 25 skills (10 synced core + 
   await assert.rejects(access(path.join(root, GAME_DIRECTOR_DIR, 'skills/ziggy')), { code: 'ENOENT' });
   await assert.rejects(access(path.join(root, GAME_DIRECTOR_DIR, 'antigravity/skills/ziggy')), { code: 'ENOENT' });
 
-  // All 4 engines + economy/loops + 5 SOPs present and reachable from agents and game-director entry point.
+  // All 4 engines + economy/loops + 6 SOPs present and reachable from agents and game-director entry point.
   const copilotAgent = await read(`${GAME_DIRECTOR_DIR}/com.github.copilot/agents/game-director.agent.md`);
   const agyAgent = await read(`${GAME_DIRECTOR_DIR}/antigravity/agents/game-director.md`);
   const gdSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-director/SKILL.md`);
   assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-director/SKILL.md`), gdSkill);
   assert.ok(Buffer.byteLength(gdSkill) <= 8192, 'game-director entry-point skill stays within 8 KiB');
-  for (const skill of ['constitution', 'game-design', 'game-economy-and-loops', 'game-architecture', 'game-feel-and-levels', 'engine-threejs', 'engine-unity', 'engine-unreal', 'engine-godot', 'sop-vertical-slice', 'sop-reference-study', 'sop-balance-pass', 'sop-perf-audit', 'sop-playtest']) {
+  for (const skill of ['constitution', 'game-design', 'game-economy-and-loops', 'game-architecture', 'game-feel-and-levels', 'engine-threejs', 'engine-unity', 'engine-unreal', 'engine-godot', 'sop-vertical-slice', 'sop-feature-factory', 'sop-reference-study', 'sop-balance-pass', 'sop-perf-audit', 'sop-playtest']) {
     assert.ok(copilotAgent.includes(`\`${skill}\``), `Copilot game-director references ${skill}`);
     assert.ok(agyAgent.includes(`\`${skill}\``), `Antigravity game-director references ${skill}`);
     assert.ok(gdSkill.includes(`\`${skill}\``), `game-director entry-point skill references ${skill}`);
   }
 
-  // /gamestudio peer entry point stays byte-synced, <= 8 KiB, swarm-first, and keeps all 9 role charters private.
+  // /gamestudio peer entry point stays byte-synced, <= 8 KiB, swarm-first, and keeps all 11 role charters private.
   const gsSkill = await read(`${GAME_DIRECTOR_DIR}/skills/gamestudio/SKILL.md`);
   assert.equal(await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/gamestudio/SKILL.md`), gsSkill);
   assert.ok(Buffer.byteLength(gsSkill) <= 8192, 'gamestudio entry-point skill stays within 8 KiB');
-  assert.equal(GAMESTUDIO_ROLES.length, 9);
+  assert.equal(GAMESTUDIO_ROLES.length, 11);
   for (const role of GAMESTUDIO_ROLES) {
     assert.ok(gsSkill.includes(`(roles/${role}.md)`), `gamestudio links private role ${role}`);
     assert.equal(
@@ -85,19 +85,27 @@ test('game-director companion plugin ships 1 agent, 25 skills (10 synced core + 
     );
   }
 
-  // Progressive-discovery deep references for combat feel and storytelling stay linked and byte-synced.
-  const feelSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-feel-and-levels/SKILL.md`);
-  const designSkill = await read(`${GAME_DIRECTOR_DIR}/skills/game-design/SKILL.md`);
-  assert.ok(feelSkill.includes('(references/combat-feel-field-notes.md)'));
-  assert.ok(designSkill.includes('(references/storytelling-laws.md)'));
-  assert.equal(
-    await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-feel-and-levels/references/combat-feel-field-notes.md`),
-    await read(`${GAME_DIRECTOR_DIR}/skills/game-feel-and-levels/references/combat-feel-field-notes.md`),
-  );
-  assert.equal(
-    await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/game-design/references/storytelling-laws.md`),
-    await read(`${GAME_DIRECTOR_DIR}/skills/game-design/references/storytelling-laws.md`),
-  );
+  // Progressive-discovery deep references stay linked and byte-synced across Copilot & Antigravity.
+  const expectedProgressiveRefs = [
+    ['game-feel-and-levels', 'combat-feel-field-notes.md'],
+    ['game-feel-and-levels', 'camera-and-3cs-field-notes.md'],
+    ['game-feel-and-levels', 'level-and-encounter-field-notes.md'],
+    ['game-feel-and-levels', 'game-ui-and-polish-field-notes.md'],
+    ['game-feel-and-levels', '3d-modeling-and-rigging-field-notes.md'],
+    ['game-feel-and-levels', '2d-sprite-and-atlas-field-notes.md'],
+    ['game-design', 'storytelling-laws.md'],
+    ['game-economy-and-loops', 'progression-and-ftue-field-notes.md'],
+    ['game-architecture', 'game-systems-and-ai-patterns.md'],
+  ];
+  for (const [skillName, refFile] of expectedProgressiveRefs) {
+    const skillBody = await read(`${GAME_DIRECTOR_DIR}/skills/${skillName}/SKILL.md`);
+    assert.ok(skillBody.includes(`(references/${refFile})`), `${skillName}/SKILL.md links references/${refFile}`);
+    assert.equal(
+      await read(`${GAME_DIRECTOR_DIR}/antigravity/skills/${skillName}/references/${refFile}`),
+      await read(`${GAME_DIRECTOR_DIR}/skills/${skillName}/references/${refFile}`),
+      `Antigravity parity for ${skillName}/references/${refFile}`,
+    );
+  }
 });
 
 test('validateRoot catches game-director tool restrictions, SOP defects, gamestudio role privacy violations, manifest drift and skill drift', async t => {

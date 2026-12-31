@@ -5,7 +5,7 @@ description: Optional sub-agent delegation for zstack - when generic sub-agents 
 
 # Orchestrate
 
-Work directly by default. Sub-agents report only to the root agent (Ziggy / Game Director), never ask the user directly, never recruit further agents, and never own the user's task list.
+Work directly by default (except on **Gemini Carbon** root prompts, where Carbon owns intake, architecture, and final verification while delegating multi-file engineering/implementation to `"Gemini Neon (XHigh)"` via `TypeName: "self"` or `define_subagent` engineering agents or swarm seats—never built-in `worker`, which hard-inherits Carbon). Sub-agents report only to the root agent (Ziggy / Game Director), never ask the user directly, never recruit further agents, and never own the user's task list.
 
 ## When delegation earns its cost
 
@@ -27,9 +27,10 @@ Start a generic reasoning, browser, or worker sub-agent (at most **three** concu
 | `research`, `reference-researcher`, read-only audit/review | `"Gemini Helium (High)"` (or `"flash"` on non-Gemini hosts) | Fast, high-signal read-only exploration and review |
 | `browser`, `live-verifier` | `"Gemini Helium (High)"` (or `"flash"` on non-Gemini hosts) | Visual UI checks and `before`/`after` screenshots |
 | Playtest drivers & visual/systems auditors (`define_subagent`) | `"Gemini Helium (High)"` (or `"flash"` on non-Gemini hosts) | Live headed/split-screen playtesting and visual audits |
-| `worker`, `self` (multi-file implementation) | `"inherit"` | Matches the active root model for code generation |
+| `self`, custom engineering (`define_subagent`), `worker` | `"Gemini Neon (XHigh)"` via `self`/`define_subagent` when root is **Carbon**; else `"inherit"` | Built-in `worker` hard-inherits parent model; hook rewrites Carbon `worker` -> `self` on Neon XHigh |
 | Built-in specialists (`image-generator`, `teamwork`) | Native (`"inherit"` / omit) | Keep each specialist's built-in model tier |
 
+- **Carbon -> Neon XHigh engineering pattern:** When the initial prompt / root coordinator runs on **Gemini Carbon** (`Gemini Carbon (High)` / `Orchestrator (Carbon)`), keep strategy, specs, and final acceptance on Carbon while delegating multi-file engineering/implementation to **`"Gemini Neon (XHigh)"`** via **`TypeName: "self"`**, **`define_subagent(..., enable_write_tools: true)`**, or `swarm` build seats (avoid built-in `worker` when switching models—the `PreToolUse` hook automatically rewrites `worker` -> `self` on Neon XHigh) and QA/playtest/research/browser to **`"Gemini Helium (High)"`** unless overridden in `.zstack/config.json`.
 - **Generic, companion & multi-agent workflows:** Use `research` for read-only codebase exploration or review (no network/MCP access), `browser` for live UI inspection and before/after screenshots (start any needed local dev server first and stop it after capture, stage uploads/references under `<Artifact Directory Path>/browser_sandbox/{uploads,references}/`, verify claims and screenshot paths against `BROWSER_HOST_FACTS`), available companion sub-agents (`live-verifier`, `reference-researcher`, `image-generator`, `worker`) when installed and fitting, `self` for an isolated full-tool slice, or `define_subagent` when a transient custom agent genuinely helps (e.g. `enable_write_tools: false`, `enable_subagent_tools: false`, `enable_mcp_tools: true` for a read-only reviewer needing MCP). When the user explicitly invokes `/teamwork` or `/swarm` alongside `/ziggy` or `/game-director`, forward the active Constitution Articles, detected engine, capture/time budget, and required summary artifact schema into the team or coordinator brief.
 - **Direct fallback:** If no separate sub-agent exists, work directly (and if reviewing, state plainly that the review was not independent). Never start `ziggy` or `game-director`, and never edit routing files unasked.
 

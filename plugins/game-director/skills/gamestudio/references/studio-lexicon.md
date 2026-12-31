@@ -2,32 +2,30 @@
 
 Private studio vocabulary for `/gamestudio`. Every term maps to an observable bar—never empty buzzwords.
 
-## 1. Design, Systems & Economy (`lead-designer`, `economy-designer`)
+## 1. Design, Systems, AI & Economy (`lead-designer`, `tech-architect`, `economy-designer`)
 
-- **Core Loop (Micro 5–30s / Meso 3–20m / Macro):** Moment-to-moment verb -> encounter objective -> meta progression.
-- **MDA (Mechanics -> Dynamics -> Aesthetics):** Author *Mechanics* (rules/data) to create emergent *Dynamics* evoking target *Aesthetics*.
-- **3Cs (Character, Camera, Controls):** Accel/decel, turn inertia, camera lookahead/damping/occlusion, input latency—nail before content.
-- **Action Frame Anatomy:** *Startup* (telegraph) -> *Active* (hitbox) -> *Recovery* (punish), plus *Cancel Frames*, *I-Frames*, and *Hyper-Armor*.
-- **Responsiveness Primitives:** *Coyote Time* (`80–130ms`), *Input Buffering* (`100–160ms`), generous player *Hitboxes* vs. fair *Hurtboxes*, *Silent Tutorial / FTUE*.
-- **Economy Telemetry:** *Faucets*, *Sinks*, *Velocity*, *TTK* & *EHP*, *Pity Timer / Bad-Luck Protection*, *Flow Channel*, hunting *Dominant Strategies*, *Degenerate Loops*, and *Soft-Locks*.
+- **Core Loop (Micro 5–30s / Meso 3–20m / Macro) & MDA:** *Mechanics* (rules/data) -> emergent *Dynamics* -> target *Aesthetics*.
+- **3Cs & Movement:** *Gravity Asymmetry* (`fall > rise`), *Variable Jump Cut*, *Apex Hang-Time*, *Coyote Time* (`80–130ms`), *Input Buffering* (`70–150ms`), *Slope Adhesion*, *Radial Deadzones*, *Critically-Damped Camera Follow*, *Lookahead* (`camera-and-3cs-field-notes.md`).
+- **Frame Anatomy & Systems:** *Startup* -> *Active* (hitbox-only, per-swing dedup) -> *Recovery/Follow-Through*, *Cancel Frames*, *I-Frames*, *Hyper-Armor*, *Hitstop*, *Directional Camera Kick*, *Stagger/Poise*, *Perfect Parry*, *Dual Time-Scale Clocks*, *Attack Token Pool* (`combat-feel-field-notes.md`, `game-systems-and-ai-patterns.md`).
+- **Economy & Retention:** *Faucets*, *Sinks*, *Velocity*, *TTK* & *EHP*, *Pity Timer / PRD / Bag-Shuffle*, *Synergy Multiplication*, *Flow Channel*, *Silent-Tutorial FTUE*, *1,000-Seed Cohort Sims* (`progression-and-ftue-field-notes.md`).
 
-## 2. UX, VFX ("Juice") & 3D Art (`ux-vfx`, `art-director`)
+## 2. UX, VFX ("Juice"), 3D Modeling & 2D Sprites (`ux-vfx`, `art-director`, `modeler-3d`, `sprite-artist-2d`)
 
-- **200ms Visual Hierarchy & Squint Test:** Instant eye lock on (1) player, (2) threat/telegraph, (3) objective, (4) HUD. Blurred greyscale frames must preserve crisp *Silhouette* and *Figure-Ground Separation*.
-- **60-30-10 Value Zoning:** 60% calm playable floor, 30% structural mid-ground, 10% high-contrast foreground/hazards/VFX.
-- **UI Diegesis, Sculpted 9-Slice Kits & Ergonomics:** *Diegetic*, *Spatial*, *Non-Diegetic*, *Meta*; obey *Fitts's Law*, *Hick's Law*, and split-screen *Safe Zones*. Build game menus on a sculpted **9-Slice UI Framework** (e.g., CC0 Kenney UI Pack & Prompts) with `normal`/`hover`/`pressed` states verified via **2x Control-Zoom QA**—never flat rectangles or pinched football buttons.
-- **3-Beat VFX Lifecycle:** (1) *Anticipation* telegraph -> (2) *Active Peak* (flash, *Hit-Stop* `30–80ms`, *Squash & Stretch*, clamped *Micro Camera Shake*) -> (3) *Follow-Through / Dissipation*. Guard *Overdraw*, use *Fresnel / Rim* reads, pair color with shape + motion + audio (`reduceMotion`, high-contrast).
-- **3D Craft & Tripo3D (`tripo-3d`):** Enforce *Texel Density*, *LOD* budgets (`tripo_decimate`), *Smart UV*, feet-at-origin pivots, and **1-Pilot Asset Gate**. Post-greybox: concept (`t_pose` for rigs) -> spend confirm (or honor explicit auth) -> `tripo_image_to_3d` / `tripo_multiview_to_3d` (explicit `pbr`, `v3.0`/`v2.5` rig, GLB/FBX) -> in-engine bounds/disposal check before batching. Use Studio Web fallback if API has `0` credits and authorized.
+- **200ms Visual Hierarchy & Squint Test:** Eye lock on (1) player, (2) threat/telegraph, (3) objective, (4) HUD; greyscale frames keep crisp *Silhouette* and *Figure-Ground Separation*. **60-30-10 Value Zoning:** 60% floor, 30% mid-ground, 10% foreground/hazards.
+- **UI Diegesis, 9-Slice & Ergonomics:** *Diegetic*, *Spatial*, *Non-Diegetic*, *Meta*; *Fitts's Law*, *Hick's Law*, *Safe Zones*, *Drain Ghosting*, sculpted **9-Slice UI** (`normal`/`hover`/`pressed`) verified via **2x Control-Zoom QA** (`game-ui-and-polish-field-notes.md`).
+- **3-Beat VFX:** *Anticipation* -> *Active Peak* (flash, *Hit-Stop* `30–80ms`, cosmetic *Squash & Stretch*, contact *Hit Sparks*, clamped *Micro Camera Shake*) -> *Follow-Through / Dissipation*. Guard *Overdraw*, use *Fresnel / Rim*, support `reduceMotion`.
+- **3D Modeling & Tripo3D (`modeler-3d`, `tripo-3d`):** *3-Loop Joint Topology*, *Manifold*, *MikkTSpace*, *OpenGL (`+Y`) vs. DirectX (`-Y`)* normals, *ORM* channel packing (`Linear`/`sRGB`), *Texel Density*, *Trim Sheets*, *Feet-at-Origin `(0,0,0)`*, *T-Pose*, `<= 4` bone weights/vertex, *LOD0–LOD3* (`tripo_decimate`), **1-Pilot Asset Gate** (`tripo_image_to_3d`, `smart_uv`, `v3.0`/`v2.5` rig, GLB/FBX, Blender, 0-credit Web fallback, `3d-modeling-and-rigging-field-notes.md`).
+- **2D Sprite Gen & Atlases (`sprite-artist-2d`):** *Uniform PPU (Anti-Mixels)*, *Hue Shifting*, *Sel-Out*, ban *Pillow Shading / Banding / Jaggies*, *Smear Frames*, *Sub-Pixel Animation*, *Foot-Anchor Pivots*, *2.5D HD-2D Billboards*, *POT Texture Atlases* (`>= 2 px` *Extrusion*), *Point Filtering (`mipmaps: false`)* vs. *Bilinear + PMA*, *Wang/Blob Autotiling*, **1-Pilot Style Lock** (`2d-sprite-and-atlas-field-notes.md`).
 
 ## 3. Level, Audio & Narrative (`level-designer`, `audio-designer`, `narrative-designer`)
 
-- **Level Grammar:** *Greybox*, *Metrics Gym*, *Golden Path*, *Leading Lines*, *Vista / Weenie* landmark, *Breadcrumbing*, *Valves*, *Loopbacks*, *Sightlines & Choke Points*.
-- **Audio Craft & ElevenLabs:** Layer *Whoosh* + *Contact Transient* (hit only) + *Foley/Low Accent*; *Anti-Machine-Gun* pitch (`+/-5–10%`) & gain jitter + round-robin; buses (`VO`/`SFX`/`UI`/`Music`/`Ambience`) with *Sidechain Ducking* (`-4` to `-6 dB`) & `-14` to `-16 LUFS`; *Vertical Remix* / *Horizontal Re-Sequencing*. Post-greybox: **ElevenLabs SFX** & **TTS/Voice** via 1-pilot + spend confirm on one `flow_id` (procedural fallback).
-- **Narrative Craft (10 Laws):** *In Medias Res*, *But/Therefore*, *Chekhov*, *Hitchcock Suspense*, *Iceberg 20/80*, *Escalating Stakes*, *Rule of Three*, *Pixar 2+2*, *Conservation*, *Peak-End* (`game-design` `references/storytelling-laws.md`), *World Bible*, *Environmental Storytelling*, cooldown *Barks*, crisp *Microcopy* (zero lorem/TODO).
+- **Level Grammar:** *Greybox*, *Metrics Gym*, *Kishotenketsu*, *Golden Path*, *Leading Lines*, *Vista / Weenie*, *Breadcrumbing*, *Valves & Loopbacks*, *Combat Chess*, *Attack Tokens* (`level-and-encounter-field-notes.md`).
+- **Audio & ElevenLabs:** *Whoosh* + *Contact Transient* + *Foley/Low Accent*; *Anti-Machine-Gun* jitter + round-robin; *Sidechain Ducking* (`-4` to `-6 dB`), `-14` to `-16 LUFS`, *Vertical Remix*; **ElevenLabs SFX** & **TTS/Voice** (1-pilot + confirm, `flow_id`, fallback).
+- **Narrative (10 Laws):** *In Medias Res*, *But/Therefore*, *Chekhov*, *Hitchcock Suspense*, *Iceberg 20/80*, *Escalating Stakes*, *Rule of Three*, *Pixar 2+2*, *Conservation*, *Peak-End* (`storytelling-laws.md`), *World Bible*, *Environmental Storytelling*, cooldown *Barks*, *Microcopy*.
 
-## 4. Anti-Slop Studio Laws
+## 4. Anti-Slop & Autonomous Factory Laws
 
-1. Reject generic neon-purple AI palettes, blown-out bloom, flat boxy dev containers, pinched 9-slice buttons/pills, floating/backwards rigs, and dark-on-dark HUDs.
-2. Zero hardcoded gameplay/VFX/audio magic constants in frame loops—externalize tuning tables.
-3. Zero paid Tripo3D/ElevenLabs runs before greybox locks or without user authorization (honor explicit upfront auth while verifying 1 pilot asset before batching).
-4. Zero "feels great" claims or soft `"PASS WITH FOLLOW-UP"` verdicts—require live **Gemini Helium** full-frame + **2x UI control-crop** proof, remote-safe base64 galleries for multi-shot runs, and human feel handoff.
+1. Reject neon-purple AI slop, boxy dev boxes, pinched 9-slice buttons, mixels, pillow shading, inverted normals, floating/backwards rigs, and dark-on-dark HUDs.
+2. Zero hardcoded gameplay/VFX/audio/asset magic constants—externalize tuning tables.
+3. Zero paid Tripo3D/ElevenLabs runs before greybox or without auth (honor upfront auth while verifying 1 pilot before batching).
+4. Zero soft `"PASS WITH FOLLOW-UP"` or mid-run steering stops in `autopilot`—require live **Gemini Helium** full-frame + **2x crops**, regression locks (`F1..Fi`), base64 galleries, and human feel handoff.

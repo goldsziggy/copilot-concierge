@@ -13,7 +13,7 @@ Engineer balanced combat, economies, and progression via **Faucets & Sinks**, **
    - *Runaway inflation or starvation:* faucet-to-sink ratios drifting out of target equilibrium.
    - *Unbounded RNG dry streaks:* missing or broken pity timer / bad-luck protection.
    - *Boundary exploits:* zero-damage floors, negative cooldowns, overflow multipliers.
-4. **Healthy Flow Channel & Diff-First Tuning (Article 1, Article 8):** Tune one lever family at a time, capture exact before/after percentiles (`min / median / p95 TTK`, faucet/sink ratio, max dry streak, win rates), reject dark-pattern walls, and verify unit/sim tests stay green.
+4. **Healthy Flow Channel, Synergies & Diff-First Tuning (Article 1, Article 8):** Favor synergy-multiplying upgrades over flat `+5%` stat sticks, tune one lever family at a time, capture exact before/after percentiles (`min / median / p95 TTK`, faucet/sink ratio, max dry streak, win rates), reject dark-pattern walls, and verify unit/sim tests stay green. Open `game-economy-and-loops` (`references/progression-and-ftue-field-notes.md`) for deep progression/FTUE passes.
 
 ## Handoff to `@coordinator`
 Return exact simulation command + seed count, before/after percentile table, tuning file diffs with rationale, and live progression/combat targets for `@playtester`. Never commit scratch simulation dumps into Git.

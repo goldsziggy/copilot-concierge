@@ -45,7 +45,7 @@ export function buildCopilotAnchor(persona) {
     '- Sub-agent models (`task`): default `auto` for research/browser/reviewer/playtester; omit `model` (`inherit`) for worker unless overridden in `.zstack/config.json`. Never pipe away build/test exit codes.',
   ];
   if (isGameStudio || isGameDirector) {
-    lines.push('- Quality-over-rough persistence & self-check: verify every explicit user goal live in the real game loop (never gym-only or early Stage 2 handback), iterate Critique -> Fix -> Re-Verify (3–5 cycles) with independent visual/playtest review on playable builds, never leave unverified post-capture visual edits or punt missed proofs to human feel check.');
+    lines.push('- Quality-over-rough persistence & self-check: verify every explicit user goal live in the real game loop (never gym-only or early Stage 2 handback), iterate Critique -> Fix -> Re-Verify (3–5 cycles) with independent visual/playtest review on playable builds, never leave unverified post-capture visual edits or punt missed proofs to human feel check. On autonomous multi-feature factory runs (`autopilot` / `sop-feature-factory`), check the active Feature Queue Ledger and keep advancing `Fi -> Fi+1` with regression locks instead of stopping between features to ask the user to steer.');
   }
   return lines.join('\n');
 }

@@ -28,3 +28,5 @@ Record concrete project budgets in `docs/zstack/knowledge.md` under `## Codebase
 - Draw calls and triangle/vertex count ceiling per view
 - Per-frame GC allocations (`0 B` target in hot gameplay loop) and GPU memory (`geometries`/`textures`/VRAM) stability across scene reloads
 - Use `scout`'s `repomap.mjs` (`map` and `blast <file>`, supporting TS/JS, C#, C++, GDScript and shaders) before refactoring shared gameplay contracts, skipping engine cache directories (`Library/`, `Temp/`, `Intermediate/`, `Binaries/`, `DerivedDataCache/`, `Saved/`, `.godot/`).
+
+> **Progressive discovery:** Load [Game Systems, Enemy AI & Autonomous QA Patterns](references/game-systems-and-ai-patterns.md) ONLY when architecting HFSM/Utility AI, Squad Attack Token Pools, dual time-scale clocks, spatial hashes, versioned saves, deterministic replays, or `__GAME_DEBUG__` regression hooks.

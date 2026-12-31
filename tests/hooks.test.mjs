@@ -97,6 +97,7 @@ test('Antigravity hook stays silent on unrelated sessions, avoids false transcri
   assert.match(msg, /quality over rough/i);
   assert.match(msg, /never gym-only/i);
   assert.match(msg, /post-capture visual/i);
+  assert.match(msg, /Feature Queue Ledger/i);
 
   // Per-role overrides appear accurately in anchor message
   const customMsg = buildAnchorMessage('ziggy', { ...DEFAULT_ANTIGRAVITY_MODELS, browser: 'flash' });
@@ -180,12 +181,73 @@ test('Antigravity PreToolUse enforces sub-agent model defaults, respects word bo
   }, { homeDir: dir });
   assert.deepEqual(explicitRes, { decision: 'allow' });
 
-  // Worker keeps inherit (not overwritten)
+  // On Gemini Carbon hosts, built-in `worker` rewrites to `self` on Gemini Neon (XHigh) (since Antigravity's built-in
+  // worker hard-inherits the parent model), custom engineering roles pin to Gemini Neon (XHigh), and playtesters stay Helium.
+  const carbonWorkerRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig-carbon',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-carbon-high',
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'worker', Role: 'Gameplay Engineer', Model: 'inherit', Prompt: 'implement combat' } },
+  }, { homeDir: dir });
+  assert.deepEqual(carbonWorkerRes, { decision: 'allow', overwrite: { TypeName: 'self', Model: 'Gemini Neon (XHigh)' } });
+
+  // Even if caller already passed Model: "Gemini Neon (XHigh)" on built-in `worker`, rewrite TypeName -> `self` so it doesn't hard-inherit Carbon.
+  const carbonWorkerExplicitModelRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig-carbon',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-carbon-high',
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'worker', Role: 'F1 Engineer', Model: 'Gemini Neon (XHigh)', Prompt: 'build F1' } },
+  }, { homeDir: dir });
+  assert.deepEqual(carbonWorkerExplicitModelRes, { decision: 'allow', overwrite: { TypeName: 'self' } });
+
+  const carbonCustomEngRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig-carbon',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-pro-orchestrator',
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'custom', Role: 'Engine Architect', Prompt: 'refactor loop' } },
+  }, { homeDir: dir });
+  assert.deepEqual(carbonCustomEngRes, { decision: 'allow', overwrite: { Model: 'Gemini Neon (XHigh)' } });
+
+  // Orchestrator (Neon) id must NOT trigger Carbon worker rewrite.
+  const neonOrchRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig-neon-orch',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-pro-orchestrator-neon',
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'worker', Role: 'Coder', Model: 'inherit', Prompt: 'edit' } },
+  }, { homeDir: dir });
+  assert.deepEqual(neonOrchRes, { decision: 'allow' });
+
+  // Explicit model on `self` is respected untouched on Carbon hosts.
+  const carbonExplicitRes = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-zig-carbon',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-carbon-high',
+    cwd: dir,
+    toolCall: { name: 'invoke_subagent', args: { TypeName: 'self', Role: 'Coder', Model: 'Gemini Neon (High)', Prompt: 'edit' } },
+  }, { homeDir: dir });
+  assert.deepEqual(carbonExplicitRes, { decision: 'allow' });
+
+  // Worker keeps inherit (not overwritten) on non-Carbon hosts
   const workerRes = handleAntigravityHookEvent({
     hookEventName: 'PreToolUse',
     conversationId: 'conv-zig',
     artifactDirectoryPath: dir,
     transcriptPath: transcript,
+    modelName: 'gemini-4-neon-xhigh',
     cwd: dir,
     toolCall: { name: 'invoke_subagent', args: { TypeName: 'worker', Role: 'Coder', Model: 'inherit', Prompt: 'edit' } },
   }, { homeDir: dir });
@@ -269,6 +331,7 @@ test('Copilot userPromptSubmitted hook stays silent on unrelated prompts (includ
   const gsAnchored = handleCopilotHookEvent({ sessionId: 's-gs', prompt: 'turn 8' }, { stateDir: dir });
   assert.match(gsAnchored.additionalContext, /active persona=gamestudio/);
   assert.match(gsAnchored.additionalContext, /## Studio Milestone & Verdict/);
+  assert.match(gsAnchored.additionalContext, /Feature Queue Ledger/i);
 });
 
 test('Antigravity hook tracks /gamestudio across shared game skills, anchors studio milestones, and pins swarm playtester to Helium', async t => {
@@ -303,6 +366,7 @@ test('Antigravity hook tracks /gamestudio across shared game skills, anchors stu
   assert.match(msg, /quality over rough/i);
   assert.match(msg, /never gym-only/i);
   assert.match(msg, /post-capture visual/i);
+  assert.match(msg, /Feature Queue Ledger/i);
 
   // swarm(action: "add") for playtester & suffixed QA names without model -> overwritten with Gemini Helium (High) on Gemini hosts.
   for (const qaName of ['playtester', 'playtester-tcg', 'playtester-buttons', 'qa-helium', 'qa_r2']) {
@@ -331,6 +395,41 @@ test('Antigravity hook tracks /gamestudio across shared game skills, anchors stu
     }, { homeDir: dir });
     assert.deepEqual(swarmLead, { decision: 'allow' }, `Expected inherit for ${leadName}`);
   }
+
+  // On Gemini Carbon hosts, swarm engineering/creative leads auto-pin to Gemini Neon (XHigh),
+  // playtester* stays Gemini Helium (High), and monitor is untouched.
+  for (const leadName of ['tech-architect', 'modeler-3d', 'sprite-artist-2d', 'ux-vfx']) {
+    const carbonSwarmLead = handleAntigravityHookEvent({
+      hookEventName: 'PreToolUse',
+      conversationId: 'conv-gs-carbon',
+      artifactDirectoryPath: dir,
+      transcriptPath: transcript,
+      modelName: 'gemini-4-carbon-high',
+      cwd: dir,
+      toolCall: { name: 'swarm', args: { action: 'add', name: leadName, brief: 'Implement' } },
+    }, { homeDir: dir });
+    assert.deepEqual(carbonSwarmLead, { decision: 'allow', overwrite: { model: 'Gemini Neon (XHigh)' } }, `Expected Neon XHigh on Carbon for ${leadName}`);
+  }
+  const carbonSwarmPlaytest = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-gs-carbon',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-carbon-high',
+    cwd: dir,
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'playtester-1', brief: 'Sweep' } },
+  }, { homeDir: dir });
+  assert.deepEqual(carbonSwarmPlaytest, { decision: 'allow', overwrite: { model: 'Gemini Helium (High)' } });
+  const carbonSwarmMonitor = handleAntigravityHookEvent({
+    hookEventName: 'PreToolUse',
+    conversationId: 'conv-gs-carbon',
+    artifactDirectoryPath: dir,
+    transcriptPath: transcript,
+    modelName: 'gemini-4-carbon-high',
+    cwd: dir,
+    toolCall: { name: 'swarm', args: { action: 'add', name: 'monitor', brief: 'Watch stall' } },
+  }, { homeDir: dir });
+  assert.deepEqual(carbonSwarmMonitor, { decision: 'allow' });
 
   // Explicit swarm playtester model is respected untouched.
   const swarmExplicit = handleAntigravityHookEvent({

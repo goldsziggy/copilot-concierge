@@ -33,3 +33,5 @@ Design for **high engagement and retention** (mastery, synergy discovery, reward
   - *Competence:* Readable skill expression, telegraphing and milestones that celebrate progress and mastery.
   - *Relatedness (when social):* Co-op synergies, leaderboards, guilds or ghost/replay comparisons that drive social engagement.
 - **Variable rewards & anticipation:** Build excitement through unexpected build synergies, rare modifier combinations, near-miss tension, timed hooks and crisp loot reveals backed by reproducible, testable probability tables.
+
+> **Progressive discovery:** Load [Progression, Loot Psychology & Silent FTUE Field Notes](references/progression-and-ftue-field-notes.md) ONLY when designing silent onboarding/FTUE, synergy drafts, loot/pity math, push-your-luck mechanics, or meta-progression loops.

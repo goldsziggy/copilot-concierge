@@ -36,12 +36,13 @@ Load matching saved workflow, `zstack-routing` or plugin skills lazily only when
 | Core loop design, 1-page feature GDDs, mechanics specs, narrative/storytelling laws, data-driven tuning tables or balance sims | `game-design` |
 | Game economies (faucets/sinks), progression & loot/pity curves, cohort simulations or player-engagement/flow loops | `game-economy-and-loops` |
 | Real-time frame loops, fixed timesteps, zero-GC hot loops, pooling, seeded RNG, resource disposal or perf budgets | `game-architecture` |
-| Greybox prototyping, player controls/game feel, camera/juice, level blockouts, visual/asset parity, trailers or playtest sign-off | `game-feel-and-levels` |
+| Greybox, 3Cs/camera, combat feel, UI/juice, level blockouts, 3D modeling/rigging, 2D sprites/atlases or trailers | `game-feel-and-levels` |
 | Three.js, React Three Fiber, WebGL2 or WebGPU projects (auto-detected) | `engine-threejs` |
 | Unity C# projects, ScriptableObjects, `.meta`/YAML safety or batchmode tests (auto-detected) | `engine-unity` |
 | Unreal Engine C++ projects, `UDataAsset`/GAS, binary `.uasset` boundaries or Automation tests (auto-detected) | `engine-unreal` |
 | Godot GDScript/C# projects, `.tscn`/`.tres` hygiene or headless CLI/GUT tests (auto-detected) | `engine-godot` |
 | Building a playable greybox vertical slice from spec to visual/runtime proof | `sop-vertical-slice` |
+| Autonomous one-shot multi-feature factory: queue F1..FN, build/verify/Helium-QA each, lock regressions without mid-run steering | `sop-feature-factory` |
 | Analyzing a reference video or image frame by frame to recreate a mechanic or visual style with parity proof | `sop-reference-study` |
 | Data-driven combat, economy or progression balance tuning backed by executable simulation | `sop-balance-pass` |
 | Profiling frame time, draw calls, triangle counts or GC/GPU leaks and proving before/after deltas | `sop-perf-audit` |

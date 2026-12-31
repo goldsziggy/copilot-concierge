@@ -23,6 +23,8 @@ export const DEFAULT_ANTIGRAVITY_MODELS = Object.freeze({
   worker: 'inherit',
 });
 
+export const CARBON_WORKER_MODEL = 'Gemini Neon (XHigh)';
+
 export const MAX_CONSECUTIVE_STATUS_POLLS = 2;
 export const POLL_WINDOW_MS = 3_600_000;
 
@@ -31,11 +33,14 @@ const GS_ACTIVATE_RE = /\/gamestudio\b|plugins[/\\]game-director[/\\]skills[/\\]
 const GD_ACTIVATE_RE = /\/game-director\b|plugins[/\\]game-director[/\\]skills[/\\]game-director[/\\]SKILL\.md|skills[/\\]game-director[/\\]SKILL\.md/i;
 const ZIGGY_ACTIVATE_RE = /\/ziggy\b|plugins[/\\]ziggy[/\\]skills[/\\]ziggy[/\\]SKILL\.md|skills[/\\]ziggy[/\\]SKILL\.md/i;
 const INSTALLED_PLUGIN_SKILL_RE = /(?:\.gemini[/\\]config|\.agents)[/\\]plugins[/\\](ziggy|game-director|zstack)[/\\]skills[/\\]([^/\\]+)[/\\]/i;
-const GAME_SKILL_RE = /^(?:game-|engine-|sop-(?:playtest|vertical-slice|reference-study|balance-pass|perf-audit))/i;
+const GAME_SKILL_RE = /^(?:game-|engine-|sop-(?:playtest|vertical-slice|reference-study|balance-pass|perf-audit|feature-factory))/i;
+const CARBON_HOST_RE = /\bcarbon\b|^gemini-pro-orchestrator$/i;
 const NON_GEMINI_HOST_RE = /\b(?:claude|sonnet|opus|haiku|gpt|o[134])\b/i;
 const MODEL_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9 ._()/-]{0,98}[a-zA-Z0-9._)])?$/;
 const REVIEW_ROLE_RE = /\breview(?:er|ing)?\b/i;
+const WORKER_ROLE_RE = /\b(?:worker|engineer(?:ing)?|coder|developer|implement(?:er|ation)?|architect|programmer|gameplay|modeler|sprite)\b/i;
 const SWARM_PLAYTEST_NAME_RE = /^(?:playtest(?:er)?|qa)(?:[-_][a-z0-9_-]+)?$/i;
+const SWARM_MONITOR_NAME_RE = /^monitor(?:[-_][a-z0-9_-]+)?$/i;
 const SUBAGENT_ENUM_TIERS = new Set(['inherit', 'pro', 'flash', 'flash_lite']);
 const READ_SKILL_TOOLS = new Set(['read_file', 'view_file', 'view']);
 
@@ -205,6 +210,11 @@ export function resolveAntigravityModels(cwd, homeDir = os.homedir(), hostModelN
       }
     }
   }
+  // On Gemini Carbon hosts (director/planning prompt), route engineering/worker seats to Gemini Neon (XHigh)
+  // unless the user explicitly pinned models.antigravity.worker in config.
+  if (CARBON_HOST_RE.test(String(hostModelName ?? '')) && !overridden.has('worker')) {
+    models.worker = CARBON_WORKER_MODEL;
+  }
   // On non-Gemini host sessions (e.g., Claude Opus 5.5), invoke_subagent's enum only exposes
   // universal tiers (inherit/pro/flash/flash_lite), so default Gemini names fall back to "flash".
   if (NON_GEMINI_HOST_RE.test(String(hostModelName ?? ''))) {
@@ -227,6 +237,7 @@ export function classifySubagentRole(typeName = '', role = '') {
   if (t.includes('playtest') || r.includes('playtest') || t === 'qa') return 'playtester';
   if (REVIEW_ROLE_RE.test(r) || REVIEW_ROLE_RE.test(t)) return 'reviewer';
   if (t === 'research' || t === 'reference-researcher' || t.includes('auditor')) return 'research';
+  if (WORKER_ROLE_RE.test(r) || WORKER_ROLE_RE.test(t)) return 'worker';
   return null;
 }
 
@@ -255,9 +266,10 @@ export function buildAnchorMessage(persona, models) {
     `- Sub-agent models (invoke_subagent): pass explicit Model — ${modelSummary}.`,
   ];
   if (isGameStudio) {
-    lines.push(`- Game Studio persistence & self-check (/gamestudio): value quality over rough—verify EVERY explicit user goal live in the real game loop (never gym-only, never stop early at Stage 2 on full-slice requests, never punt missed proofs/invisible HUDs to human feel check), pin \`playtester\`*/\`qa\`* seats to "${models.playtester}" (dispatch 1 Helium playtester on any live visual/playable build; leave leads on inherit), keep workers \`waiting\` across cycles (never reuse killed names), require 2x UI control-crop inspection, zero unverified post-capture visual edits, and zero open P0/P1s before PASS (up to 5 cycles), honor upfront tool auth (pause BLOCKED vs. silently dropping requested 3D/audio), and copy proofs (+ forward-slash \`file:///\` links & JPEG-compressed base64 HTML gallery < 10 MB) into the artifact dir before \`swarm(action: "kill")\`.`);
+    const leadTier = models.worker !== 'inherit' ? `route engineering/lead seats to "${models.worker}"` : 'leave leads on inherit';
+    lines.push(`- Game Studio persistence & self-check (/gamestudio): value quality over rough—verify EVERY explicit user goal live in the real game loop (never gym-only, never stop early at Stage 2 on full-slice requests, never punt missed proofs/invisible HUDs to human feel check), pin \`playtester\`*/\`qa\`* seats to "${models.playtester}" (dispatch 1 Helium playtester on any live visual/playable build; ${leadTier}), keep workers \`waiting\` across cycles (never reuse killed names), require 2x UI control-crop & sprite-crop inspection, zero unverified post-capture visual edits, and zero open P0/P1s before PASS (up to 5 cycles), honor upfront tool auth (pause BLOCKED vs. silently dropping requested 3D/2D/audio), and copy proofs (+ forward-slash \`file:///\` links & JPEG-compressed base64 HTML gallery < 10 MB) into the artifact dir before \`swarm(action: "kill")\`. On autonomous multi-feature factory runs (\`autopilot\` / \`sop-feature-factory\`), check the active Feature Queue Ledger and keep advancing \`Fi -> Fi+1\` with per-feature regression locks instead of stopping after Feature 1 to ask the user to steer.`);
   } else if (isGameDirector) {
-    lines.push(`- Game Director persistence & self-check (/game-director): value quality over rough—run Build -> Live Verify -> Critique -> Fix -> Re-Verify (up to 3–5 cycles) until every explicit user goal passes in the real game loop (never gym-only); dispatch independent "${models.playtester}" visual/playtest critique on live visual/playable builds, reject boxy/overlapping HUDs, zero unverified post-capture visual edits, never punt missed automated proofs to human feel check, and emit forward-slash \`file:///\` links + JPEG-compressed base64 HTML galleries (< 10 MB) for multi-shot visual proofs.`);
+    lines.push(`- Game Director persistence & self-check (/game-director): value quality over rough—run Build -> Live Verify -> Critique -> Fix -> Re-Verify (up to 3–5 cycles) until every explicit user goal passes in the real game loop (never gym-only); dispatch independent "${models.playtester}" visual/playtest critique on live visual/playable builds, reject boxy/overlapping HUDs, zero unverified post-capture visual edits, never punt missed automated proofs to human feel check, and emit forward-slash \`file:///\` links + JPEG-compressed base64 HTML galleries (< 10 MB) for multi-shot visual proofs. On autonomous multi-feature factory runs (\`sop-feature-factory\`), check the Feature Queue Ledger and keep advancing \`Fi -> Fi+1\` with regression locks rather than stopping between features to ask the user to steer.`);
   }
   lines.push('- Shell & async discipline: never mask build/lint/test exit codes via pipes or trailing `;` commands; write scratch files outside Git instead of quoted/multiline `-e`/`-c` inline scripts; wait reactively on background tasks (do not poll manage_task status).');
   return lines.join('\n');
@@ -323,17 +335,26 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
 
     if (toolName === 'invoke_subagent') {
       const role = classifySubagentRole(args.TypeName, args.Role);
-      if (!role || role === 'worker') return { decision: 'allow' };
+      if (!role) return { decision: 'allow' };
+      const currentType = String(args.TypeName ?? '').trim();
       const currentModel = typeof args.Model === 'string' ? args.Model.trim() : '';
-      if (!currentModel || currentModel === 'inherit') {
-        const models = resolveAntigravityModels(payload.cwd, homeDir, payload.modelName);
-        const targetModel = models[role];
-        if (targetModel && targetModel !== 'inherit') {
-          return {
-            decision: 'allow',
-            overwrite: { Model: targetModel },
-          };
+      const models = resolveAntigravityModels(payload.cwd, homeDir, payload.modelName);
+      const targetModel = models[role];
+      // Built-in `worker` hard-inherits the parent model in Antigravity even when `Model` is set;
+      // route it through `self` whenever a concrete worker model (e.g., Carbon -> Gemini Neon (XHigh)) is active.
+      if (role === 'worker' && currentType.toLowerCase() === 'worker') {
+        const desiredModel = (!currentModel || currentModel === 'inherit') ? targetModel : currentModel;
+        if (desiredModel && desiredModel !== 'inherit') {
+          const overwrite = { TypeName: 'self' };
+          if (desiredModel !== currentModel) overwrite.Model = desiredModel;
+          return { decision: 'allow', overwrite };
         }
+      }
+      if ((!currentModel || currentModel === 'inherit') && targetModel && targetModel !== 'inherit') {
+        return {
+          decision: 'allow',
+          overwrite: { Model: targetModel },
+        };
       }
       return { decision: 'allow' };
     }
@@ -342,10 +363,12 @@ export function handleAntigravityHookEvent(payload, { now = Date.now(), homeDir 
       const action = String(args.action ?? '').toLowerCase();
       const workerName = String(args.name ?? '').trim();
       const currentModel = typeof args.model === 'string' ? args.model.trim() : '';
-      if (action === 'add' && !currentModel && SWARM_PLAYTEST_NAME_RE.test(workerName)) {
+      if (action === 'add' && !currentModel && workerName && !SWARM_MONITOR_NAME_RE.test(workerName)) {
         const models = resolveAntigravityModels(payload.cwd, homeDir, payload.modelName);
-        const targetModel = models.playtester;
-        // Only inject concrete model names (e.g., "Gemini Helium (High)") into swarm(add),
+        const targetModel = SWARM_PLAYTEST_NAME_RE.test(workerName)
+          ? models.playtester
+          : (models.worker && models.worker !== 'inherit' ? models.worker : null);
+        // Only inject concrete model names (e.g., "Gemini Helium (High)", "Gemini Neon (XHigh)") into swarm(add),
         // never invoke_subagent tier shorthands ("flash"/"inherit").
         if (targetModel && !SUBAGENT_ENUM_TIERS.has(targetModel.toLowerCase())) {
           return {
