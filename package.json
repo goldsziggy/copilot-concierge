@@ -1,6 +1,6 @@
 {
   "name": "zstack",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -21,6 +21,8 @@
     "check:custom": "node scripts/check-custom.mjs",
     "eval:sops": "node scripts/eval-sops.mjs",
     "eval:gamestudio": "node scripts/eval-gamestudio.mjs",
-    "eval:live": "node scripts/eval-live.mjs"
+    "eval:live": "node scripts/eval-live.mjs",
+    "eval:copilot:check": "node scripts/eval-live.mjs --host copilot --preflight",
+    "eval:diagnose": "node scripts/eval-live.mjs --diagnose"
   }
 }

@@ -10,7 +10,7 @@ export const DEFAULTS = Object.freeze({
   planApproval: 'auto',
   autonomy: 'guided',
   models: Object.freeze({
-    ziggy: 'auto',
+    ziggy: 'gemini-4-neon',
     gameDirector: 'auto',
     antigravity: Object.freeze({
       research: 'Gemini Helium (High)',
@@ -20,10 +20,10 @@ export const DEFAULTS = Object.freeze({
       worker: 'inherit',
     }),
     copilot: Object.freeze({
-      research: 'auto',
-      browser: 'auto',
-      reviewer: 'auto',
-      playtester: 'auto',
+      research: 'gpt-6-luna',
+      browser: 'inherit',
+      reviewer: 'inherit',
+      playtester: 'inherit',
       worker: 'inherit',
     }),
   }),

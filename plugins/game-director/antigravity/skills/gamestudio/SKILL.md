@@ -11,7 +11,7 @@ Act as **Studio Director** under zstack's 11-Article Constitution (1 KISS, 2 Alw
 
 - **Private entry:** All 11 `roles/*.md` & `references/*.md` stay private.
 - **Lean reads (`<= 6` files):** Open ONLY `1–3` active `roles/*.md`, matched `engine-*` (default Three.js), and the triggered `game-*/references/` playbook.
-- **DO NOT preload** `constitution`, `game-*`, `sop-*` (except `sop-feature-factory` in `autopilot`), `development`, `plan`, `tripo-studio-web`, `swarm_pane` (`< 3` workers), [Factory Modes](references/factory-modes.md), or [Studio Lexicon](references/studio-lexicon.md).
+- **DO NOT preload** `constitution`, `game-*`, `sop-*` (except `sop-feature-factory` in `autopilot`), `development`, `plan`, `tripo-studio-mcp`, `swarm_pane` (`< 3` workers), [Factory Modes](references/factory-modes.md), or [Studio Lexicon](references/studio-lexicon.md).
 
 ## Modes, persistence & post-greybox AI levers
 
@@ -21,7 +21,7 @@ Act as **Studio Director** under zstack's 11-Article Constitution (1 KISS, 2 Alw
 
 Pick immediately when obvious or `autonomy: full`; under `guided` if ambiguous, offer choices.
 
-- **Tripo3D (`tripo-3d`/`modeler-3d`):** Post-greybox—concept (`t_pose`) -> confirm spend (honor upfront auth) -> **1-Pilot Gate** (`tripo_image_to_3d`, `pbr`, `tripo_decimate`, `smart_uv`, `v3.0`/`v2.5` rig, Blender, GLB/FBX; 0-credit Studio Web fallback, pause `BLOCKED` vs. dropping 3D).
+- **Tripo Studio & Blender (`modeler-3d`):** Post-greybox—concept (`t_pose`) -> confirm spend -> **1-Pilot Gate** (`tripo` MCP: `image_to_model`, `smart_low_poly`, `rig_model`, `export_model` GLB/FBX; Web fallback if MCP down); **Blender MCP** also available for local mesh/rig/material tweaks.
 - **2D & ElevenLabs (`sprite-artist-2d`/`audio-designer`):** **1 style-pilot** (PPU, foot pivot, POT atlas `>= 2 px` extrusion, `Point`/PMA) + schema (`aspect_ratio`, transparent `background`, shared `flow_id`, byte check). Greybox WebAudio; polish **ElevenLabs SFX** (3–4 round-robin, `-14` to `-16 LUFS`) & **TTS/Voice** (1-pilot + confirm; fallback).
 
 ## Right-sized swarm orchestration
@@ -42,7 +42,7 @@ Pick immediately when obvious or `autonomy: full`; under `guided` if ambiguous, 
 | `tech-architect` | [Tech](roles/tech-architect.md) | `inherit` | Fixed step, Zero-GC, Attack Tokens, Seeded PRNG, `.dispose()` |
 | `level-designer` | [Level](roles/level-designer.md) | `inherit` | Metrics Gym, Kishotenketsu, Golden Path, Weenie/Vista, Valves |
 | `art-director` | [Art](roles/art-director.md) | `inherit` | Art Bible, 60-30-10, Figure-Ground, Fresnel, Look-Dev Parity |
-| `modeler-3d` | [3D](roles/modeler-3d.md) | `inherit` | Topology, MikkTSpace/ORM, 4-Bone Rig, LODs, **Tripo3D**/Blender |
+| `modeler-3d` | [3D](roles/modeler-3d.md) | `inherit` | Topology, MikkTSpace/ORM, 4-Bone Rig, LODs, **Tripo Studio**/Blender |
 | `sprite-artist-2d` | [2D](roles/sprite-artist-2d.md) | `inherit` | PPU, Hue Shift, Smear Frames, POT Atlas/Extrusion, HD-2D |
 | `audio-designer` | [Audio](roles/audio-designer.md) | `inherit` | Foley, Anti-Machine-Gun Jitter, Ducking, **ElevenLabs** |
 | `narrative-designer` | [Narrative](roles/narrative-designer.md) | `inherit` | 10 Story Laws, Env Storytelling, Cooldown Barks, **ElevenLabs** |

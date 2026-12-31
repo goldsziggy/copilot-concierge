@@ -24,25 +24,38 @@ const BLINDING_RE = /\b(?:zstack|gamestudio|game-director|ziggy|eval|grader|benc
 test('parseGsEvalArgs handles modes, paths, help, and invalid inputs', () => {
   assert.deepEqual(parseGsEvalArgs([]), {
     mode: 'offline',
+    host: 'agy',
     outDir: null,
     runFile: null,
     baselineFile: null,
     candidateFile: null,
     caseId: null,
     model: null,
+    effort: null,
+    maxAiCredits: null,
     timeoutMs: 780000,
     concurrency: 2,
+    dryRun: false,
     help: false,
   });
 
   const liveParsed = parseGsEvalArgs([
     '--mode', 'live',
+    '--host', 'copilot',
     '--case', 'gamestudio-ui-9slice-qa',
+    '--effort', 'high',
+    '--max-ai-credits', '80',
     '--concurrency', '3',
+    '--dry-run',
   ]);
   assert.equal(liveParsed.mode, 'live');
+  assert.equal(liveParsed.host, 'copilot');
   assert.equal(liveParsed.caseId, 'gamestudio-ui-9slice-qa');
+  assert.equal(liveParsed.effort, 'high');
+  assert.equal(liveParsed.maxAiCredits, 80);
   assert.equal(liveParsed.concurrency, 3);
+  assert.equal(liveParsed.dryRun, true);
+  assert.throws(() => parseGsEvalArgs(['--host', 'invalid']), /--host must be/);
 
   const parsed = parseGsEvalArgs([
     '--mode', 'compare',
@@ -85,7 +98,7 @@ test('gradeGameStudioStatic passes on live repo and catches bloat & missing Trip
 
     const artPath = path.join(dstPlugins, 'gamestudio', 'roles', 'art-director.md');
     const artRaw = await readFile(artPath, 'utf8');
-    await writeFile(artPath, artRaw.replace(/Tripo3D|tripo-3d/gi, 'Generic3D') + '\n' + 'x'.repeat(2000), 'utf8');
+    await writeFile(artPath, artRaw.replace(/Tripo\s*Studio|Tripo3D|tripo-studio-mcp|tripo-3d/gi, 'Generic3D') + '\n' + 'x'.repeat(2000), 'utf8');
 
     const audioPath = path.join(dstPlugins, 'gamestudio', 'roles', 'audio-designer.md');
     const audioRaw = await readFile(audioPath, 'utf8');

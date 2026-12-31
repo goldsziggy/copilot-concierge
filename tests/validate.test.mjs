@@ -115,4 +115,13 @@ test('validate.mjs rejects agent boundary violations, mismatched catalog, broken
   await writeFile(readmeFile, readmeOrig + '\n<img src="https://example.com/ok.png" alt="ext">\n');
   assert.equal(runValidate(dir).status, 0);
   await writeFile(readmeFile, readmeOrig);
+
+  // Broken Copilot hook variable (${pluginDir}) or bash-style var in PowerShell
+  const hooksFile = path.join(dir, 'com.github.copilot/hooks/hooks.json');
+  const hooksOrig = await readFile(hooksFile, 'utf8');
+  await writeFile(hooksFile, hooksOrig.replaceAll('COPILOT_HOOK_DIR', 'pluginDir').replace('$env:pluginDir', '${pluginDir}'));
+  assert.match(runValidate(dir).stderr, /uses unsupported \$\{pluginDir\}/);
+  await writeFile(hooksFile, hooksOrig.replace('$env:COPILOT_HOOK_DIR', '${COPILOT_HOOK_DIR}'));
+  assert.match(runValidate(dir).stderr, /powershell command must use \$env:COPILOT_HOOK_DIR/);
+  await writeFile(hooksFile, hooksOrig);
 });

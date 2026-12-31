@@ -12,7 +12,7 @@ Supported keys:
   "planApproval": "auto",
   "autonomy": "guided",
   "models": {
-    "ziggy": "auto",
+    "ziggy": "gemini-4-neon",
     "gameDirector": "auto",
     "antigravity": {
       "research": "Gemini Helium (High)",
@@ -22,10 +22,10 @@ Supported keys:
       "worker": "inherit"
     },
     "copilot": {
-      "research": "auto",
-      "browser": "auto",
-      "reviewer": "auto",
-      "playtester": "auto",
+      "research": "gpt-6-luna",
+      "browser": "inherit",
+      "reviewer": "inherit",
+      "playtester": "inherit",
       "worker": "inherit"
     }
   },
@@ -35,7 +35,7 @@ Supported keys:
 
 - `planApproval` (`auto` default, or `ask`) and `autonomy` (`guided` default, or `full`) are read directly by zstack agents in plain plugin installs (skipped when user words already set both values or on read-only fast-path questions) and by [configure.mjs](../scripts/configure.mjs) / [launch.mjs](../scripts/launch.mjs).
 - `models.antigravity` (`research`, `browser`, `reviewer`, `playtester`, `worker`) is applied automatically by Antigravity `orchestrate` and the plugin's `PreToolUse` `invoke_subagent` hook (defaulting to `Gemini Helium (High)` for non-worker roles and `inherit` for `worker`).
-- `models.copilot` (`research`, `browser`, `reviewer`, `playtester`, `worker`) is read by Copilot `orchestrate` and injected by [configure.mjs](../scripts/configure.mjs) / [launch.mjs](../scripts/launch.mjs) (defaulting to `auto` for non-worker roles and `inherit` for `worker`). `models.ziggy`, `models.gameDirector`, and `extraDirectories` are applied by the [session-local Copilot launcher](install.md#session-local-launcher).
+- `models.copilot` (`research`, `browser`, `reviewer`, `playtester`, `worker`) is read by Copilot `orchestrate` and injected by [configure.mjs](../scripts/configure.mjs) / [launch.mjs](../scripts/launch.mjs) (defaulting to `gpt-6-luna` for `research`/scout and `inherit` for `browser`, `reviewer`, `playtester`, and `worker`). `models.ziggy` (default `gemini-4-neon`, `reasoning-effort: low`), `models.gameDirector`, and `extraDirectories` are applied by the [session-local Copilot launcher](install.md#session-local-launcher).
 
 Precedence (highest wins):
 

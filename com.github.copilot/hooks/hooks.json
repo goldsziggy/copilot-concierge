@@ -4,8 +4,8 @@
     "userPromptSubmitted": [
       {
         "type": "command",
-        "bash": "node \"${pluginDir}/com.github.copilot/hooks/zstack-hook.mjs\"",
-        "powershell": "node \"${pluginDir}/com.github.copilot/hooks/zstack-hook.mjs\"",
+        "bash": "node \"${COPILOT_HOOK_DIR}/zstack-hook.mjs\"",
+        "powershell": "node \"$env:COPILOT_HOOK_DIR/zstack-hook.mjs\"",
         "timeoutSec": 5
       }
     ]

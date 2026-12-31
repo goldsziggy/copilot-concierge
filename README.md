@@ -4,7 +4,7 @@
 
 **zstack** is a personal, Constitution-driven suite of native plugins for **GitHub Copilot CLI / app** and **Google Antigravity**—led by **Ziggy** (your core engineering agent) and the opt-in **Game Director** companion plugin. It adds no service, no credentials and no permission bypass: each plugin ships **one agent** and task-specific skills loaded lazily on demand, running directly on the host's own tools and permissions.
 
-The main branch tracks **2.7.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
+The main branch tracks **2.8.0**. For a published build, see the [latest GitHub release](https://github.com/goldsziggy/zstack/releases/latest); main may contain changes not yet included there.
 
 ## Why choose zstack
 
@@ -29,7 +29,7 @@ copilot --agent ziggy:ziggy
 
 ### Google Antigravity
 
-Clone this repository (or extract `ziggy-antigravity-2.7.0.zip` — or the unified `zstack-antigravity-2.7.0.zip` bundle combining Ziggy and Game Director with deduplicated core skills — from a release), install the plugin, and launch **ziggy**:
+Clone this repository (or extract `ziggy-antigravity-2.8.0.zip` — or the unified `zstack-antigravity-2.8.0.zip` bundle combining Ziggy and Game Director with deduplicated core skills — from a release), install the plugin, and launch **ziggy**:
 
 ```sh
 agy plugin install /path/to/zstack/antigravity
@@ -66,7 +66,7 @@ Skills supply procedures, never tools or permissions. [Workflow & delegation gui
 
 ## Control, learning and customization
 
-- **Configuration, autonomy & sub-agent models:** Optional `.zstack/config.json` and `~/.config/zstack/config.json` configure `planApproval` (`auto` | `ask`), `autonomy` (`guided` | `full`), and per-host sub-agent models (`models.antigravity` defaulting to `Gemini Helium (High)` for non-worker roles and `inherit` for `worker`; `models.copilot` defaulting to `auto` for non-worker roles and `inherit` for `worker`). [Configuration, approval and autonomy →](references/configuration.md)
+- **Configuration, autonomy & sub-agent models:** Optional `.zstack/config.json` and `~/.config/zstack/config.json` configure `planApproval` (`auto` | `ask`), `autonomy` (`guided` | `full`), and per-host sub-agent models (`models.antigravity` defaulting to `Gemini Helium (High)` for non-worker roles and `inherit` for `worker`; `models.ziggy` defaulting to `gemini-4-neon` with `reasoning-effort: low` and `models.copilot` defaulting to `gpt-6-luna` for `research`/scout and `inherit` for all other roles). [Configuration, approval and autonomy →](references/configuration.md)
 - **Memory, knowledge & workflows:** Plain-Markdown `docs/zstack/knowledge.md` (with optional `Codebase map`), cross-platform Node `memory.json` outside Git, ephemeral `repomap.mjs`, and saved skills/SOPs. [Memory and knowledge →](references/memory-and-knowledge.md)
 - **Make it yours:** Add custom agents, skills, SOPs and `zstack-routing` charters, and check them with `npm run check:custom`. [Customizing zstack →](references/customizing.md)
 - **Companion plugin (`game-director` + `/gamestudio`):** Opt-in game-design and game-engineering plugin (`plugins/game-director/`, 1 agent + 26 skills including `/game-director` single-agent mode, `/gamestudio` autonomous 11-seat AI factory mode with dedicated `modeler-3d` & `sprite-artist-2d` seats, Carbon -> `Gemini Neon (XHigh)` engineering routing, and Gemini Helium playtesting) built on zstack's 11-Article Constitution with 9 progressive-discovery craft playbooks, engine adapters (Three.js/WebGL/WebGPU, Unity, Unreal, Godot), and 6 game SOPs (`sop-vertical-slice`, `sop-feature-factory`, `sop-reference-study`, `sop-balance-pass`, `sop-perf-audit`, `sop-playtest`)—install separately (`game-director@zstack`) or via the unified `zstack-antigravity` bundle on Antigravity. [Install Game Director & Game Studio →](references/install.md#companion-plugin-game-director)

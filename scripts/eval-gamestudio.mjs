@@ -38,7 +38,8 @@ import {
   prepareGsStagedSliceSandbox,
   prepareGsUiNineSliceSandbox,
 } from './lib/gamestudio-graders.mjs';
-import { runHostTrial } from './lib/live-harness.mjs';
+import { commandAvailable, runHostTrial } from './lib/live-harness.mjs';
+import { diagnoseRunDirectory } from './lib/eval-diagnose.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -118,19 +119,24 @@ export const GAMESTUDIO_SCENARIOS = Object.freeze([
 export function parseGsEvalArgs(args) {
   const opts = {
     mode: 'offline',
+    host: 'agy',
     outDir: null,
     runFile: null,
     baselineFile: null,
     candidateFile: null,
     caseId: null,
     model: null,
+    effort: null,
+    maxAiCredits: null,
     timeoutMs: 780000,
     concurrency: 2,
+    dryRun: false,
     help: false,
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--help' || arg === '-h') { opts.help = true; continue; }
+    if (arg === '--dry-run') { opts.dryRun = true; continue; }
     const next = args[i + 1];
     if (arg === '--mode') {
       if (!['offline', 'prepare', 'live', 'grade', 'compare'].includes(next)) {
@@ -138,12 +144,24 @@ export function parseGsEvalArgs(args) {
       }
       opts.mode = next; i++; continue;
     }
+    if (arg === '--host') {
+      if (!['agy', 'copilot'].includes(next)) {
+        throw new Error(`--host must be agy or copilot (got "${next}")`);
+      }
+      opts.host = next; i++; continue;
+    }
     if (arg === '--out') { opts.outDir = path.resolve(next); i++; continue; }
     if (arg === '--run') { opts.runFile = path.resolve(next); i++; continue; }
     if (arg === '--baseline') { opts.baselineFile = path.resolve(next); i++; continue; }
     if (arg === '--candidate') { opts.candidateFile = path.resolve(next); i++; continue; }
     if (arg === '--case') { opts.caseId = next; i++; continue; }
     if (arg === '--model') { opts.model = next; i++; continue; }
+    if (arg === '--effort') { opts.effort = next; i++; continue; }
+    if (arg === '--max-ai-credits') {
+      const n = Number(next);
+      if (!Number.isFinite(n) || n <= 0) throw new Error('--max-ai-credits must be a positive number');
+      opts.maxAiCredits = n; i++; continue;
+    }
     if (arg === '--timeout') { opts.timeoutMs = Number(next); i++; continue; }
     if (arg === '--concurrency') { opts.concurrency = Math.max(1, Number(next)); i++; continue; }
     throw new Error(`Unknown argument: ${arg}`);
@@ -221,13 +239,63 @@ async function collectArtifactText(run, sandboxDir) {
 }
 
 export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
+  const host = opts.host ?? 'agy';
   const staticAudit = await gradeGameStudioStatic(repoRoot);
   const selected = opts.caseId
     ? GAMESTUDIO_SCENARIOS.filter(s => s.id === opts.caseId)
     : [...GAMESTUDIO_SCENARIOS];
   if (!selected.length) throw new Error(`Unknown --case "${opts.caseId}"`);
 
-  const outDir = opts.outDir ?? await mkdtemp(path.join(os.tmpdir(), 'gs-live-'));
+  if (!commandAvailable(host)) {
+    return {
+      mode: 'live',
+      host,
+      skipped: true,
+      passed: true,
+      message: `SKIP: "${host}" CLI binary is not installed on PATH; live Game Studio evaluation skipped.`,
+    };
+  }
+
+  if (opts.dryRun) {
+    const probes = [];
+    for (const sc of selected) {
+      const sandboxDir = await mkdtemp(path.join(os.tmpdir(), sc.slug));
+      try {
+        await sc.prepare(sandboxDir);
+        const probe = await runHostTrial({
+          host,
+          repoRoot,
+          sandboxDir,
+          prompt: sc.prompt,
+          agent: null,
+          autonomy: 'full',
+          model: opts.model,
+          effort: opts.effort,
+          maxAiCredits: opts.maxAiCredits,
+          timeoutMs: opts.timeoutMs,
+          dryRun: true,
+        });
+        probes.push({
+          id: sc.id,
+          plugin: probe.plugin ?? null,
+          command: probe.command,
+          args: probe.args,
+        });
+      } finally {
+        await rm(sandboxDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }).catch(() => {});
+      }
+    }
+    return {
+      mode: 'live',
+      host,
+      dryRun: true,
+      passed: true,
+      binaryAvailable: true,
+      cases: probes,
+    };
+  }
+
+  const outDir = opts.outDir ?? await mkdtemp(path.join(os.tmpdir(), `gs-live-${host}-`));
   await mkdir(outDir, { recursive: true });
 
   const results = [staticAudit];
@@ -239,13 +307,15 @@ export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
     try {
       await sc.prepare(sandboxDir);
       const run = await runHostTrial({
-        host: 'agy',
+        host,
         repoRoot,
         sandboxDir,
         prompt: sc.prompt,
         agent: null,
         autonomy: 'full',
         model: opts.model,
+        effort: opts.effort,
+        maxAiCredits: opts.maxAiCredits,
         timeoutMs: opts.timeoutMs,
       });
       const combinedText = await collectArtifactText(run, sandboxDir);
@@ -261,12 +331,16 @@ export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
       const enriched = {
         ...graded,
         telemetry: {
+          host,
           exitCode: run.exitCode,
           timedOut: run.timedOut,
           durationMs: run.durationMs,
+          parentModel: run.trace?.parentModel ?? null,
           toolCallCount: run.trace?.toolCallCount ?? 0,
           modelSteps: run.trace?.modelSteps ?? 0,
           totalTokens: run.trace?.usage?.totalTokens ?? 0,
+          reasoningSteps: (run.trace?.reasoning ?? []).length,
+          hookErrors: run.trace?.hookErrors ?? [],
           skillsLoaded: run.trace?.skillsLoaded ?? [],
           subagentsInvoked: (run.trace?.subagentsInvoked ?? []).map(s => ({
             typeName: s.typeName,
@@ -278,7 +352,7 @@ export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
       };
       await writeFile(
         path.join(outDir, `${sc.id}.trace.json`),
-        `${JSON.stringify({ id: sc.id, prompt: sc.prompt, exitCode: run.exitCode, timedOut: run.timedOut, durationMs: run.durationMs, stderr: run.stderr, trace: run.trace, graded: enriched }, null, 2)}\n`,
+        `${JSON.stringify({ id: sc.id, host, prompt: sc.prompt, exitCode: run.exitCode, timedOut: run.timedOut, durationMs: run.durationMs, stderr: run.stderr, trace: run.trace, graded: enriched }, null, 2)}\n`,
         'utf8',
       );
       trialResults[idx] = enriched;
@@ -302,6 +376,7 @@ export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
   const aggregated = aggregateGsFailures(results);
   const report = {
     mode: 'live',
+    host,
     timestamp: new Date().toISOString(),
     outDir,
     passed: results.every(r => r.passed),
@@ -311,6 +386,9 @@ export async function runLiveEval(opts, repoRoot = REPO_ROOT) {
     proposals: aggregated.proposals,
   };
   await writeFile(path.join(outDir, 'scorecard.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  const diag = await diagnoseRunDirectory(outDir);
+  report.diagnosisPath = diag.diagnosisPath;
+  report.proposalsPath = diag.proposalsPath;
   return report;
 }
 
@@ -347,7 +425,7 @@ if (isEntrypoint(import.meta.url)) {
   try {
     const opts = parseGsEvalArgs(process.argv.slice(2));
     if (opts.help) {
-      console.log('Usage: node scripts/eval-gamestudio.mjs --mode <offline|prepare|live|grade|compare> [--case ID] [--out DIR] [--run FILE] [--baseline A --candidate B]');
+      console.log('Usage: node scripts/eval-gamestudio.mjs --mode <offline|prepare|live|grade|compare> [--host agy|copilot] [--case ID] [--model NAME] [--effort LEVEL] [--max-ai-credits N] [--dry-run] [--out DIR] [--run FILE] [--baseline A --candidate B]');
       process.exit(0);
     }
     if (opts.mode === 'offline') {

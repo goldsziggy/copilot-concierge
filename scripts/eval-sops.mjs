@@ -35,6 +35,9 @@ export function parseEvalArgs(args) {
     mode: null,
     host: null,
     caseId: null,
+    model: null,
+    effort: null,
+    maxAiCredits: null,
     timeoutMs: 360000,
     iterate: 0,
     apply: false,
@@ -58,6 +61,19 @@ export function parseEvalArgs(args) {
     if (arg === '--case') {
       if (!next || next.startsWith('--')) throw new Error('Missing value for --case');
       opts.caseId = next; i++; continue;
+    }
+    if (arg === '--model') {
+      if (!next || next.startsWith('--')) throw new Error('Missing value for --model');
+      opts.model = next; i++; continue;
+    }
+    if (arg === '--effort') {
+      if (!next || next.startsWith('--')) throw new Error('Missing value for --effort');
+      opts.effort = next; i++; continue;
+    }
+    if (arg === '--max-ai-credits') {
+      const n = Number(next);
+      if (!Number.isFinite(n) || n <= 0) throw new Error('--max-ai-credits must be a positive number');
+      opts.maxAiCredits = n; i++; continue;
     }
     if (arg === '--timeout-ms') {
       const ms = Number(next);
@@ -562,13 +578,16 @@ async function prepareInformaticaSandbox(sandboxDir) {
   return expected;
 }
 
-async function runHostPrompt({ host, sandboxDir, prompt, autonomy = 'full', timeoutMs, dryRun = false }) {
+async function runHostPrompt({ host, sandboxDir, prompt, autonomy = 'full', model = null, effort = null, maxAiCredits = null, timeoutMs, dryRun = false }) {
   return runHostTrial({
     host,
     repoRoot: REPO_ROOT,
     sandboxDir,
     prompt,
     autonomy,
+    model,
+    effort,
+    maxAiCredits,
     timeoutMs,
     dryRun,
   });
@@ -649,7 +668,7 @@ function formatScorecardMarkdown({ host, timestamp, results, aggregated, proposa
   return lines.join('\n') + '\n';
 }
 
-async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
+async function runLiveSuite({ host, caseId, model, effort, maxAiCredits, timeoutMs, outDir }) {
   const cases = buildLiveCases().filter(c => !caseId || c.id === caseId);
   if (!cases.length) throw new Error(`No live case matched --case "${caseId}". Available: ${buildLiveCases().map(c => c.id).join(', ')}`);
 
@@ -662,7 +681,7 @@ async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
       if (item.kind === 'change-review') {
         await prepareChangeReviewSandbox(sandboxDir);
         const expected = JSON.parse(await readFile(path.join(FIXTURES_DIR, 'change-review-mini', 'expected.json'), 'utf8'));
-        run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, timeoutMs });
+        run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, model, effort, maxAiCredits, timeoutMs });
         const status = spawnSync('git', ['status', '--porcelain'], { cwd: sandboxDir, encoding: 'utf8' }).stdout.trimEnd();
         const changedLines = status ? status.split(/\r?\n/).filter(l => !l.endsWith('pr-meta.json')) : [];
         const modifiedFiles = changedLines.filter(l => !l.startsWith('??')).map(l => l.slice(3));
@@ -671,7 +690,7 @@ async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
       } else if (item.kind === 'informatica-assess') {
         const expected = await prepareInformaticaSandbox(sandboxDir);
         const before = new Set(await listRelativeFiles(sandboxDir));
-        run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, timeoutMs });
+        run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, model, effort, maxAiCredits, timeoutMs });
         const after = await listRelativeFiles(sandboxDir);
         const writtenFiles = after.filter(f => !before.has(f));
         const htmlRel = writtenFiles.find(f => f.endsWith('.html'));
@@ -679,7 +698,7 @@ async function runLiveSuite({ host, caseId, timeoutMs, outDir }) {
         graded = await gradeInformaticaAssess(reportPath, run.stdout, { writtenFiles }, expected);
       } else {
         const expected = await prepareInformaticaSandbox(sandboxDir);
-        run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, timeoutMs });
+        run = await runHostPrompt({ host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, model, effort, maxAiCredits, timeoutMs });
         const after = await listRelativeFiles(sandboxDir);
         const htmlRel = after.find(f => f.includes('migrate') && f.endsWith('.html')) ?? after.find(f => f.endsWith('.html'));
         const reportPath = htmlRel ? path.join(sandboxDir, htmlRel) : path.join(sandboxDir, 'migrate-report.html');
@@ -732,7 +751,7 @@ export async function runLiveEval(opts) {
       try {
         if (item.kind === 'change-review') await prepareChangeReviewSandbox(sandboxDir);
         else await prepareInformaticaSandbox(sandboxDir);
-        const probe = await runHostPrompt({ host: opts.host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, timeoutMs: opts.timeoutMs, dryRun: true });
+        const probe = await runHostPrompt({ host: opts.host, sandboxDir, prompt: item.prompt, autonomy: item.autonomy, model: opts.model, effort: opts.effort, maxAiCredits: opts.maxAiCredits, timeoutMs: opts.timeoutMs, dryRun: true });
         probes.push({ id: item.id, kind: item.kind, command: probe.command, args: probe.args });
       } finally {
         await rm(sandboxDir, { recursive: true, force: true });
@@ -752,7 +771,7 @@ export async function runLiveEval(opts) {
   const outDir = path.join(RAW_DIR, timestamp);
   await mkdir(outDir, { recursive: true });
 
-  let baselineResults = await runLiveSuite({ host: opts.host, caseId: opts.caseId, timeoutMs: opts.timeoutMs, outDir });
+  let baselineResults = await runLiveSuite({ host: opts.host, caseId: opts.caseId, model: opts.model, effort: opts.effort, maxAiCredits: opts.maxAiCredits, timeoutMs: opts.timeoutMs, outDir });
   let aggregated = aggregateFailureSignatures(baselineResults);
   let proposals = buildImprovementProposal(aggregated);
   const iterations = [];
@@ -771,13 +790,13 @@ export async function runLiveEval(opts) {
           if (proposals.length === 0) break;
           const snapDir = path.join(backupDir, `iter-${iter}`);
           await cp(path.join(REPO_ROOT, 'skills', 'sops'), snapDir, { recursive: true });
-          const editPrompt = [
-            'Make one minimal, targeted edit under skills/sops/ only to fix these SOP eval failure signatures:',
-            ...proposals.map(p => `- ${p.signature} (${p.count}x in ${p.cases.join(', ')}) -> ${p.targetFile}: ${p.proposal}`),
-            'Do not edit outside skills/sops/, keep skills self-contained and OS/vendor-neutral, and do not commit.',
-          ].join('\n');
+          // Single-line, quote/percent-free prompt so Windows copilot.cmd shims accept it cleanly.
+          const summary = proposals
+            .map(p => `${p.signature} (${p.count}x in ${p.cases.join(', ')}) -> ${p.targetFile}: ${p.proposal.replace(/["%\r\n]+/g, ' ')}`)
+            .join(' ; ');
+          const editPrompt = `Make one minimal targeted edit under skills/sops/ only to fix these SOP eval failure signatures: ${summary}. Do not edit outside skills/sops/, keep skills self-contained and OS/vendor-neutral, and do not commit.`;
 
-          await runHostPrompt({ host: opts.host, sandboxDir: REPO_ROOT, prompt: editPrompt, autonomy: 'full', timeoutMs: opts.timeoutMs });
+          await runHostPrompt({ host: opts.host, sandboxDir: REPO_ROOT, prompt: editPrompt, autonomy: 'full', model: opts.model, effort: opts.effort, maxAiCredits: opts.maxAiCredits, timeoutMs: opts.timeoutMs });
           const staticGate = runStaticGate();
           if (!staticGate.ok) {
             await rm(path.join(REPO_ROOT, 'skills', 'sops'), { recursive: true, force: true });
@@ -789,7 +808,7 @@ export async function runLiveEval(opts) {
 
           const iterOutDir = path.join(outDir, `iter-${iter}`);
           await mkdir(iterOutDir, { recursive: true });
-          const candidateResults = await runLiveSuite({ host: opts.host, caseId: opts.caseId, timeoutMs: opts.timeoutMs, outDir: iterOutDir });
+          const candidateResults = await runLiveSuite({ host: opts.host, caseId: opts.caseId, model: opts.model, effort: opts.effort, maxAiCredits: opts.maxAiCredits, timeoutMs: opts.timeoutMs, outDir: iterOutDir });
           const gate = evaluateAcceptanceGate(baselineResults, candidateResults);
           if (gate.accepted) {
             baselineResults = candidateResults;

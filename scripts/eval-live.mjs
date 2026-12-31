@@ -9,7 +9,8 @@ import { copyFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from '
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commandAvailable, runHostTrial } from './lib/live-harness.mjs';
+import { commandAvailable, preflightCopilot, runHostTrial } from './lib/live-harness.mjs';
+import { diagnoseRunDirectory } from './lib/eval-diagnose.mjs';
 import {
   SANDBOX_GIT_USER,
   gradeBlastRadius,
@@ -47,7 +48,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SOP_FIXTURES_DIR = path.join(REPO_ROOT, 'verification', 'sops', 'fixtures');
 const LIVE_RAW_DIR = path.join(REPO_ROOT, 'verification', 'live', 'raw');
 
-export const SUITES = Object.freeze(['core', 'sops', 'capabilities', 'v22', 'all']);
+export const SUITES = Object.freeze(['core', 'sops', 'capabilities', 'v22', 'ziggy', 'all']);
 
 // Blinding hygiene: candidate sandboxes use project-shaped directory prefixes
 // and neutral git identities free of eval/test/harness/benchmark signals.
@@ -93,6 +94,9 @@ export function parseLiveArgs(args) {
     pluginRoot: null,
     ablateRef: null,
     comparePath: null,
+    diagnoseDir: null,
+    preflight: false,
+    requireQuota: false,
     dryRun: false,
     help: false,
   };
@@ -100,6 +104,8 @@ export function parseLiveArgs(args) {
     const arg = args[i];
     if (arg === '--help' || arg === '-h') { opts.help = true; continue; }
     if (arg === '--dry-run') { opts.dryRun = true; continue; }
+    if (arg === '--preflight') { opts.preflight = true; continue; }
+    if (arg === '--require-quota') { opts.requireQuota = true; continue; }
     const next = args[i + 1];
     if (arg === '--host') {
       if (!['agy', 'copilot'].includes(next)) throw new Error(`--host must be agy or copilot (got "${next}")`);
@@ -153,9 +159,13 @@ export function parseLiveArgs(args) {
       if (!next || next.startsWith('--')) throw new Error('Missing value for --compare');
       opts.comparePath = next; i++; continue;
     }
+    if (arg === '--diagnose') {
+      if (!next || next.startsWith('--')) throw new Error('Missing value for --diagnose');
+      opts.diagnoseDir = path.resolve(next); i++; continue;
+    }
     throw new Error(`Unknown argument: ${arg}`);
   }
-  if (!opts.help && !opts.host) {
+  if (!opts.help && !opts.diagnoseDir && !opts.host) {
     throw new Error('--host <agy|copilot> is required');
   }
   return opts;
@@ -287,6 +297,7 @@ export function selectCases(opts) {
     return matched;
   }
   if (opts.suite === 'all') return all;
+  if (opts.suite === 'ziggy') return all.filter(c => c.kind !== 'v22-game-playtest');
   return all.filter(c => c.suite === opts.suite);
 }
 
@@ -893,16 +904,21 @@ export async function runLiveHarness(opts) {
 
   await writeFile(path.join(outDir, 'scorecard.json'), JSON.stringify(scorecard, null, 2) + '\n', 'utf8');
   await writeFile(path.join(outDir, 'scorecard.md'), formatLiveScorecard(scorecard), 'utf8');
+  const diag = await diagnoseRunDirectory(outDir);
+  scorecard.diagnosisPath = diag.diagnosisPath;
+  scorecard.proposalsPath = diag.proposalsPath;
+  scorecard.proposalCount = diag.diagnosis.proposals.length;
   return scorecard;
 }
 
 function usageText() {
   return [
     'Usage: node scripts/eval-live.mjs --host <agy|copilot> [options]',
+    '       node scripts/eval-live.mjs --diagnose <run-dir>',
     '',
     'Options:',
-    '  --host <agy|copilot>                  Target CLI host (required)',
-    '  --suite <core|sops|capabilities|v22|all>  Evaluation suite (default: core)',
+    '  --host <agy|copilot>                  Target CLI host (required unless --diagnose)',
+    '  --suite <core|sops|capabilities|v22|ziggy|all>  Evaluation suite (default: core; ziggy = all 14 Ziggy-only cases)',
     '  --case <id>                           Run a single case by id',
     '  --model <name>                        Optional model override passed to host CLI',
     '  --effort <level>                      Optional reasoning effort override',
@@ -913,6 +929,9 @@ function usageText() {
     '  --plugin-root <dir>                   Override plugin checkout root to evaluate',
     '  --ablate-ref <git-ref>                Run paired blinded baseline arm from git ref',
     '  --compare <file>                      Compare results against a prior scorecard.json',
+    '  --preflight                           Verify host CLI, plugin/skill loading, hooks, MCP isolation, and quota',
+    '  --require-quota                       Fail --preflight when host quota is not currently available',
+    '  --diagnose <run-dir>                  Build diagnosis.md & proposals.json from an existing run directory',
     '  --dry-run                             Stage sandboxes and print CLI invocations only',
     '  --help                                Show this help message',
   ].join('\n') + '\n';
@@ -923,6 +942,28 @@ export async function runCli(args, { write = text => process.stdout.write(text) 
   if (opts.help) {
     write(usageText());
     return 0;
+  }
+  if (opts.diagnoseDir) {
+    const diag = await diagnoseRunDirectory(opts.diagnoseDir);
+    write(JSON.stringify(diag, null, 2) + '\n');
+    return 0;
+  }
+  if (opts.preflight) {
+    if (opts.host === 'copilot') {
+      const report = await preflightCopilot({
+        repoRoot: opts.pluginRoot ?? REPO_ROOT,
+        model: opts.model,
+        effort: opts.effort,
+        timeoutMs: Math.min(opts.timeoutMs, 60000),
+      });
+      write(JSON.stringify(report, null, 2) + '\n');
+      const ok = report.infrastructureReady && (!opts.requireQuota || report.quotaStatus === 'ready');
+      return ok ? 0 : 1;
+    }
+    const available = commandAvailable(opts.host);
+    const report = { host: opts.host, infrastructureReady: available, quotaStatus: available ? 'unchecked' : 'unavailable' };
+    write(JSON.stringify(report, null, 2) + '\n');
+    return available ? 0 : 1;
   }
   const summary = await runLiveHarness(opts);
   write(JSON.stringify(summary, null, 2) + '\n');
