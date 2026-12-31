@@ -31,6 +31,13 @@ Never eyeball combat TTK, economy sinks/faucets, RNG drop tables or progression 
 2. Check concrete failure modes: dominant degenerate strategies, unwinnable soft-locks, runaway inflation/starvation, zero-damage floors, or negative-cooldown exploits.
 3. Report key percentiles (min / median / p95 TTK, resource curve, win rate) and exact parameter diffs before editing UI or art.
 
+## Narrative, campaign & pacing laws (when story/quests/trailers apply)
+
+- **Momentum & structure:** Open **In Medias Res** (start late, leave early); link every quest/chapter/trailer beat with **But** (complication) or **Therefore** (consequence)—never *"and then"* lists; teach and pay off in **Rule of Three** (incident -> pattern -> twist/payoff); escalate **Status, Time, Resources, or Identity** each act.
+- **Subtext & restraint:** Prefer **Hitchcock Suspense** (foreshadow threats ahead of time) over cheap surprise; apply the **Iceberg Law** (leave 80% unsaid), **Pixar's 2 + 2 Rule** (show concrete detail, never name feelings), **Chekhov's Gun** (pay off planted setups), **Conservation of Detail** (cut non-tension filler), and the **Peak-End Law** (nail the sharpest turn and final beat).
+
+> **Progressive discovery:** Load [10 Laws of Storytelling](references/storytelling-laws.md) ONLY when designing campaigns, quests, cutscenes, dialogue, environmental storytelling, or game trailers.
+
 ## Constitution checkpoints
 
 - **Article 1 (KISS):** Cut any mechanic that does not serve the core verb.

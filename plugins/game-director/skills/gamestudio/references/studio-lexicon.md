@@ -22,8 +22,8 @@ Private studio vocabulary for `/gamestudio`. Every term maps to an observable ba
 ## 3. Level, Audio & Narrative (`level-designer`, `audio-designer`, `narrative-designer`)
 
 - **Level Grammar:** *Greybox*, *Metrics Gym*, *Golden Path*, *Leading Lines*, *Vista / Weenie* landmark, *Breadcrumbing*, *Valves*, *Loopbacks*, *Sightlines & Choke Points*.
-- **Audio Craft & ElevenLabs:** Layer *Transient* + *Foley* + *Sweetener*; *Anti-Machine-Gun* pitch (`+/-5–10%`) & gain jitter + round-robin takes; explicit buses (`VO`/`SFX`/`UI`/`Music`/`Ambience`) with *Sidechain Ducking* (`-4` to `-6 dB`) and headroom (`-14` to `-16 LUFS`); *Vertical Remix* / *Horizontal Re-Sequencing*. Post-greybox: **ElevenLabs SFX** (3–4 takes) & **TTS / Voice Design** via **1-pilot + spend confirm** on a shared `flow_id`, with procedural fallback when unconnected.
-- **Narrative Craft:** *World Bible*, *Environmental Storytelling*, cooldown-gated *Barks*, crisp *UI Microcopy* (zero lorem/TODO).
+- **Audio Craft & ElevenLabs:** Layer *Whoosh* + *Contact Transient* (hit only) + *Foley/Low Accent*; *Anti-Machine-Gun* pitch (`+/-5–10%`) & gain jitter + round-robin; buses (`VO`/`SFX`/`UI`/`Music`/`Ambience`) with *Sidechain Ducking* (`-4` to `-6 dB`) & `-14` to `-16 LUFS`; *Vertical Remix* / *Horizontal Re-Sequencing*. Post-greybox: **ElevenLabs SFX** & **TTS/Voice** via 1-pilot + spend confirm on one `flow_id` (procedural fallback).
+- **Narrative Craft (10 Laws):** *In Medias Res*, *But/Therefore*, *Chekhov*, *Hitchcock Suspense*, *Iceberg 20/80*, *Escalating Stakes*, *Rule of Three*, *Pixar 2+2*, *Conservation*, *Peak-End* (`game-design` `references/storytelling-laws.md`), *World Bible*, *Environmental Storytelling*, cooldown *Barks*, crisp *Microcopy* (zero lorem/TODO).
 
 ## 4. Anti-Slop Studio Laws
 

@@ -32,7 +32,7 @@ Load matching saved workflows, `zstack-routing` or Game Director skills lazily o
 | When | Load |
 | --- | --- |
 | Designing, building, tuning or reviewing game systems beyond the fast path, or any step cites an Article | `constitution` |
-| Core loop design, 1-page feature GDDs, mechanics specs, data-driven tuning tables or balance math/simulations | `game-design` |
+| Core loop design, 1-page GDDs, mechanics specs, narrative/storytelling laws, tuning tables or balance sims | `game-design` |
 | Game economies (faucets/sinks), progression & loot/pity curves, cohort simulations or player-engagement/flow loops | `game-economy-and-loops` |
 | Real-time frame loops, fixed timesteps, zero-GC hot loops, pooling, seeded RNG, resource disposal or perf budgets | `game-architecture` |
 | Greybox prototyping, controls/game feel, camera/juice, level blockouts, visual/asset parity, trailers or playtest sign-off | `game-feel-and-levels` |

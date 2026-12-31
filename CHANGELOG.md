@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.1 - 2026-12-30
+
+- **Progressive-discovery combat feel & storytelling playbooks for `game-director` and `/gamestudio` (zero entry-point bloat):**
+  - **Tier-2 on-demand reference playbooks (`0` bytes loaded until triggered):**
+    - Adds `plugins/game-director/skills/game-feel-and-levels/references/combat-feel-field-notes.md` (synced to Antigravity and packaged into all Game Director & unified `zstack` archives) covering all **20 Combat Feel Techniques** (Anticipation, Active Frames, Follow-Through, Combat Input Buffer, Cancel Window, Forgiving Hitboxes, Hitstop, Impact Flash, cosmetic-only Squash & Stretch, contact-point Hit Sparks, hitbox-matched Attack Trails, damped Screen Shake, Directional Camera Kick, wall-safe Knockback, Hitstun & Stagger Resistance, 3-layer Layered Hit Audio, Combo Escalation, distinct Enemy Telegraphs, tight Perfect Parry, and rare Finisher Slow Motion) with build rules, anti-mistakes, and a pre-ship combat feel checklist.
+    - Adds `plugins/game-director/skills/game-design/references/storytelling-laws.md` (synced to Antigravity) adapting all **10 Laws of Storytelling** for interactive campaigns, quests, environmental storytelling, barks, and game trailers (*In Medias Res*, *But / Therefore* causal beats, *Chekhov's Gun*, *Hitchcock's Law of Suspense*, *Iceberg Law 20/80*, *Escalating Stakes*, *Rule of Three*, *Earned Emotion / Pixar 2+2*, *Conservation of Detail*, and *Peak-End Law*) with weak-vs-strong contrasts and a 5-point pre-ship checklist.
+  - **Tier-1 lean skill & `/gamestudio` role charter integration (strictly within context budgets):**
+    - Updates `game-feel-and-levels/SKILL.md` (`5,494 / 8,192 B`), `game-design/SKILL.md` (`4,152 / 8,192 B`), and `game-director` routing tables (`SKILL.md`, `game-director.md`, `game-director.agent.md`) with compact combat/storytelling invariants and lazy pointers to the Tier-2 references.
+    - Tightens and enriches private `/gamestudio` seats (`lead-designer.md`, `ux-vfx.md`, `audio-designer.md`, `narrative-designer.md`, `level-designer.md`, and `references/studio-lexicon.md`) with the highest-leverage combat/narrative craft rules while keeping `gamestudio/SKILL.md` untouched (`6,487 / 6,500 B`), every role `<= 2,762 / 2,800 B`, and the entire `skills/gamestudio/` tree at `37,782 / 38,000 B`.
+  - **Tests:** Extends `tests/game-director.test.mjs` to mechanically assert link integrity and Antigravity byte-parity for both progressive-discovery reference files.
+- **Verification (`v2.6.1`):**
+  - `npm run sync:antigravity`, `npm run validate`, `npm test` (`68/68` passing + `agy plugin validate --strict`, 1 POSIX-only skip on Windows), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (`11/11`), `npm run eval:gamestudio -- --mode offline` (`11/11` static audit + `7/7` negative guards), and `npm run package` (5 deterministic ZIPs + `.sha256`).
+
 ## 2.6.0 - 2026-12-30
 
 - **`/gamestudio` & `/game-director` persistence, goal-alignment & quality-over-rough hardening (backed by 7-scenario live `agy` self-improvement -> `95/95`, `8/8` passing):**
