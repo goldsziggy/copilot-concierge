@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Turn a ticket, external reference or learning request into an evidence-backed brief using available integrations. Maintains private user preferences and plain-Markdown repository knowledge within explicit scopes.
+description: Turn a ticket, external reference, multi-file codebase/subsystem walkthrough, or learning request into an evidence-backed brief using available integrations. Maintains private user preferences and plain-Markdown repository knowledge within explicit scopes.
 ---
 
 # Scout

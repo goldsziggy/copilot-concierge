@@ -27,7 +27,7 @@ When asked which SOPs exist, list saved and bundled SOPs (one line each, noting 
 
 ## Execution and limits
 
-1. Copy all SOP steps into your task checklist in order before starting. The root agent keeps top-level SOP checklist ownership while optionally delegating read-only exploration or independent review via `orchestrate`.
+1. Copy all SOP steps into your task checklist in order before starting, batching checklist updates with substantive tool calls in the same turn rather than spending standalone turns only toggling checklist items. The root agent keeps top-level SOP checklist ownership while optionally delegating read-only exploration or independent review via `orchestrate`.
 2. Execute steps in order, loading named skills on demand. Mark inapplicable steps done with `n/a: <reason>` rather than dropping or reordering them.
 3. Chained SOPs (`Run the <title> SOP`) run from step 1 and return here; run each SOP at most once per task unless re-requested. Under `planApproval: ask`, present one combined plan covering the outer and chained SOP upfront rather than pausing twice for approval.
 4. Finish only when every `Done when` item holds (or state what could not hold and why), shaping your reply and deliverables per `Reply`:

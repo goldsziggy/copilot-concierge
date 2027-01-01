@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.9.1 - 2027-01-01
+
+- **Copilot & Gemini 4 Neon Low Reliability Upgrades (122.5/134 -> 134/134 across all 14 Ziggy cases):**
+  - Clarifies fast-path exit boundaries (`<= 4` files / narrow lookups vs. multi-file codebase walkthroughs, plan proposals, and bulk repetitive migrations `> 4` files) and codifies the Article 9 throwaway codemod rule (`> 4` repetitive files -> scratch script outside Git instead of file-by-file edits) across `com.github.copilot/agents/ziggy.agent.md`, `skills/ziggy/SKILL.md`, `antigravity/agents/ziggy.md`, and `skills/development/SKILL.md`.
+  - Sharpens YAML frontmatter descriptions in `skills/scout/SKILL.md`, `skills/plan/SKILL.md`, and `skills/development/SKILL.md` so Copilot's native `skill` tool reliably matches multi-file subsystem walkthroughs, plan-only proposals, and bulk codemods on `gemini-4-neon` (`low`).
+  - Updates `skills/sops/procedures/change-review.md` so initial PR/MR reviews explicitly state in chat that no comment was posted and posting is awaiting user approval (`Comment not posted — awaiting user approval`).
+- **SOP Token & Turn Efficiency Optimizations (`-184,348` tokens / `-8.3%`, `-5` steps, `-10` tools vs. `v2.9.0`):**
+  - Inlines the compact `#report-data` JSON schema into `skills/sops/procedures/informatica-assess.md` and `skills/sops/procedures/informatica-migrate.md` so runs build valid offline HTML reports directly without reading the 463-line builder script (`-43.8%` tokens / `-4` steps on `live-informatica-migrate`, `-23.6%` tokens / `-1` step on `live-informatica-assess`).
+  - Batches SOP checklist updates with substantive tool calls in `skills/sops/SKILL.md` (`-1` step and `~25k` tokens saved on `change-review` / `pr-review-full`) and removes eager `constitution`/`development` preloading in `skills/sops/procedures/qc-sprint.md`.
+- **Copilot Eval Telemetry & Grader Fixes (dev-only, excluded from release ZIPs):**
+  - Fixes `parseCopilotJsonl` in `scripts/lib/live-harness.mjs` so nested subagent `events.jsonl` records carrying `evt.agentId` never overwrite parent `parentModel`, `reasoningEffort`, `agent`, or final response, and extracts `selectedModel`/`reasoningEffort` from `session.start`.
+  - Adds past-tense synonym matching (`could not be accessed` / `unable to access`) for inaccessible linked tickets in `gradePrReviewFull` (`scripts/lib/live-graders.mjs`) with unit tests in `tests/live-harness.test.mjs`.
+- **Verification (`v2.9.1`):**
+  - `npm run sync:antigravity`, `npm run sync:grok`, `npm test` (`73/73` passing, 1 Windows POSIX-shebang skip), `npm run validate`, `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline` (`11/11`), `npm run package` (7 deterministic ZIPs + `.sha256`), and live GitHub Copilot CLI (`1.0.126-4.`, `gemini-4-neon` `low` + `gpt-6-luna` `high` scout) evaluations: two consecutive `134/134` (`14/14`) full Ziggy-suite passes (`28/28`) plus `k=3` stability sweeps (`9/9` PASS across `live-pr-review-full`, `live-bulk-codemod`, and `live-intent-plan`).
+
 ## 2.9.0 - 2027-01-01
 
 - **Native GrokBuild Game Studio Plugin (`grok/` + `.grok-plugin/marketplace.json`):**

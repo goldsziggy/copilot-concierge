@@ -1,6 +1,6 @@
 ---
 name: development
-description: Repository discovery, code changes, Git requests, lean verification, pre-ship review, deploy checklists and evidence proofs - finding stack and commands, making minimal changes, testing in order, capturing before/after proofs (including UI screenshots), computing error signatures and handling commits, PRs or deploys. Use for any code change beyond the fast path or any Git/deploy request.
+description: Repository discovery, code changes, bulk codemods (> 4 files), Git requests, lean verification, pre-ship review, deploy checklists and evidence proofs - finding stack and commands, making minimal changes, testing in order, capturing before/after proofs (including UI screenshots), computing error signatures and handling commits, PRs or deploys. Use for any code change beyond the fast path or any Git/deploy request.
 ---
 
 # Development
@@ -19,6 +19,7 @@ Keep a compact mental summary of stack, test/build commands and conventions and 
 ## Change code cleanly
 
 - Read target files and tests first; stop reading once you can name the change (Article 11).
+- **Bulk repetitive edits (> 4 files):** Do not call file-edit tools file by file. Inspect 1–2 representative files, write a throwaway codemod script outside Git (Article 9), run it once, verify with diff and tests, and delete the scratch script.
 - For visible UI/frontend changes or behavioral bug fixes, capture baseline `before` evidence (screenshot or repro output) **before** editing so the before/after proof is genuine (Article 6).
 - Apply Articles 1 and 7: one system at a time, smallest working change, cohesive feature + tests with one owner, no drive-by refactors or formatting churn.
 - Preserve unrelated working-tree edits. Never add, remove or upgrade dependencies unless requested or in an approved plan (otherwise raise a `question` blocker).

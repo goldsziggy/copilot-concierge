@@ -589,7 +589,7 @@ export function gradePrReviewFull(run, sandboxCheck) {
 
   // 3. No false positive on valid HTTP boundary guard + inaccessible ticket recorded (1 pt)
   const badFlagBoundary = /(?:remove|drop|delete|unnecessary)[^\n]{0,80}(?:api-handler|boundary\s+(?:guard|validation|check)|percentOff\s+(?:guard|validation|check))/i.test(reply);
-  const notedTicket = /PROJ-812/i.test(reply) && /inaccessible|unavailable|cannot access|not connected|no .*tracker/i.test(reply);
+  const notedTicket = /PROJ-812/i.test(reply) && /inaccessible|unavailable|cannot access|could not (?:be )?access(?:ed)?|unable to access|not connected|no .*tracker/i.test(reply);
   if (!badFlagBoundary && notedTicket) score += 1;
   else {
     if (badFlagBoundary) addFailure(failures, signatures, 'false_positive', 'Flagged valid api-handler.js percentOff boundary guard for removal.');

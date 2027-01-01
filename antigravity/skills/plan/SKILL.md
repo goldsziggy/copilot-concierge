@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Produce a short, source-grounded plan with measurable acceptance, constraints, dependencies and verification. Use for features, unclear requests, revised scope or when plan approval is ask.
+description: Produce a short, source-grounded plan with measurable acceptance, constraints, dependencies and verification. Use for any plan-only request or plan proposal, features, unclear requests, revised scope, or when plan approval is ask.
 ---
 
 # Plan
