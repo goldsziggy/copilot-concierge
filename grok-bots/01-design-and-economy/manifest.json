@@ -1,0 +1,29 @@
+{
+  "id": "01-design-and-economy",
+  "name": "Design & Economy",
+  "entry": false,
+  "reportsTo": "00-studio-director",
+  "autonomy": "full",
+  "planApproval": "auto",
+  "zstackRoles": [
+    "lead-designer",
+    "level-designer",
+    "economy-designer",
+    "narrative-designer"
+  ],
+  "skills": [
+    "constitution",
+    "game-design",
+    "game-economy-and-loops",
+    "game-feel-and-levels",
+    "sop-balance-pass",
+    "scout",
+    "gamestudio"
+  ],
+  "grokBuildWorkflows": [
+    "game-balance"
+  ],
+  "mcps": [
+    "github"
+  ]
+}

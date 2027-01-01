@@ -9,6 +9,8 @@ import {
   copyAntigravityPackage,
   copyGameDirectorAntigravityPackage,
   copyGameDirectorPackage,
+  copyGrokBotPackage,
+  copyGrokPluginPackage,
   copyPackage,
   copyZstackAntigravityBundle,
   createZip,
@@ -37,7 +39,9 @@ try {
   const gameDirector = await buildArchive(copyGameDirectorPackage, path.join(destination, `game-director-${version}.zip`), 'game-director');
   const gameDirectorAntigravity = await buildArchive(copyGameDirectorAntigravityPackage, path.join(destination, `game-director-antigravity-${version}.zip`), 'game-director');
   const zstackAntigravity = await buildArchive(copyZstackAntigravityBundle, path.join(destination, `zstack-antigravity-${version}.zip`), 'zstack');
-  console.log(JSON.stringify({ copilot, antigravity, gameDirector, gameDirectorAntigravity, zstackAntigravity }, null, 2));
+  const zstackGrokPlugin = await buildArchive(copyGrokPluginPackage, path.join(destination, `zstack-grok-plugin-${version}.zip`), 'zstack-gamestudio');
+  const zstackGrokBot = await buildArchive(copyGrokBotPackage, path.join(destination, `zstack-grokbot-${version}.zip`), 'grok-bots');
+  console.log(JSON.stringify({ copilot, antigravity, gameDirector, gameDirectorAntigravity, zstackAntigravity, zstackGrokPlugin, zstackGrokBot }, null, 2));
 } catch (error) { console.error(`Packaging failed: ${error.message}`); process.exitCode = 1; }
 finally {
   for (const stage of stages) await rm(stage, { recursive: true, force: true });

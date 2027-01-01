@@ -18,6 +18,8 @@ export const PACKAGE_FILES = [
 ];
 
 export const ANTIGRAVITY_DIR = 'antigravity';
+export const GROK_DIR = 'grok';
+export const GROK_BOTS_DIR = 'grok-bots';
 export const GAME_DIRECTOR_DIR = 'plugins/game-director';
 export const GAME_DIRECTOR_PACKAGE_FILES = [
   'plugin.json', 'com.github.copilot', 'skills',
@@ -95,6 +97,23 @@ export async function copyGameDirectorPackage(source, destination) {
 
 export async function copyGameDirectorAntigravityPackage(source, destination) {
   await copyEntry(path.join(source, GAME_DIRECTOR_DIR, ANTIGRAVITY_DIR), destination);
+}
+
+// Native GrokBuild plugin archive (grok/ + legal files, zero symlinks).
+export async function copyGrokPluginPackage(source, destination) {
+  await copyEntry(path.join(source, GROK_DIR), destination);
+  for (const legal of ['LICENSE', 'NOTICE']) {
+    await copyEntry(path.join(source, legal), path.join(destination, legal));
+  }
+}
+
+// Fresh dedicated GrokBot roster pack: 6 self-contained bot folders (1 Entry Bot + 5 Task Bots),
+// each with its own BOT.md charter, manifest.json, and scoped zstack skills under workflows/.
+export async function copyGrokBotPackage(source, destination) {
+  await copyEntry(path.join(source, GROK_BOTS_DIR), destination);
+  for (const legal of ['LICENSE', 'NOTICE']) {
+    await copyEntry(path.join(source, legal), path.join(destination, legal));
+  }
 }
 
 // Unified Antigravity plugin bundling Ziggy + Game Director with deduplicated core skills

@@ -1,0 +1,34 @@
+{
+  "name": "zstack",
+  "description": "zstack Game Studio & engineering skills for GrokBuild (Constitution, 11 private game-studio roles, 9 craft playbooks, 4 engine adapters, 6 game SOPs, workflows, and verification hooks).",
+  "owner": {
+    "name": "goldsziggy",
+    "email": "goldsziggy@users.noreply.github.com"
+  },
+  "plugins": [
+    {
+      "name": "zstack-gamestudio",
+      "description": "Autonomous Game Studio software factory powered by zstack skills: 11-Article Constitution, 11 private studio role charters, 9 progressive craft playbooks, 4 engine adapters, 6 game SOPs, deterministic workflows, and post-capture verification hooks (pin-free, auto default).",
+      "category": "game-development",
+      "version": "2.9.0",
+      "author": {
+        "name": "goldsziggy"
+      },
+      "homepage": "https://github.com/goldsziggy/zstack",
+      "tags": [
+        "zstack",
+        "gamestudio",
+        "gamedev",
+        "threejs",
+        "phaser",
+        "unity",
+        "unreal",
+        "godot"
+      ],
+      "source": {
+        "type": "local",
+        "path": "./grok"
+      }
+    }
+  ]
+}

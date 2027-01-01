@@ -1,0 +1,32 @@
+{
+  "id": "02-gameplay-engineer",
+  "name": "Gameplay Engineer",
+  "entry": false,
+  "reportsTo": "00-studio-director",
+  "autonomy": "full",
+  "planApproval": "auto",
+  "zstackRoles": [
+    "tech-architect"
+  ],
+  "skills": [
+    "constitution",
+    "development",
+    "debugging",
+    "game-architecture",
+    "engine-threejs",
+    "engine-unity",
+    "engine-unreal",
+    "engine-godot",
+    "sop-vertical-slice",
+    "sop-perf-audit",
+    "gamestudio"
+  ],
+  "grokBuildWorkflows": [
+    "game-factory"
+  ],
+  "mcps": [
+    "github",
+    "godot",
+    "unreal-mcp"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "00-studio-director",
+  "name": "Studio Director",
+  "entry": true,
+  "autonomy": "full",
+  "planApproval": "auto",
+  "pilotApproval": "auto",
+  "zstackRoles": [
+    "coordinator"
+  ],
+  "delegatesTo": [
+    "01-design-and-economy",
+    "02-gameplay-engineer",
+    "03-art-ux-vfx",
+    "04-audio-voice",
+    "05-playtester-qa"
+  ],
+  "skills": [
+    "gamestudio",
+    "game-director",
+    "constitution",
+    "sop-feature-factory",
+    "sop-vertical-slice",
+    "plan",
+    "scout",
+    "escalate",
+    "orchestrate",
+    "sops"
+  ],
+  "grokBuildWorkflows": [
+    "game-factory"
+  ],
+  "mcps": [
+    "github"
+  ]
+}

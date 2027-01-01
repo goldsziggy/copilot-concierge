@@ -83,6 +83,14 @@ if (isEntrypoint(import.meta.url)) {
         throw new Error('plugins/game-director/antigravity/plugin.json must declare name game-director and match package.json version');
       }
     }
+    const grokManifestPath = path.join(root, 'grok/plugin.json');
+    const hasGrok = await exists(grokManifestPath);
+    if (hasGrok) {
+      const grok = JSON.parse(await readFile(grokManifestPath, 'utf8'));
+      if (grok.name !== 'zstack-gamestudio' || grok.version !== pkg.version) {
+        throw new Error('grok/plugin.json must declare name zstack-gamestudio and match package.json version');
+      }
+    }
     const commit = git('rev-parse', '--verify', `refs/tags/${tag}^{commit}`);
     if (commit !== git('rev-parse', '--verify', 'HEAD')) throw new Error('Release tag does not point to the checked-out commit');
     if (git('status', '--porcelain', '--untracked-files=normal')) throw new Error('Release source must be clean, including nonignored untracked files');
@@ -92,11 +100,15 @@ if (isEntrypoint(import.meta.url)) {
     const gameDirectorArchive = `dist/game-director-${pkg.version}.zip`;
     const gameDirectorAntigravityArchive = `dist/game-director-antigravity-${pkg.version}.zip`;
     const zstackAntigravityArchive = `dist/zstack-antigravity-${pkg.version}.zip`;
+    const grokPluginArchive = `dist/zstack-grok-plugin-${pkg.version}.zip`;
+    const grokBotArchive = `dist/zstack-grokbot-${pkg.version}.zip`;
     let sha256;
     let antigravitySha256;
     let gameDirectorSha256;
     let gameDirectorAntigravitySha256;
     let zstackAntigravitySha256;
+    let grokPluginSha256;
+    let grokBotSha256;
     if (artifacts) {
       sha256 = await verifyArchiveChecksum(root, archive);
       antigravitySha256 = await verifyArchiveChecksum(root, antigravityArchive);
@@ -104,6 +116,10 @@ if (isEntrypoint(import.meta.url)) {
         gameDirectorSha256 = await verifyArchiveChecksum(root, gameDirectorArchive);
         gameDirectorAntigravitySha256 = await verifyArchiveChecksum(root, gameDirectorAntigravityArchive);
         zstackAntigravitySha256 = await verifyArchiveChecksum(root, zstackAntigravityArchive);
+      }
+      if (hasGrok) {
+        grokPluginSha256 = await verifyArchiveChecksum(root, grokPluginArchive);
+        grokBotSha256 = await verifyArchiveChecksum(root, grokBotArchive);
       }
     }
     console.log(JSON.stringify({
@@ -113,7 +129,13 @@ if (isEntrypoint(import.meta.url)) {
       archive,
       antigravityArchive,
       ...(hasGameDirector && { gameDirectorArchive, gameDirectorAntigravityArchive, zstackAntigravityArchive }),
-      ...(sha256 && { sha256, antigravitySha256, ...(gameDirectorSha256 && { gameDirectorSha256, gameDirectorAntigravitySha256, zstackAntigravitySha256 }) }),
+      ...(hasGrok && { grokPluginArchive, grokBotArchive }),
+      ...(sha256 && {
+        sha256,
+        antigravitySha256,
+        ...(gameDirectorSha256 && { gameDirectorSha256, gameDirectorAntigravitySha256, zstackAntigravitySha256 }),
+        ...(grokPluginSha256 && { grokPluginSha256, grokBotSha256 }),
+      }),
     }, null, 2));
   } catch (error) {
     console.error(`Release check failed: ${error.message}`);
