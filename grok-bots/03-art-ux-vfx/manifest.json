@@ -1,0 +1,31 @@
+{
+  "id": "03-art-ux-vfx",
+  "name": "Art, UX & VFX",
+  "entry": false,
+  "reportsTo": "00-studio-director",
+  "autonomy": "full",
+  "planApproval": "auto",
+  "pilotApproval": "auto",
+  "zstackRoles": [
+    "art-director",
+    "ux-vfx",
+    "modeler-3d",
+    "sprite-artist-2d"
+  ],
+  "skills": [
+    "constitution",
+    "development",
+    "game-feel-and-levels",
+    "sop-reference-study",
+    "gamestudio"
+  ],
+  "grokBuildWorkflows": [
+    "game-asset-pilot"
+  ],
+  "mcps": [
+    "github",
+    "tripo3d",
+    "blender",
+    "openscad"
+  ]
+}

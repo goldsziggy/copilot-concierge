@@ -4,7 +4,7 @@ import { access, mkdir, readFile, readdir, lstat, writeFile } from 'node:fs/prom
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
-import { ANTIGRAVITY_DIR, GAME_DIRECTOR_DIR, PACKAGE_FILES } from './lib/package.mjs';
+import { ANTIGRAVITY_DIR, GAME_DIRECTOR_DIR, GROK_BOTS_DIR, GROK_DIR, PACKAGE_FILES } from './lib/package.mjs';
 import { DEFAULTS } from './lib/config.mjs';
 import { ARTICLE_COUNT, BUNDLED_SOPS, frontmatter, sopChainProblems, sopChainTargets, sopProblems, yamlList } from './check-custom.mjs';
 import {
@@ -15,6 +15,7 @@ import {
   GAMESTUDIO_REFS,
   GAMESTUDIO_ROLES,
 } from './sync-antigravity.mjs';
+import { compareSharedGrok, GROK_BOTS, GROK_MARKETPLACE_FILE, GROK_WORKFLOWS } from './sync-grok.mjs';
 
 export { yamlList };
 
@@ -335,16 +336,20 @@ export async function validateAntigravity(root, copilotManifest, copilotSkills) 
   return { errors, skills: shippedSkills.length, agents, files: files.length };
 }
 
-async function validateGameStudioSkill(skillDir, skillBody, label, fail) {
+async function validateGameStudioSkill(skillDir, skillBody, label, fail, { requireSwarmAndHelium = true } = {}) {
   if (!skillBody) {
     fail(`${label}: Missing skill-based entry point ${label}/SKILL.md`);
     return;
   }
-  if (!/swarm\(action:\s*["']/.test(skillBody)) {
-    fail(`${label}/SKILL.md: must explicitly instruct swarm tool usage`);
-  }
-  if (!/playtester/i.test(skillBody) || !/Gemini Helium/i.test(skillBody)) {
-    fail(`${label}/SKILL.md: must pin playtester to Gemini Helium`);
+  if (requireSwarmAndHelium) {
+    if (!/swarm\(action:\s*["']/.test(skillBody)) {
+      fail(`${label}/SKILL.md: must explicitly instruct swarm tool usage`);
+    }
+    if (!/playtester/i.test(skillBody) || !/Gemini Helium/i.test(skillBody)) {
+      fail(`${label}/SKILL.md: must pin playtester to Gemini Helium`);
+    }
+  } else if (!/playtester/i.test(skillBody)) {
+    fail(`${label}/SKILL.md: must include playtester seat`);
   }
 
   for (const [subDirName, expectedNames] of [['roles', GAMESTUDIO_ROLES], ['references', GAMESTUDIO_REFS]]) {
@@ -626,6 +631,251 @@ export async function validateGameDirector(root, copilotManifest, copilotSkills)
   };
 }
 
+const GROK_FORBIDDEN_RE = /\b(?:Gemini\s+(?:Carbon|Neon|Helium)|Carbon\s*->\s*Neon|Helium-QA|Helium\s+(?:QA|Playtest|frames)|harbinger-dev|DevControl|Harbinger\s+Ops)\b/i;
+
+function validateGrokWorkflowSource(text, expectedName, relative, fail) {
+  const normalized = text.replace(/\r\n/g, '\n');
+  if (!normalized.startsWith('/**\n')) {
+    fail(`${relative}: daemon workflow must start on line 1 with /**`);
+    return;
+  }
+  const end = normalized.indexOf('\n */\n');
+  if (end < 0) {
+    fail(`${relative}: daemon workflow missing closing */ frontmatter comment`);
+    return;
+  }
+  const commentLines = normalized.slice(4, end).split('\n').map(line => {
+    if (!line.startsWith(' *')) fail(`${relative}: frontmatter line must start with " *"`);
+    return line.replace(/^ \*\s?/, '');
+  });
+  const delimIdx = commentLines.reduce((acc, line, i) => (line.trim() === '---' ? [...acc, i] : acc), []);
+  if (delimIdx.length < 2) {
+    fail(`${relative}: daemon workflow frontmatter must wrap keys between --- lines`);
+    return;
+  }
+  const kvLines = commentLines.slice(delimIdx[0] + 1, delimIdx[1]);
+  let wfName = null;
+  let hasDesc = false;
+  const phases = new Set();
+  for (const line of kvLines) {
+    if (!line.trim()) continue;
+    const match = line.match(/^([a-z_]+):\s*(.+)$/);
+    if (!match) { fail(`${relative}: invalid frontmatter line "${line}"`); continue; }
+    const [, key, value] = match;
+    if (!['name', 'description', 'when_to_use', 'phase'].includes(key)) {
+      fail(`${relative}: unsupported workflow frontmatter key "${key}"`);
+    }
+    if (value.includes('*/')) fail(`${relative}: frontmatter value must not contain */`);
+    if (key === 'name') wfName = value.trim();
+    if (key === 'description') hasDesc = value.trim().length > 0 && Buffer.byteLength(value.trim()) <= 1024;
+    if (key === 'phase') {
+      const title = value.split('--')[0].trim();
+      if (phases.has(title)) fail(`${relative}: duplicate phase title "${title}"`);
+      phases.add(title);
+    }
+  }
+  if (wfName !== expectedName) fail(`${relative}: frontmatter name "${wfName}" must match filename "${expectedName}"`);
+  if (!hasDesc) fail(`${relative}: valid description required (<= 1024 bytes)`);
+  if (!/export\s+default\s+async\s+function\b/.test(normalized)) {
+    fail(`${relative}: daemon workflow must export a default async function`);
+  }
+}
+
+export async function validateGrok(root, copilotManifest) {
+  const errors = [];
+  const fail = message => errors.push(message);
+  const grokRoot = path.join(root, GROK_DIR);
+
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(path.join(grokRoot, 'plugin.json'), 'utf8'));
+  } catch (error) {
+    fail(`${GROK_DIR}/plugin.json: ${error.message}`);
+    return { errors, skills: 0, agents: 0, workflows: 0 };
+  }
+  if (manifest.name !== 'zstack-gamestudio') fail(`${GROK_DIR}/plugin.json: expected name "zstack-gamestudio"`);
+  if (manifest.version !== copilotManifest.version) {
+    fail(`${GROK_DIR}/plugin.json: version ${manifest.version} differs from plugin.json ${copilotManifest.version}`);
+  }
+
+  try {
+    const market = JSON.parse(await readFile(path.join(root, GROK_MARKETPLACE_FILE), 'utf8'));
+    const entry = Array.isArray(market.plugins) ? market.plugins.find(p => p.name === 'zstack-gamestudio') : null;
+    if (!entry) fail(`${GROK_MARKETPLACE_FILE}: missing zstack-gamestudio plugin entry`);
+    else {
+      if (entry.version !== copilotManifest.version) fail(`${GROK_MARKETPLACE_FILE}: version ${entry.version} differs from ${copilotManifest.version}`);
+      if (entry.source?.path !== './grok') fail(`${GROK_MARKETPLACE_FILE}: source.path must be "./grok"`);
+    }
+  } catch (error) {
+    fail(`${GROK_MARKETPLACE_FILE}: ${error.message}`);
+  }
+
+  for (const problem of await compareSharedGrok(root)) fail(problem);
+
+  let allFiles = [];
+  try { allFiles = await filesUnder(grokRoot, fail); }
+  catch (error) { fail(`${GROK_DIR}: ${error.message}`); return { errors, skills: 0, agents: 0, workflows: 0 }; }
+
+  const entrySkillSet = new Set(GAME_DIRECTOR_ENTRY_SKILLS);
+  const expectedSkills = [...new Set([...CORE_SKILLS, ...GAME_DIRECTOR_SKILLS])].sort();
+  const operationalSkills = expectedSkills.filter(name => !entrySkillSet.has(name));
+
+  const shippedSkills = [];
+  const skillBodies = {};
+  let agents = 0;
+  let agentBody = null;
+  let workflows = 0;
+
+  for (const file of allFiles) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const grokRel = path.relative(grokRoot, file).split(path.sep).join('/');
+
+    if (file.endsWith('.md')) {
+      const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+      if (/\[TODO:|INSERT_(?:NAME|DESCRIPTION)|REPLACE_ME/.test(text)) fail(`${relative}: unfinished scaffold`);
+      if (GROK_FORBIDDEN_RE.test(text)) fail(`${relative}: must remain pin-free and free of deprecated external gateways`);
+
+      if (path.basename(file) === 'SKILL.md' && grokRel.startsWith('skills/')) {
+        const parsed = frontmatter(text);
+        if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+        for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+        const { name, description } = parsed.fields;
+        if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 64) fail(`${relative}: invalid skill name`);
+        if (name !== path.basename(path.dirname(file))) fail(`${relative}: directory/name mismatch`);
+        if (!description || description.length < 20 || description.length > 1024) fail(`${relative}: invalid description length`);
+        if (/\]\((?:\.\.\/|\/)/.test(text)) fail(`${relative}: shipped skill must stay self-contained`);
+        if (/\b(?:Windows|PowerShell|NTFS|Jira)\b/i.test(text)) fail(`${relative}: shipped skill must stay OS/vendor-neutral`);
+        const skillBytes = Buffer.byteLength(text);
+        if (skillBytes > SKILL_MAX_BYTES) fail(`${relative}: shipped skill exceeds ${SKILL_MAX_BYTES} bytes (${skillBytes} B)`);
+        if (name.startsWith('sop-')) {
+          for (const problem of sopProblems(text)) fail(`${relative}: ${problem}`);
+        }
+        shippedSkills.push(name);
+        skillBodies[name] = text;
+      }
+
+      if (grokRel.startsWith('agents/') && grokRel.endsWith('.md')) {
+        agents++;
+        const parsed = frontmatter(text);
+        if (!parsed) { fail(`${relative}: Missing frontmatter`); continue; }
+        for (const problem of parsed.problems) fail(`${relative}: ${problem}`);
+        const { name, description } = parsed.fields;
+        if (!name || !description) fail(`${relative}: Missing required frontmatter fields`);
+        if (Object.hasOwn(parsed.fields, 'model')) fail(`${relative}: Grok agent must not pin a model`);
+        if (name === 'game-director') {
+          agentBody = text;
+          if (path.basename(file) !== 'game-director.md') fail(`${relative}: agent filename must be game-director.md`);
+          if (Buffer.byteLength(text) >= 16000) fail(`${relative}: agent must stay under 16 KB`);
+        } else {
+          fail(`${relative}: Grok plugin ships one agent, game-director`);
+        }
+      }
+
+      await validateMarkdownLinks(file, text, relative, fail);
+    }
+
+    if (grokRel.startsWith('workflows/') && grokRel.endsWith('.js')) {
+      workflows++;
+      const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+      if (GROK_FORBIDDEN_RE.test(text)) fail(`${relative}: workflow must remain pin-free and free of deprecated external gateways`);
+      validateGrokWorkflowSource(text, path.basename(file, '.js'), relative, fail);
+    }
+  }
+
+  if (agents !== 1) fail(`${GROK_DIR}: Expected 1 agent; found ${agents}`);
+  if ([...shippedSkills].sort().join() !== expectedSkills.join()) {
+    fail(`${GROK_DIR}: shipped skills (${[...shippedSkills].sort().join(', ')}) differ from expected (${expectedSkills.join(', ')})`);
+  }
+  if (agentBody) {
+    const listed = [...new Set(tableSkills(agentBody))].sort();
+    if (listed.join() !== operationalSkills.join()) {
+      fail(`${GROK_DIR}/agents/game-director.md: skill table (${listed.join(', ')}) differs from operational skills (${operationalSkills.join(', ')})`);
+    }
+  }
+  await validateGameStudioSkill(
+    path.join(grokRoot, 'skills', 'gamestudio'),
+    skillBodies.gamestudio,
+    `${GROK_DIR}/skills/gamestudio`,
+    fail,
+    { requireSwarmAndHelium: false },
+  );
+
+  // Verify expected daemon workflows exist.
+  for (const wf of GROK_WORKFLOWS) {
+    if (!await exists(path.join(grokRoot, 'workflows', `${wf}.js`))) {
+      fail(`${GROK_DIR}/workflows/${wf}.js: missing expected GrokBuild workflow`);
+    }
+  }
+
+  // Validate GrokBuild hooks.json & pure-Node hook script.
+  const hooksJsonPath = path.join(grokRoot, 'hooks', 'hooks.json');
+  try {
+    const parsedHooks = JSON.parse(await readFile(hooksJsonPath, 'utf8'));
+    if (!parsedHooks?.hooks || typeof parsedHooks.hooks !== 'object') {
+      fail(`${GROK_DIR}/hooks/hooks.json: missing top-level "hooks" object`);
+    } else {
+      for (const ev of ['PreToolUse', 'PostToolUse', 'Stop']) {
+        if (!Array.isArray(parsedHooks.hooks[ev]) || !parsedHooks.hooks[ev].length) {
+          fail(`${GROK_DIR}/hooks/hooks.json: missing "${ev}" hook array`);
+        }
+      }
+    }
+  } catch (error) {
+    fail(`${GROK_DIR}/hooks/hooks.json: ${error.message}`);
+  }
+  const hookScriptPath = path.join(grokRoot, 'hooks', 'zstack-grok-hook.mjs');
+  if (!await exists(hookScriptPath)) {
+    fail(`${GROK_DIR}/hooks/zstack-grok-hook.mjs: missing hook script`);
+  }
+
+  let bots = 0;
+  const botsRoot = path.join(root, GROK_BOTS_DIR);
+  if (await exists(botsRoot)) {
+    let entryCount = 0;
+    const coveredRoles = new Set();
+    const botFiles = await filesUnder(botsRoot, fail);
+    for (const file of botFiles) {
+      if (!file.endsWith('.md')) continue;
+      const rel = path.relative(root, file).split(path.sep).join('/');
+      const text = (await readFile(file, 'utf8')).replace(/\r\n/g, '\n');
+      if (GROK_FORBIDDEN_RE.test(text)) fail(`${rel}: must remain pin-free and free of deprecated external gateways`);
+    }
+    for (const botId of GROK_BOTS) {
+      const botDir = path.join(botsRoot, botId);
+      const botDoc = path.join(botDir, 'BOT.md');
+      const botManifestPath = path.join(botDir, 'manifest.json');
+      if (!await exists(botDoc)) { fail(`${GROK_BOTS_DIR}/${botId}/BOT.md: missing`); continue; }
+      let bm;
+      try { bm = JSON.parse(await readFile(botManifestPath, 'utf8')); }
+      catch (error) { fail(`${GROK_BOTS_DIR}/${botId}/manifest.json: ${error.message}`); continue; }
+      bots++;
+      if (bm.id !== botId) fail(`${GROK_BOTS_DIR}/${botId}/manifest.json: id "${bm.id}" must match directory "${botId}"`);
+      if (bm.entry === true) {
+        entryCount++;
+        if (botId !== '00-studio-director') fail(`${GROK_BOTS_DIR}/${botId}: only 00-studio-director may be entry: true`);
+      } else if (bm.reportsTo !== '00-studio-director') {
+        fail(`${GROK_BOTS_DIR}/${botId}/manifest.json: task bots must set reportsTo: "00-studio-director"`);
+      }
+      if (botId === '05-playtester-qa' && bm.readOnlySource !== true) {
+        fail(`${GROK_BOTS_DIR}/${botId}/manifest.json: playtester bot must set readOnlySource: true`);
+      }
+      for (const role of bm.zstackRoles || []) {
+        if (role !== 'coordinator') coveredRoles.add(role);
+      }
+      if (!Array.isArray(bm.skills) || !bm.skills.length) {
+        fail(`${GROK_BOTS_DIR}/${botId}/manifest.json: must list scoped zstack skills`);
+      }
+    }
+    if (entryCount !== 1) fail(`${GROK_BOTS_DIR}: expected exactly 1 entry bot; found ${entryCount}`);
+    const missingRoles = GAMESTUDIO_ROLES.filter(r => !coveredRoles.has(r));
+    if (missingRoles.length) {
+      fail(`${GROK_BOTS_DIR}: task bot roster missing zstack role(s): ${missingRoles.join(', ')}`);
+    }
+  }
+
+  return { errors, skills: shippedSkills.length, agents, workflows, bots };
+}
+
 export async function validateRoot(root) {
   const errors = [];
   const fail = message => errors.push(message);
@@ -775,7 +1025,13 @@ export async function validateRoot(root) {
     errors.push(...gameDirector.errors);
   }
 
-  return { errors, skills: shippedSkills.length, agents, files: files.length, antigravity, gameDirector };
+  let grok = null;
+  if (await exists(path.join(root, GROK_DIR))) {
+    grok = await validateGrok(root, manifest);
+    errors.push(...grok.errors);
+  }
+
+  return { errors, skills: shippedSkills.length, agents, files: files.length, antigravity, gameDirector, grok };
 }
 
 function isEntrypoint(url, argv1 = process.argv[1]) {
@@ -806,7 +1062,10 @@ if (isEntrypoint(import.meta.url)) {
       const gdSummary = result.gameDirector
         ? ` (+ Game Director: ${result.gameDirector.skills} skills, ${result.gameDirector.agents} agent)`
         : '';
-      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files${agySummary}${gdSummary}. These are static checks, not runtime acceptance.`);
+      const grokSummary = result.grok
+        ? ` (+ Grok: ${result.grok.skills} skills, ${result.grok.agents} agent, ${result.grok.workflows} workflows${result.grok.bots ? `, ${result.grok.bots} bots` : ''})`
+        : '';
+      console.log(`Package checks passed: ${result.skills} skills, ${result.agents} agents, ${result.files} files${agySummary}${gdSummary}${grokSummary}. These are static checks, not runtime acceptance.`);
     }
   } catch (error) {
     console.error(error.message);

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.9.0 - 2027-01-01
+
+- **Native GrokBuild Game Studio Plugin (`grok/` + `.grok-plugin/marketplace.json`):**
+  - Ships `zstack-gamestudio` as a standalone, pin-free GrokBuild plugin (`grok/plugin.json`, `grok/agents/game-director.md`, `mcpInheritance: all`, honoring zstack's 1-agent-per-plugin invariant) with **`auto` defaults** (`autonomy: full`, `planApproval: auto`, `pilot_approval: auto`) and zero vendor/model pins.
+  - Syncs **26 skills** (`8` core + `15` game skills deterministically de-pinned from `skills/` and `plugins/game-director/skills/` via `npm run sync:grok` plus `3` Grok-adapted skills: `gamestudio`, `orchestrate`, `skill-builder`, along with adapted `roles/playtester.md` and `references/factory-modes.md`).
+  - Adds pure-Node fail-open GrokBuild lifecycle hooks (`grok/hooks/hooks.json`, `grok/hooks/zstack-grok-hook.mjs`) enforcing secret-read protection, binary engine-asset guards, and post-capture `Stop` visual verification checks.
+  - Adds **4 deterministic GrokBuild daemon workflows** (`grok/workflows/game-factory.js`, `game-playtest.js`, `game-asset-pilot.js`, `game-balance.js`) with optional `~/.grok/workflows/` installation (`npm run sync:grok -- --install-workflows`).
+- **Fresh 6-Bot GrokBot Game Studio Software Factory Roster (`grok-bots/`):**
+  - Ships a standalone, self-contained 6-bot roster (`00-studio-director` Entry Bot + `01-design-and-economy`, `02-gameplay-engineer`, `03-art-ux-vfx`, `04-audio-voice`, and read-only `05-playtester-qa` Task Bots), each with a copy-paste charter (`BOT.md`), machine-readable `manifest.json`, and byte-synced scoped `zstack` skills under `workflows/`.
+  - Encodes empirically verified Grok Bot desktop orchestration patterns: explicit `ALWAYS load and follow...` skill triggers, pre-authorized multi-teammate `SendToAgent` fan-out (overriding single-teammate throttles and closing solo-build loopholes), shared Bot computer workspace handoffs (`/workspace/gamestudio/<game-slug>` + `<slug>-studio/{design,art,audio}.md`), and local dev-server read-only QA gating (never blocking on disabled web-app publishing).
+- **Validation, Tests & Deterministic Packaging (`scripts/sync-grok.mjs`, `scripts/validate.mjs`, `scripts/lib/package.mjs`, `scripts/release-check.mjs`, `tests/grok.test.mjs`):**
+  - Extends `npm run validate` with `validateGrok` enforcing 1 pin-free agent, 26 skills, 4 valid daemon workflows, hooks, 6 bots covering all 11 `/gamestudio` roles, read-only `05-playtester-qa`, zero model pins, and zero skill drift.
+  - Extends `npm run package`, `scripts/release-check.mjs`, `.github/workflows/ci.yml`, and `.github/workflows/release.yml` to build, checksum, and ship deterministic `dist/zstack-grok-plugin-2.9.0.zip` and `dist/zstack-grokbot-2.9.0.zip` release archives alongside the 5 Copilot & Antigravity bundles.
+- **Verification (`v2.9.0`):**
+  - `npm run sync:antigravity`, `npm run sync:grok`, `npm run validate`, `npm test` (`73/73` passing, 1 Windows POSIX-shebang skip), `npm run check:custom -- examples/custom`, `npm run eval:sops -- --mode offline`, `npm run eval:gamestudio -- --mode offline`, `npm run package` (7 deterministic ZIPs + `.sha256`), native `grok plugin validate` + live `grok --agent zstack-gamestudio:game-director` read-only audit on `glyphkin`, and live 6-bot `SendToAgent` Grok Bot orchestration on `Midnight Burst`.
+
 ## 2.8.0 - 2026-12-31
 
 - **GitHub Copilot plugin hook fix & Ziggy model defaults:**

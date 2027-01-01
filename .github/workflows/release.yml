@@ -65,6 +65,8 @@ jobs:
           gd_archive="dist/game-director-${RELEASE_TAG#v}.zip"
           gd_agy_archive="dist/game-director-antigravity-${RELEASE_TAG#v}.zip"
           zstack_agy_archive="dist/zstack-antigravity-${RELEASE_TAG#v}.zip"
+          grok_plugin_archive="dist/zstack-grok-plugin-${RELEASE_TAG#v}.zip"
+          grok_bot_archive="dist/zstack-grokbot-${RELEASE_TAG#v}.zip"
           notes_file="${RUNNER_TEMP:-/tmp}/release-notes-${RELEASE_TAG#v}.md"
           node -e '
             const fs = require("node:fs");
@@ -83,4 +85,4 @@ jobs:
           if [[ "$version_without_build" == *-* ]]; then
             options+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" "$agy_archive" "$agy_archive.sha256" "$gd_archive" "$gd_archive.sha256" "$gd_agy_archive" "$gd_agy_archive.sha256" "$zstack_agy_archive" "$zstack_agy_archive.sha256" "${options[@]}"
+          gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" "$agy_archive" "$agy_archive.sha256" "$gd_archive" "$gd_archive.sha256" "$gd_agy_archive" "$gd_agy_archive.sha256" "$zstack_agy_archive" "$zstack_agy_archive.sha256" "$grok_plugin_archive" "$grok_plugin_archive.sha256" "$grok_bot_archive" "$grok_bot_archive.sha256" "${options[@]}"

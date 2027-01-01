@@ -1,0 +1,25 @@
+{
+  "id": "04-audio-voice",
+  "name": "Audio & Voice",
+  "entry": false,
+  "reportsTo": "00-studio-director",
+  "autonomy": "full",
+  "planApproval": "auto",
+  "pilotApproval": "auto",
+  "zstackRoles": [
+    "audio-designer"
+  ],
+  "skills": [
+    "constitution",
+    "development",
+    "game-feel-and-levels",
+    "gamestudio"
+  ],
+  "grokBuildWorkflows": [
+    "game-asset-pilot"
+  ],
+  "mcps": [
+    "github",
+    "elevenlabs"
+  ]
+}

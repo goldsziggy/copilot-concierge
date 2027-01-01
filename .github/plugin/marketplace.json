@@ -10,7 +10,7 @@
     {
       "name": "ziggy",
       "source": "./",
-      "version": "2.8.0",
+      "version": "2.9.0",
       "description": "Ziggy (zstack): plan, challenge and execute work with one native agent, task-specific skills and proof-backed summaries.",
       "repository": "https://github.com/goldsziggy/zstack",
       "strict": true
@@ -18,7 +18,7 @@
     {
       "name": "game-director",
       "source": "./plugins/game-director",
-      "version": "2.8.0",
+      "version": "2.9.0",
       "description": "Game Director & Game Studio (/gamestudio) for zstack: design, architect, build, swarm-orchestrate and Helium-playtest games across Three.js, Unity, Unreal and Godot using zstack's Constitution and proof-backed workflows.",
       "repository": "https://github.com/goldsziggy/zstack",
       "strict": true

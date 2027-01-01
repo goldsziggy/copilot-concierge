@@ -41,5 +41,9 @@ jobs:
             dist/game-director-*.zip.sha256
             dist/zstack-antigravity-*.zip
             dist/zstack-antigravity-*.zip.sha256
+            dist/zstack-grok-plugin-*.zip
+            dist/zstack-grok-plugin-*.zip.sha256
+            dist/zstack-grokbot-*.zip
+            dist/zstack-grokbot-*.zip.sha256
           if-no-files-found: error
           retention-days: 14

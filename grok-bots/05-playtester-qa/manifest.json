@@ -1,0 +1,29 @@
+{
+  "id": "05-playtester-qa",
+  "name": "Playtester QA",
+  "entry": false,
+  "readOnlySource": true,
+  "reportsTo": "00-studio-director",
+  "autonomy": "full",
+  "zstackRoles": [
+    "playtester"
+  ],
+  "skills": [
+    "constitution",
+    "review",
+    "debugging",
+    "sop-playtest",
+    "engine-threejs",
+    "engine-unity",
+    "engine-unreal",
+    "engine-godot",
+    "gamestudio"
+  ],
+  "grokBuildWorkflows": [
+    "game-playtest"
+  ],
+  "mcps": [
+    "github",
+    "rea"
+  ]
+}

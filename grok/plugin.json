@@ -1,0 +1,22 @@
+{
+  "name": "zstack-gamestudio",
+  "version": "2.9.0",
+  "description": "Autonomous Game Studio software factory powered by zstack skills: 11-Article Constitution, 11 private studio role charters, 9 progressive craft playbooks, 4 engine adapters, 6 game SOPs, deterministic workflows, and post-capture verification hooks (pin-free, auto default).",
+  "author": {
+    "name": "goldsziggy"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/goldsziggy/zstack",
+  "repository": "https://github.com/goldsziggy/zstack",
+  "keywords": [
+    "zstack",
+    "gamestudio",
+    "game-director",
+    "gamedev",
+    "threejs",
+    "phaser",
+    "unity",
+    "unreal",
+    "godot"
+  ]
+}

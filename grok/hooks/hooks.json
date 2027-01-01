@@ -1,0 +1,42 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${GROK_PLUGIN_ROOT}/hooks/zstack-grok-hook.mjs"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${GROK_PLUGIN_ROOT}/hooks/zstack-grok-hook.mjs"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${GROK_PLUGIN_ROOT}/hooks/zstack-grok-hook.mjs"],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
