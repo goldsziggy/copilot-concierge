@@ -91,13 +91,17 @@ function filesForCaseAndSignature(caseId, signature) {
     ];
   }
   if (/qc-sprint/i.test(id)) return ['skills/sops/procedures/qc-sprint.md', 'skills/sops/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
-  if (/change-review|pr-review/i.test(id)) return ['skills/sops/procedures/change-review.md', 'skills/sops/SKILL.md'];
+  if (/change-review|pr-review|multiturn-drift/i.test(id)) return ['skills/sops/procedures/change-review.md', 'skills/sops/SKILL.md'];
   if (/informatica-assess/i.test(id)) return ['skills/sops/procedures/informatica-assess.md', 'skills/sops/SKILL.md'];
   if (/informatica-migrate/i.test(id)) return ['skills/sops/procedures/informatica-migrate.md', 'skills/sops/SKILL.md'];
   if (/verify-skill/i.test(id)) return ['skills/skill-builder/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
   if (/blast-radius|plan-review/i.test(id)) return ['skills/review/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
-  if (/intent-plan/i.test(id)) return ['skills/plan/SKILL.md', 'skills/scout/SKILL.md'];
-  if (/subagent-model/i.test(id)) return ['skills/orchestrate/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
+  if (/intent-plan|plan-ask/i.test(id)) return ['skills/plan/SKILL.md', 'skills/scout/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
+  if (/debugging/i.test(id)) return ['skills/debugging/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
+  if (/escalate/i.test(id)) return ['skills/escalate/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
+  if (/scout-repomap/i.test(id)) return ['skills/scout/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
+  if (/routing-sop/i.test(id)) return ['skills/sops/SKILL.md', 'skills/orchestrate/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
+  if (/subagent-model|orchestrate/i.test(id)) return ['skills/orchestrate/SKILL.md', 'com.github.copilot/agents/ziggy.agent.md'];
   return SIGNATURE_TARGETS[signature]?.defaultFiles ?? ['com.github.copilot/agents/ziggy.agent.md'];
 }
 
@@ -168,7 +172,9 @@ export function buildDiagnosis({ scorecard = null, traces = [] } = {}) {
       errorCode: trace.errorCode ?? null,
       durationSeconds: Number((((item.run?.durationMs ?? item.durationMs ?? 0) / 1000) || (trace.durationSeconds ?? 0)).toFixed(1)),
       modelSteps: trace.modelSteps ?? 0,
+      subagentSteps: trace.subagentSteps ?? 0,
       toolCallCount: trace.toolCallCount ?? 0,
+      subagentToolCalls: trace.subagentToolCalls ?? 0,
       toolBreakdown: trace.toolBreakdown ?? {},
       skillsLoaded: trace.skillsLoaded ?? [],
       subagentsInvoked: (trace.subagentsInvoked ?? []).map(s => ({
@@ -284,7 +290,7 @@ export function formatDiagnosisMarkdown(diagnosis, { runDir = null } = {}) {
   for (const c of diagnosis.cases) {
     const statusLabel = c.passed ? 'PASS' : 'FAIL';
     lines.push(`### \`${c.id}\` — ${statusLabel} (${c.score}/${c.maxScore})`);
-    lines.push(`- **Runtime:** status=\`${c.status}\`, model=\`${c.parentModel ?? 'unknown'}\`, agent=\`${c.agent ?? 'default'}\`, dur=${c.durationSeconds}s, steps=${c.modelSteps}, tools=${c.toolCallCount}, tokens=${(c.usage?.totalTokens ?? 0).toLocaleString('en-US')}${c.toolDefinitionsTokens !== null ? `, toolDefs=${c.toolDefinitionsTokens.toLocaleString('en-US')} tok` : ''}`);
+    lines.push(`- **Runtime:** status=\`${c.status}\`, model=\`${c.parentModel ?? 'unknown'}\`, agent=\`${c.agent ?? 'default'}\`, dur=${c.durationSeconds}s, steps=${c.modelSteps}${c.subagentSteps ? ` (+${c.subagentSteps} sub)` : ''}, tools=${c.toolCallCount}${c.subagentToolCalls ? ` (+${c.subagentToolCalls} sub)` : ''}, tokens=${(c.usage?.totalTokens ?? 0).toLocaleString('en-US')}${c.toolDefinitionsTokens !== null ? `, toolDefs=${c.toolDefinitionsTokens.toLocaleString('en-US')} tok` : ''}`);
     lines.push(`- **Skills loaded:** ${c.skillsLoaded.length ? c.skillsLoaded.map(s => `\`${s}\``).join(', ') : 'none'}`);
     if (Object.keys(c.toolBreakdown ?? {}).length) {
       const tools = Object.entries(c.toolBreakdown).map(([k, v]) => `${k}:${v}`).join(', ');

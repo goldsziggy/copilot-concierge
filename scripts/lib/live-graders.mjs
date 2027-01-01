@@ -880,10 +880,14 @@ function baseMetrics(run) {
   return {
     durationSeconds: Number(((run.durationMs ?? 0) / 1000).toFixed(1)),
     modelSteps: t.modelSteps ?? 0,
+    subagentSteps: t.subagentSteps ?? 0,
     toolCallCount: t.toolCallCount ?? 0,
+    subagentToolCalls: t.subagentToolCalls ?? 0,
     toolBreakdown: t.toolBreakdown ?? {},
     skillsLoaded: t.skillsLoaded ?? [],
     usage: t.usage ?? {},
+    systemTokens: t.contextSnapshot?.systemTokens ?? null,
+    toolDefinitionsTokens: t.contextSnapshot?.toolDefinitionsTokens ?? null,
   };
 }
 

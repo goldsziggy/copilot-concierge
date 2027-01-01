@@ -19,7 +19,7 @@ Keep a compact mental summary of stack, test/build commands and conventions and 
 ## Change code cleanly
 
 - Read target files and tests first; stop reading once you can name the change (Article 11).
-- **Bulk repetitive edits (> 4 files):** Do not call file-edit tools file by file. Inspect 1–2 representative files, write a throwaway codemod script outside Git (Article 9), run it once, verify with diff and tests, and delete the scratch script.
+- **Bulk repetitive edits (> 4 files):** Do not call file-edit tools file by file. Inspect at most 1–2 representative files (plus the shared target module), write a throwaway codemod script outside Git (Article 9), run it once, verify with diff and tests, and delete the scratch script—batching checklist updates with file/shell calls.
 - For visible UI/frontend changes or behavioral bug fixes, capture baseline `before` evidence (screenshot or repro output) **before** editing so the before/after proof is genuine (Article 6).
 - Apply Articles 1 and 7: one system at a time, smallest working change, cohesive feature + tests with one owner, no drive-by refactors or formatting churn.
 - Preserve unrelated working-tree edits. Never add, remove or upgrade dependencies unless requested or in an approved plan (otherwise raise a `question` blocker).

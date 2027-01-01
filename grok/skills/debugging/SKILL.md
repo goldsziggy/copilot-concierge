@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: Reproduce and isolate a fault using competing hypotheses, targeted evidence and a minimal verified fix. Use for cross-stack bugs, intermittent failures, unexpected outputs or regressions before speculative edits.
+description: Reproduce and isolate a fault using competing hypotheses, targeted evidence and a minimal verified fix. Use whenever investigating why a test or feature fails with an unknown root cause, multi-file/async/state bugs, intermittent failures, unexpected outputs, or regressions before speculative edits.
 ---
 
 # Debugging
