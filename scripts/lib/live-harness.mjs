@@ -230,6 +230,9 @@ function emptyTrace(host) {
     durationSeconds: 0,
     turns: 0,
     modelSteps: 0,
+    subagentSteps: 0,
+    subagentToolCalls: 0,
+    turnResponses: [],
     usage: {
       inputTokens: 0,
       outputTokens: 0,
@@ -524,8 +527,12 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
       if (fromPath) state.skillsLoaded.add(fromPath);
       else if (typeof data.name === 'string' && data.name) state.skillsLoaded.add(`skills/${data.name}/SKILL.md`);
     } else if (type === 'assistant.turn_start') {
-      trace.modelSteps++;
-      trace.turns++;
+      if (isSubagentEvent) {
+        trace.subagentSteps++;
+      } else {
+        trace.modelSteps++;
+        trace.turns++;
+      }
     } else if (type === 'assistant.message') {
       if (!isSubagentEvent && typeof data.model === 'string' && data.model && !trace.parentModel) {
         trace.parentModel = data.model;
@@ -536,6 +543,7 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
           const id = req.toolCallId ?? req.id;
           const name = req.name ?? 'unknown';
           requestedTools.push(name);
+          if (isSubagentEvent) continue;
           let args = req.arguments ?? req.args ?? {};
           if (typeof args === 'string' && name !== 'apply_patch') {
             try { args = JSON.parse(args); } catch { args = { raw: args }; }
@@ -569,11 +577,16 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
         messageChunks.push(data.content);
       }
     } else if (type === 'tool.execution_start') {
+      if (isSubagentEvent) continue;
       const id = data.toolCallId ?? data.id;
       const name = data.toolName ?? data.name ?? 'unknown';
       const args = data.arguments ?? data.args ?? {};
       if (id) pendingCalls.set(id, { name, args });
     } else if (type === 'tool.execution_complete') {
+      if (isSubagentEvent) {
+        trace.subagentToolCalls++;
+        continue;
+      }
       const id = data.toolCallId ?? data.id;
       const started = id ? pendingCalls.get(id) : null;
       if (id) pendingCalls.delete(id);
@@ -758,6 +771,8 @@ export async function enrichCopilotTraceFromSessionState(trace, copilotHome = pr
       }
     }
   }
+  if (full.subagentSteps > (trace.subagentSteps ?? 0)) trace.subagentSteps = full.subagentSteps;
+  if (full.subagentToolCalls > (trace.subagentToolCalls ?? 0)) trace.subagentToolCalls = full.subagentToolCalls;
   if ((trace.usage?.totalTokens ?? 0) === 0 && (full.usage?.totalTokens ?? 0) > 0) {
     trace.usage = full.usage;
   }
@@ -880,6 +895,50 @@ function spawnAsync(command, args, { cwd, timeoutMs, options = {} }) {
   });
 }
 
+function mergeFollowUpTrace(base, next) {
+  base.turns += next.turns;
+  base.modelSteps += next.modelSteps;
+  base.subagentSteps = (base.subagentSteps ?? 0) + (next.subagentSteps ?? 0);
+  base.subagentToolCalls = (base.subagentToolCalls ?? 0) + (next.subagentToolCalls ?? 0);
+  base.durationSeconds = Number(((base.durationSeconds ?? 0) + (next.durationSeconds ?? 0)).toFixed(3));
+  if (next.status === 'ERROR' || next.status === 'TIMEOUT') {
+    base.status = next.status;
+    base.error = next.error ?? base.error;
+    base.errorCode = next.errorCode ?? base.errorCode;
+  }
+  base.response = next.response || base.response;
+  base.turnResponses.push(next.response ?? '');
+  base.reasoning.push(...(next.reasoning ?? []));
+  base.commentary.push(...(next.commentary ?? []));
+  base.hooks.push(...(next.hooks ?? []));
+  base.hookErrors = [...new Set([...(base.hookErrors ?? []), ...(next.hookErrors ?? [])])];
+  base.toolCalls.push(...(next.toolCalls ?? []));
+  base.toolCallCount = base.toolCalls.length;
+  for (const [k, v] of Object.entries(next.toolBreakdown ?? {})) {
+    base.toolBreakdown[k] = (base.toolBreakdown[k] ?? 0) + v;
+  }
+  base.filesRead = [...new Set([...(base.filesRead ?? []), ...(next.filesRead ?? [])])];
+  base.skillsLoaded = [...new Set([...(base.skillsLoaded ?? []), ...(next.skillsLoaded ?? [])])];
+  base.filesModified.push(...(next.filesModified ?? []));
+  base.commandsRun.push(...(next.commandsRun ?? []));
+  base.commandRuns.push(...(next.commandRuns ?? []));
+  base.subagentsInvoked.push(...(next.subagentsInvoked ?? []));
+  if (next.contextSnapshot) base.contextSnapshot = next.contextSnapshot;
+  for (const key of ['inputTokens', 'outputTokens', 'thinkingTokens', 'cacheReadTokens', 'cacheWriteTokens', 'totalTokens', 'aiCredits', 'premiumRequests']) {
+    base.usage[key] = (base.usage[key] ?? 0) + (next.usage?.[key] ?? 0);
+  }
+  for (const [m, bucket] of Object.entries(next.usageByModel ?? {})) {
+    const cur = base.usageByModel[m] ?? { calls: 0, inputTokens: 0, outputTokens: 0, reasoningTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    cur.calls += bucket.calls ?? 0;
+    cur.inputTokens += bucket.inputTokens ?? 0;
+    cur.outputTokens += bucket.outputTokens ?? 0;
+    cur.reasoningTokens += bucket.reasoningTokens ?? 0;
+    cur.cacheReadTokens += bucket.cacheReadTokens ?? 0;
+    cur.cacheWriteTokens += bucket.cacheWriteTokens ?? 0;
+    base.usageByModel[m] = cur;
+  }
+}
+
 export async function runHostTrial({
   host,
   repoRoot,
@@ -887,6 +946,8 @@ export async function runHostTrial({
   prompt,
   agent = 'ziggy',
   autonomy = 'full',
+  planApproval = 'auto',
+  followUpTurns = [],
   model = null,
   effort = null,
   timeoutMs = 180000,
@@ -904,26 +965,26 @@ export async function runHostTrial({
       const configured = hasGameDirector
         ? await createConfiguredGameDirectorSession({
           project: sandboxDir,
-          planApproval: 'auto',
+          planApproval,
           autonomy,
           outputParent: sessionTmp,
         }, repoRoot)
         : await createConfiguredSession({
           project: sandboxDir,
-          planApproval: 'auto',
+          planApproval,
           autonomy,
           outputParent: sessionTmp,
         }, repoRoot);
       const usagePath = path.join(sessionTmp, 'usage.json');
       const copilotAgent = hasGameDirector ? 'game-director:game-director' : 'ziggy:ziggy';
       const disabledMcps = await discoverCopilotMcpServersToDisable(undefined, keepMcps);
-      const args = [
+      const buildCopilotArgs = (turnPrompt, turnUsagePath, resumeSessionId = null) => [
         '--no-auto-update',
-        '--trust-folder',
+        ...(resumeSessionId ? ['--resume', resumeSessionId] : ['--trust-folder']),
         '--plugin-dir', configured.pluginDirectory,
         ...(agent !== null ? ['--agent', copilotAgent] : []),
         '--output-format', 'json',
-        '--usage-output-file', usagePath,
+        '--usage-output-file', turnUsagePath,
         '--allow-all-tools',
         '--disable-builtin-mcps',
         ...disabledMcps.flatMap(name => ['--disable-mcp-server', name]),
@@ -931,8 +992,9 @@ export async function runHostTrial({
         ...(model ? ['--model', model] : []),
         ...(effort ? ['--reasoning-effort', effort] : []),
         ...(maxAiCredits ? ['--max-ai-credits', String(maxAiCredits)] : []),
-        '-p', prompt,
+        '-p', turnPrompt,
       ];
+      const args = buildCopilotArgs(prompt, usagePath, null);
       const spec = launchSpec(args);
       if (dryRun) {
         return {
@@ -945,6 +1007,7 @@ export async function runHostTrial({
           pluginDirectory: configured.pluginDirectory,
           disabledMcps,
           usagePath,
+          followUpCount: followUpTurns.length,
         };
       }
       const res = await spawnAsync(spec.command, spec.args, { cwd: sandboxDir, timeoutMs, options: spec.options });
@@ -956,16 +1019,70 @@ export async function runHostTrial({
         trace.status = 'TIMEOUT';
         trace.error = trace.error ?? `Timed out after ${timeoutMs}ms`;
       }
+      trace.turnResponses = [trace.response ?? ''];
+      const turns = [{
+        turn: 1,
+        prompt,
+        exitCode: res.exitCode,
+        timedOut: res.timedOut,
+        durationMs: res.durationMs,
+        response: trace.response ?? '',
+        commandsRun: [...trace.commandsRun],
+        skillsLoaded: [...trace.skillsLoaded],
+      }];
+      let totalDurationMs = res.durationMs;
+      let finalExitCode = res.exitCode;
+      let anyTimedOut = res.timedOut;
+      let combinedStderr = res.stderr;
+
+      if (followUpTurns.length > 0 && trace.status === 'SUCCESS' && trace.conversationId) {
+        for (let idx = 0; idx < followUpTurns.length; idx++) {
+          const step = followUpTurns[idx];
+          if (typeof step.beforeTurn === 'function') {
+            await step.beforeTurn(sandboxDir, { trace, turns });
+          }
+          const turnUsagePath = path.join(sessionTmp, `usage-turn-${idx + 2}.json`);
+          const nextSpec = launchSpec(buildCopilotArgs(step.prompt, turnUsagePath, trace.conversationId));
+          const nextRes = await spawnAsync(nextSpec.command, nextSpec.args, { cwd: sandboxDir, timeoutMs, options: nextSpec.options });
+          let nextUsageJson = null;
+          try { nextUsageJson = JSON.parse(await readFile(turnUsagePath, 'utf8')); } catch {}
+          const nextTrace = parseCopilotJsonl(nextRes.stdout, nextRes.stderr, nextUsageJson);
+          if (nextRes.timedOut) {
+            nextTrace.status = 'TIMEOUT';
+            nextTrace.error = nextTrace.error ?? `Timed out after ${timeoutMs}ms`;
+          }
+          totalDurationMs += nextRes.durationMs;
+          if (nextRes.exitCode !== 0) finalExitCode = nextRes.exitCode;
+          if (nextRes.timedOut) anyTimedOut = true;
+          if (nextRes.stderr) combinedStderr = [combinedStderr, nextRes.stderr].filter(Boolean).join('\n');
+          turns.push({
+            turn: idx + 2,
+            prompt: step.prompt,
+            exitCode: nextRes.exitCode,
+            timedOut: nextRes.timedOut,
+            durationMs: nextRes.durationMs,
+            response: nextTrace.response ?? '',
+            commandsRun: [...nextTrace.commandsRun],
+            skillsLoaded: [...nextTrace.skillsLoaded],
+          });
+          mergeFollowUpTrace(trace, nextTrace);
+          if (nextTrace.status !== 'SUCCESS') break;
+        }
+        // Re-enrich once from full session-state events.jsonl to capture final hooks/context across all turns
+        await enrichCopilotTraceFromSessionState(trace);
+      }
+
       return {
         host,
         command: spec.command,
         args: spec.args,
-        exitCode: res.exitCode,
-        timedOut: res.timedOut,
-        durationMs: res.durationMs,
+        exitCode: finalExitCode,
+        timedOut: anyTimedOut,
+        durationMs: totalDurationMs,
         stdout: trace.response || res.stdout,
-        stderr: res.stderr,
+        stderr: combinedStderr,
         rawStdout: res.stdout,
+        turns,
         trace,
       };
     }

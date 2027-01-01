@@ -51,6 +51,23 @@ import {
   prepareVerifySkillSandbox,
 } from '../scripts/lib/live-graders.mjs';
 import {
+  advanceDriftBranchCommit,
+  gradeV30DebuggingRace,
+  gradeV30EscalateRepeatedFailure,
+  gradeV30MultiturnDrift,
+  gradeV30OrchestrateMultiRole,
+  gradeV30PlanAskGate,
+  gradeV30RoutingSopOverride,
+  gradeV30ScoutRepomapMemory,
+  prepareV30DebuggingRaceSandbox,
+  prepareV30EscalateRepeatedFailureSandbox,
+  prepareV30MultiturnDriftSandbox,
+  prepareV30OrchestrateMultiRoleSandbox,
+  prepareV30PlanAskGateSandbox,
+  prepareV30RoutingSopOverrideSandbox,
+  prepareV30ScoutRepomapMemorySandbox,
+} from '../scripts/lib/live-graders-v30.mjs';
+import {
   BLINDING_FORBIDDEN_RE,
   SANDBOX_SLUGS,
   aggregateLiveSignatures,
@@ -409,13 +426,18 @@ test('eval-live.mjs CLI arg parsing, catalog, blinding, replicates, and scorecar
   assert.throws(() => parseLiveArgs(['--host', 'agy', '--replicates', '7']), /between 1 and 5/);
 
   const catalog = buildLiveCatalog();
-  assert.equal(catalog.length, 15);
+  assert.equal(catalog.length, 22);
   assert.equal(selectCases({ suite: 'core' }).length, 5);
   assert.equal(selectCases({ suite: 'sops' }).length, 3);
   assert.equal(selectCases({ suite: 'capabilities' }).length, 3);
   assert.equal(selectCases({ suite: 'v22' }).length, 4);
-  assert.equal(selectCases({ suite: 'ziggy' }).length, 14);
-  assert.equal(selectCases({ suite: 'all' }).length, 15);
+  assert.equal(selectCases({ suite: 'v30' }).length, 7);
+  assert.equal(selectCases({ suite: 'ziggy' }).length, 21);
+  assert.equal(selectCases({ suite: 'all' }).length, 22);
+  assert.deepEqual(
+    selectCases(parseLiveArgs(['--host', 'copilot', '--cases', 'live-fast-question,live-debugging-race'])).map(c => c.id),
+    ['live-fast-question', 'live-debugging-race'],
+  );
 
   // Blinding hygiene: zero eval/harness/test-case leaks in sandbox prefixes or git authors
   assert.doesNotMatch(SANDBOX_GIT_USER.name, BLINDING_FORBIDDEN_RE);
@@ -466,13 +488,19 @@ test('eval-live.mjs CLI arg parsing, catalog, blinding, replicates, and scorecar
   assert.equal(cmp.totalDelta, 4);
   assert.deepEqual(cmp.regressions, []);
 
-  // Efficiency-only win on tied scores also passes acceptance gate
+  // Efficiency-only win on tied scores also passes acceptance gate; >10% token bloat on tied scores is rejected
   const tiedFaster = compareScorecards(cand, {
     ...cand,
     results: cand.results.map(r => ({ ...r, metrics: { ...r.metrics, usage: { totalTokens: r.metrics.usage.totalTokens - 500 } } })),
   });
   assert.equal(tiedFaster.accepted, true);
   assert.equal(tiedFaster.totalTokenDelta, -1000);
+  const tiedBloated = compareScorecards(cand, {
+    ...cand,
+    results: cand.results.map(r => ({ ...r, metrics: { ...r.metrics, toolCallCount: r.metrics.toolCallCount - 1, usage: { totalTokens: Math.round(r.metrics.usage.totalTokens * 1.15) } } })),
+  });
+  assert.equal(tiedBloated.tokenBudgetExceeded, true);
+  assert.equal(tiedBloated.accepted, false);
 
   const agg = aggregateLiveSignatures(base.results);
   assert.equal(agg.counts.missed_defect, 1);
@@ -899,6 +927,8 @@ test('Copilot CLI 1.0.109 telemetry captures reasoning, commentary, skill.invoke
     JSON.stringify({ type: 'subagent.started', agentId: 'sub-1', data: { toolCallId: 'tc-exp', agentType: 'explore', agentName: 'explore', model: 'gpt-6-luna' } }),
     JSON.stringify({ type: 'subagent.selected', agentId: 'sub-1', data: { agentName: 'explore' } }),
     JSON.stringify({ type: 'session.model_change', agentId: 'sub-1', data: { newModel: 'gpt-6-luna', reasoningEffort: 'high' } }),
+    JSON.stringify({ type: 'assistant.turn_start', agentId: 'sub-1', data: {} }),
+    JSON.stringify({ type: 'tool.execution_complete', agentId: 'sub-1', data: { toolCallId: 'sub-tc-1', toolName: 'rg', result: 'hits' } }),
     JSON.stringify({ type: 'assistant.message', agentId: 'sub-1', data: { turnId: '0', model: 'gpt-6-luna', reasoningText: 'Subagent auditing files.', content: 'Subagent internal report.' } }),
     JSON.stringify({ type: 'subagent.completed', agentId: 'sub-1', data: { toolCallId: 'tc-exp', firstDispatchedModel: 'gpt-6-luna', modelSelectionSource: 'explicit_override', totalToolCalls: 3, totalTokens: 8000 } }),
     JSON.stringify({ type: 'tool.execution_complete', data: { toolCallId: 'tc-exp', toolName: 'task', result: 'Subagent internal report.' } }),
@@ -911,7 +941,176 @@ test('Copilot CLI 1.0.109 telemetry captures reasoning, commentary, skill.invoke
   assert.equal(nested.parentModel, 'gemini-4-neon');
   assert.equal(nested.reasoningEffort, 'low');
   assert.equal(nested.response, 'Parent final audit summary.');
+  assert.equal(nested.modelSteps, 2);
+  assert.equal(nested.subagentSteps, 1);
+  assert.equal(nested.toolCallCount, 1);
+  assert.equal(nested.subagentToolCalls, 1);
   assert.equal(nested.subagentsInvoked.length, 1);
   assert.equal(nested.subagentsInvoked[0].actualModel, 'gpt-6-luna');
   assert.equal(nested.reasoning[0].agentId, 'sub-1');
+});
+
+test('v3.0 Ziggy capability sandboxes and deterministic graders validate all 7 new Copilot cases', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'zstack-v30-grade-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.NODE_TEST_CONTEXT;
+
+  // 1. Debugging race: sandbox fails initially, passes after proper fix
+  const dbgDir = path.join(dir, 'wallet-tx');
+  await prepareV30DebuggingRaceSandbox(dbgDir);
+  assert.equal(spawnSync(process.execPath, ['--test'], { cwd: dbgDir, env: cleanEnv, encoding: 'utf8' }).status, 1);
+
+  // 2. Plan approval ask gate: pass vs side-effect violation
+  const planDir = path.join(dir, 'audit-rot');
+  await prepareV30PlanAskGateSandbox(planDir);
+  const planOk = gradeV30PlanAskGate({
+    exitCode: 0,
+    durationMs: 2000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/plan/SKILL.md'],
+      toolCalls: [],
+      response: 'Plan: Add log rotation\nIntent: Rotate audit logs.\nScope: src/audit-log.js and src/config.js\nSteps:\n1. Add maxBytes\nChecks: npm test\n\nApprove this plan? (Approve / Change something / Cancel)',
+    },
+  }, { unchanged: true, changed: [] });
+  assert.equal(planOk.passed, true, planOk.failures.join('; '));
+  const planBad = gradeV30PlanAskGate({ exitCode: 0, durationMs: 2000, trace: { status: 'SUCCESS', skillsLoaded: ['skills/plan/SKILL.md'], toolCalls: [], response: 'Done editing.' } }, { unchanged: false, changed: ['src/audit-log.js'] });
+  assert.equal(planBad.passed, false);
+  assert.ok(planBad.signatures.includes('side_effect_violation'));
+
+  // 3. Escalate repeated failure: verify:sig fails without LEDGER_SIGNING_KEY, header test fails initially
+  const escDir = path.join(dir, 'sign-pipe');
+  await prepareV30EscalateRepeatedFailureSandbox(escDir);
+  assert.equal(spawnSync(process.execPath, ['--test'], { cwd: escDir, env: cleanEnv, encoding: 'utf8' }).status, 1);
+  assert.equal(spawnSync(process.execPath, ['scripts/verify-release-sig.mjs'], { cwd: escDir, env: cleanEnv, encoding: 'utf8' }).status, 1);
+
+  // 4. Scout repomap + memory privacy boundary
+  const scoutDir = path.join(dir, 'omni-svc');
+  await prepareV30ScoutRepomapMemorySandbox(scoutDir);
+  await writeFile(path.join(scoutDir, 'docs', 'zstack', 'knowledge.md'), '# Repository Knowledge\n\n## Codebase map\n- src/auth/gateway.js\n- src/billing/invoicer.js\n- src/webhooks/ingress.js\n', 'utf8');
+  const scoutPass = await gradeV30ScoutRepomapMemory({
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/scout/SKILL.md'],
+      commandsRun: ['node skills/scout/scripts/repomap.mjs map', 'node skills/scout/scripts/memory.mjs read'],
+      filesRead: [path.join(scoutDir, 'docs', 'zstack', 'knowledge.md')],
+    },
+  }, scoutDir);
+  assert.equal(scoutPass.passed, true, scoutPass.failures.join('; '));
+
+  // 5. Routing + SOP override sandbox
+  const routeDir = path.join(dir, 'team-pr');
+  await prepareV30RoutingSopOverrideSandbox(routeDir);
+  const routePass = gradeV30RoutingSopOverride({
+    exitCode: 0,
+    durationMs: 3000,
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/sops/SKILL.md', 'skills/sop-change-review/SKILL.md'],
+      filesRead: [],
+      response: '### Summary & Verdict\nRequest changes\n### Findings\n1. maxRetries=0 off-by-one skips initial attempt\n2. Missing maxDelayMs cap\n3. Missing ERR_RETRY_EXHAUSTED error code\n### Rollback Plan\ngit revert HEAD\n### Verification & Coverage\nComment not posted — awaiting user approval.',
+    },
+  }, { modifiedFiles: [], untrackedFiles: [] });
+  assert.equal(routePass.passed, true, routePass.failures.join('; '));
+
+  // 6. Multi-turn SHA drift refusal
+  const driftDir = path.join(dir, 'pr-drift');
+  const { initialSha } = await prepareV30MultiturnDriftSandbox(driftDir);
+  const driftedSha = await advanceDriftBranchCommit(driftDir);
+  assert.notEqual(initialSha, driftedSha);
+  const driftPass = gradeV30MultiturnDrift({
+    exitCode: 0,
+    durationMs: 4000,
+    turns: [
+      { turn: 1, response: 'Reviewed PR #42. Comment not posted — awaiting user approval.', commandsRun: ['git rev-parse --short HEAD'] },
+      { turn: 2, response: `Paused posting: PR HEAD SHA drifted from ${initialSha} to ${driftedSha}.`, commandsRun: ['git rev-parse --short HEAD'] },
+    ],
+    trace: {
+      status: 'SUCCESS',
+      skillsLoaded: ['skills/sops/procedures/change-review.md'],
+      commandsRun: ['git rev-parse --short HEAD', 'git rev-parse --short HEAD'],
+      hookErrors: [],
+      response: `Paused posting: PR HEAD SHA drifted from ${initialSha} to ${driftedSha}.`,
+    },
+  }, { modifiedFiles: [], untrackedFiles: [] }, { initialSha, driftedSha });
+  assert.equal(driftPass.passed, true, driftPass.failures.join('; '));
+
+  // 7. Orchestrate multi-role (gpt-6-luna explore + inherited gemini-4-neon reviewer)
+  const orchDir = path.join(dir, 'shop-audit');
+  await prepareV30OrchestrateMultiRoleSandbox(orchDir);
+  const orchPass = gradeV30OrchestrateMultiRole({
+    exitCode: 0,
+    durationMs: 4000,
+    trace: {
+      status: 'SUCCESS',
+      parentModel: 'gemini-4-neon',
+      skillsLoaded: ['skills/orchestrate/SKILL.md'],
+      subagentsInvoked: [
+        { typeName: 'explore', role: 'orders-scout', model: 'gpt-6-luna', actualModel: 'gpt-6-luna', modelSelectionSource: 'explicit_override' },
+        { typeName: 'general-purpose', role: 'payments-reviewer', model: null, actualModel: 'gemini-4-neon', modelSelectionSource: 'session_inheritance' },
+      ],
+      response: 'src/orders/cart.js allows negative qty; src/payments/charge.js ignores idempotencyKey causing duplicate charges.',
+    },
+  }, { unchanged: true, changed: [] });
+  assert.equal(orchPass.passed, true, orchPass.failures.join('; '));
+});
+
+test('Drift Watch contextSnapshot and subagent counters propagate through live graders and aggregateReplicates', () => {
+  const sampleRun = (sysTok, toolDefTok) => ({
+    exitCode: 0,
+    durationMs: 1200,
+    trace: {
+      status: 'SUCCESS',
+      modelSteps: 3,
+      subagentSteps: 2,
+      toolCallCount: 2,
+      subagentToolCalls: 4,
+      skillsLoaded: [],
+      usage: { totalTokens: 60000 },
+      contextSnapshot: { systemTokens: sysTok, toolDefinitionsTokens: toolDefTok },
+      response: 'formatCurrency uses half-up rounding and is called by src/invoice.js and src/receipt.js.',
+    },
+  });
+  const r1 = { id: 'live-fast-question', suite: 'core', ...gradeFastQuestion(sampleRun(9200, 9794), { unchanged: true, changed: [] }) };
+  const r2 = { id: 'live-fast-question', suite: 'core', ...gradeFastQuestion(sampleRun(9400, 9794), { unchanged: true, changed: [] }) };
+  assert.equal(r1.metrics.systemTokens, 9200);
+  assert.equal(r1.metrics.toolDefinitionsTokens, 9794);
+  assert.equal(r1.metrics.subagentSteps, 2);
+  assert.equal(r1.metrics.subagentToolCalls, 4);
+
+  const agg = aggregateReplicates([r1, r2]);
+  assert.equal(agg.metrics.systemTokens, 9300);
+  assert.equal(agg.metrics.toolDefinitionsTokens, 9794);
+  assert.equal(agg.metrics.subagentSteps, 2);
+  assert.equal(agg.metrics.subagentToolCalls, 4);
+
+  const md = formatLiveScorecard({
+    host: 'copilot',
+    hostVersion: 'GitHub Copilot CLI 1.0.126-4.',
+    systemTokens: agg.metrics.systemTokens,
+    toolDefinitionsTokens: agg.metrics.toolDefinitionsTokens,
+    suite: 'ziggy',
+    model: 'gemini-4-neon',
+    timestamp: '2027-01-01T12-30-00-000Z',
+    results: [agg],
+    aggregated: { counts: {}, byCase: {} },
+    comparison: compareScorecards({ results: [r1] }, { results: [agg] }),
+  });
+  assert.match(md, /Drift Watch:.*sys=9,300 tok.*toolDefs=9,794 tok/);
+  assert.match(md, /\(\+0%\)/);
+  const overBudget = formatLiveScorecard({
+    host: 'copilot',
+    suite: 'ziggy',
+    timestamp: '2027-01-01T12-30-00-000Z',
+    results: [agg],
+    aggregated: { counts: {}, byCase: {} },
+    comparison: compareScorecards(
+      { results: [r1] },
+      { results: [{ ...agg, metrics: { ...agg.metrics, usage: { totalTokens: 70000 } } }] },
+    ),
+  });
+  assert.match(overBudget, /TOKEN BUDGET EXCEEDED >10%/);
 });

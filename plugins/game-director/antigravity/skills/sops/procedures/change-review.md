@@ -23,7 +23,7 @@ You own the findings and evidence pack. Write like a senior engineer reviewing a
 - **Intent:** <one-line intent from description or linked issue>
 
 ### Findings
-1. **F1 [<high|medium> | low, non-blocking] — <short plain-English behavioral headline>** (`<path>:<line>`)
+1. **F1 [<high|medium> | low, non-blocking] — <short <=10-word plain-English behavioral headline>** (`<path>:<line>`)
    - **Why:** <concrete runtime, user, or maintenance impact — or why unneeded>
    - **Basis:** <observed code/caller/test evidence vs. explicit inference>
    - **Fix:** <smallest change or removal; optional <=5-line snippet when clearer than prose>

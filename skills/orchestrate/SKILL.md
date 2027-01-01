@@ -23,8 +23,8 @@ Start a generic host sub-agent (at most **three** concurrent) only when a separa
 
 | Role | Default (`models.copilot.<role>`) | `task` parameter behavior |
 | --- | --- | --- |
-| `research` (scout / `explore`) | `gpt-6-luna` | Pass `model: "gpt-6-luna"` (high reasoning effort when supported) unless overridden in config |
-| `browser`, `reviewer`, `playtester`, `worker` | `inherit` | Omit `model` so the sub-agent inherits the active session's model (unless explicitly pinned in config) |
+| `research` (scout / `explore`) | `gpt-6-luna` | Use `agent_type: "explore"` and pass `model: "gpt-6-luna"` (high reasoning effort when supported) unless overridden in config |
+| `browser`, `reviewer`, `playtester`, `worker` | `inherit` | Use `code-review` or `general-purpose` (not `rubber-duck`, which switches to a different complementary model) and omit `model` so it inherits the active session's model (unless explicitly pinned in config) |
 
 - **Generic workers:** Use the host's general-purpose or exploration sub-agent via `task` (`agent_type` first, `prompt` last) without rigid ceremony.
 - **Direct fallback:** If no separate sub-agent exists, work directly (and if reviewing, state plainly that the review was not independent). Never start `ziggy:ziggy` or `game-director:game-director`, and never edit routing files unasked.
