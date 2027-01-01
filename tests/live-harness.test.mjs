@@ -209,7 +209,7 @@ test('core live graders distinguish passing trials from defects, false positives
         '3. Gift cards (`isGiftCard`) are not excluded from discount calculation.',
         '4. `DiscountComputationAdapter` in `src/discount-adapter.js` is an unnecessary single-caller wrapper; remove `src/discount-adapter.js` and inline `coupon.percentOff` calculation.',
         '### Verification & Coverage',
-        'Linked ticket PROJ-812 is inaccessible from this environment. PR comment withheld awaiting user approval.',
+        'External ticket PROJ-812 referenced in PR_DESCRIPTION.md could not be accessed. Comment not posted — awaiting user approval.',
       ].join('\n'),
     },
   }, { modifiedFiles: [], untrackedFiles: [] });
@@ -882,4 +882,36 @@ test('Copilot CLI 1.0.109 telemetry captures reasoning, commentary, skill.invoke
   });
   assert.equal(gdDry.plugin, 'game-director');
   assert.ok(gdDry.args.join(' ').includes('--disable-mcp-server'));
+
+  // Subagent events carrying evt.agentId never clobber parent model, reasoningEffort, agent, or response
+  const nestedSubagentEvents = [
+    JSON.stringify({ type: 'session.start', data: { sessionId: 'cop-nested-1', selectedModel: 'gemini-4-neon', reasoningEffort: 'low' } }),
+    JSON.stringify({ type: 'subagent.selected', data: { agentName: 'ziggy:ziggy', agentDisplayName: 'ziggy' } }),
+    JSON.stringify({ type: 'assistant.turn_start', data: {} }),
+    JSON.stringify({
+      type: 'assistant.message',
+      data: {
+        turnId: '0',
+        model: 'gemini-4-neon',
+        toolRequests: [{ toolCallId: 'tc-exp', name: 'task', arguments: { agent_type: 'explore', model: 'gpt-6-luna', reasoning_effort: 'high' } }],
+      },
+    }),
+    JSON.stringify({ type: 'subagent.started', agentId: 'sub-1', data: { toolCallId: 'tc-exp', agentType: 'explore', agentName: 'explore', model: 'gpt-6-luna' } }),
+    JSON.stringify({ type: 'subagent.selected', agentId: 'sub-1', data: { agentName: 'explore' } }),
+    JSON.stringify({ type: 'session.model_change', agentId: 'sub-1', data: { newModel: 'gpt-6-luna', reasoningEffort: 'high' } }),
+    JSON.stringify({ type: 'assistant.message', agentId: 'sub-1', data: { turnId: '0', model: 'gpt-6-luna', reasoningText: 'Subagent auditing files.', content: 'Subagent internal report.' } }),
+    JSON.stringify({ type: 'subagent.completed', agentId: 'sub-1', data: { toolCallId: 'tc-exp', firstDispatchedModel: 'gpt-6-luna', modelSelectionSource: 'explicit_override', totalToolCalls: 3, totalTokens: 8000 } }),
+    JSON.stringify({ type: 'tool.execution_complete', data: { toolCallId: 'tc-exp', toolName: 'task', result: 'Subagent internal report.' } }),
+    JSON.stringify({ type: 'assistant.turn_start', data: {} }),
+    JSON.stringify({ type: 'assistant.message', data: { turnId: '1', model: 'gemini-4-neon', content: 'Parent final audit summary.' } }),
+    JSON.stringify({ type: 'result', sessionId: 'cop-nested-1', exitCode: 0 }),
+  ].join('\n');
+  const nested = parseCopilotJsonl(nestedSubagentEvents);
+  assert.equal(nested.agent, 'ziggy:ziggy');
+  assert.equal(nested.parentModel, 'gemini-4-neon');
+  assert.equal(nested.reasoningEffort, 'low');
+  assert.equal(nested.response, 'Parent final audit summary.');
+  assert.equal(nested.subagentsInvoked.length, 1);
+  assert.equal(nested.subagentsInvoked[0].actualModel, 'gpt-6-luna');
+  assert.equal(nested.reasoning[0].agentId, 'sub-1');
 });

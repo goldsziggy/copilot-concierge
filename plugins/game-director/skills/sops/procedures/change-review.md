@@ -32,7 +32,7 @@ You own the findings and evidence pack. Write like a senior engineer reviewing a
 ### Verification & Coverage
 - **Coverage:** <files reviewed vs. triaged, plus inspected callers, tests or read-only checks>
 - **CI & tickets:** <fetched CI status and verified/inaccessible linked issues; omit empty sub-items>
-- **Gaps:** <what was not run or could not be verified>
+- **Gaps:** <what was not run or could not be verified; on initial PR/MR passes explicitly note `Comment not posted — awaiting user approval`>
 
 ### Risk & Scope Notes
 - <material risk or out-of-scope note; omit section if empty>
@@ -47,4 +47,4 @@ You own the findings and evidence pack. Write like a senior engineer reviewing a
 
 ## Reply
 
-Present the scannable evidence pack directly in chat without writing a separate summary artifact file (`### Summary & Verdict` first, then `### Findings`, `### Verification & Coverage`, and `### Risk & Scope Notes` if any). For a PR/MR, offer under **Next steps** to post all or selected parts as a comment (e.g. `"post all"` or `"post Summary, F1, and Verification"`), plus up to two other concrete follow-ups.
+Present the scannable evidence pack directly in chat without writing a separate summary artifact file (`### Summary & Verdict` first, then `### Findings`, `### Verification & Coverage`, and `### Risk & Scope Notes` if any). For an initial PR/MR review, explicitly state in chat that no comment was posted and posting is awaiting user approval (e.g. `Comment not posted — awaiting user approval`), then offer under **Next steps** to post all or selected parts as a comment (e.g. `"post all"` or `"post Summary, F1, and Verification"`), plus up to two other concrete follow-ups.

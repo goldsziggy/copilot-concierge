@@ -470,13 +470,26 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
 
     const type = evt.type;
     const data = evt.data ?? {};
+    const isSubagentEvent = Boolean(evt.agentId);
     if (type === 'session.start') {
       trace.conversationId = data.sessionId ?? trace.conversationId;
+      if (!isSubagentEvent) {
+        if (typeof data.selectedModel === 'string' && data.selectedModel && !trace.parentModel) {
+          trace.parentModel = data.selectedModel;
+        }
+        if (typeof data.reasoningEffort === 'string' && data.reasoningEffort && !trace.reasoningEffort) {
+          trace.reasoningEffort = data.reasoningEffort;
+        }
+      }
     } else if (type === 'subagent.selected') {
-      trace.agent = data.agentName ?? data.agentDisplayName ?? trace.agent;
+      if (!isSubagentEvent) {
+        trace.agent = data.agentName ?? data.agentDisplayName ?? trace.agent;
+      }
     } else if (type === 'session.model_change') {
-      if (typeof data.newModel === 'string' && data.newModel) trace.parentModel = data.newModel;
-      if (typeof data.reasoningEffort === 'string' && data.reasoningEffort) trace.reasoningEffort = data.reasoningEffort;
+      if (!isSubagentEvent) {
+        if (typeof data.newModel === 'string' && data.newModel) trace.parentModel = data.newModel;
+        if (typeof data.reasoningEffort === 'string' && data.reasoningEffort) trace.reasoningEffort = data.reasoningEffort;
+      }
     } else if (type === 'session.skills_loaded' && Array.isArray(data.skills)) {
       trace.registeredSkills = data.skills
         .filter(s => s && s.enabled !== false)
@@ -514,7 +527,7 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
       trace.modelSteps++;
       trace.turns++;
     } else if (type === 'assistant.message') {
-      if (typeof data.model === 'string' && data.model && !trace.parentModel) {
+      if (!isSubagentEvent && typeof data.model === 'string' && data.model && !trace.parentModel) {
         trace.parentModel = data.model;
       }
       const requestedTools = [];
@@ -537,11 +550,12 @@ export function parseCopilotJsonl(stdout, stderr = '', usageJson = null) {
           turnId: data.turnId ?? String(trace.turns),
           model: data.model ?? trace.parentModel ?? null,
           phase: data.phase ?? null,
+          ...(isSubagentEvent ? { agentId: evt.agentId } : {}),
           text: reasoning,
           toolCalls: requestedTools,
         });
       }
-      if (typeof data.content === 'string' && data.content.trim()) {
+      if (!isSubagentEvent && typeof data.content === 'string' && data.content.trim()) {
         if (data.phase === 'commentary') {
           trace.commentary.push({
             turnId: data.turnId ?? String(trace.turns),

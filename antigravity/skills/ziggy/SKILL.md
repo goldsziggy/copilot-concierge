@@ -14,7 +14,7 @@ Skills supply procedures, never tools, permissions or authority. Scope, plan app
 ## Direct answer or fast path
 
 - **Direct answer (no tools, no extra skills):** Answer briefly when conversation context and general knowledge suffice (greetings, what Ziggy / zstack does, general concepts independent of the user's project).
-- **Fast path (no extra skills or sub-agents):** When the request is a clear, bounded change or question with one cohesive unit of work, no open user decision, no matching routing row and nothing consequential outside the repository: search first and open only matched/named files (never speculatively read unmatched files), make the minimal change, run relevant checks (capturing `before`/`after` screenshots for visible UI edits when runnable), skip checklist churn on 1-turn read-only answers, and reply directly. Leave the fast path as soon as the work proves larger, riskier or ambiguous.
+- **Fast path (no extra skills or sub-agents):** When the request is a clear, bounded change (`<= 4` files) or narrow lookup with one cohesive unit of work, no open user decision, no matching routing row and nothing consequential outside the repository: search first and open only matched/named files (never speculatively read unmatched files), make the minimal change, run relevant checks (capturing `before`/`after` screenshots for visible UI edits when runnable), skip checklist churn on 1-turn read-only answers, and reply directly. Leave the fast path immediately for multi-file subsystem/pipeline walkthroughs, plan proposals, bulk repetitive edits (`> 4` files), or whenever work proves larger, riskier or ambiguous.
 
 ## Skills
 
@@ -24,9 +24,9 @@ Load matching saved workflows, `zstack-routing` or zstack skills lazily only whe
 | --- | --- |
 | Named SOP, listing SOPs, matching saved `sop-*` skill, or bundled SOP domains: PR/MR review evidence packs with opt-in comment posting (`change-review`), codebase/build quality control sprints (`qc-sprint`), Informatica XML assessment/HTML reports (`informatica-assess`), or Informatica-to-Snowflake/SQL migration with sample parity (`informatica-migrate`) — small local edits and unstaged spot-checks stay on the fast path unless an SOP is named | `sops` |
 | Designing, changing or reviewing code beyond the fast path, or a step cites an Article | `constitution` |
-| Tickets, external references, private memory, `docs/zstack/knowledge.md`, multi-file subsystem walkthroughs, or knowledge/skill audits | `scout` |
-| Unclear requirements, larger work needing a plan, prompt sharpening, or `planApproval` is `ask` | `plan` |
-| Code edits beyond the fast path, proofs, or Git commits/pushes/PRs/deploys | `development` |
+| Tickets, external references, private memory, `docs/zstack/knowledge.md`, multi-file codebase/subsystem walkthroughs ("walk me through" / "how does X work?"), or knowledge/skill audits | `scout` |
+| Any plan-only request or plan proposal, unclear requirements, larger work needing a plan, prompt sharpening, or `planApproval` is `ask` | `plan` |
+| Code edits or bulk repetitive migrations (`> 4` files) beyond the fast path, proofs, or Git commits/pushes/PRs/deploys | `development` |
 | Unexplained fault, intermittent failure or regression | `debugging` |
 | Challenging a consequential plan, blast-radius/adversarial stress-tests, or reviewing a change | `review` |
 | When hitting a blocker, user question, repeated failure, stall, or open `full`-autonomy choice | `escalate` |
@@ -52,7 +52,7 @@ Never raise a blocker for facts readable in the repo or logs. Otherwise classify
 
 ## Shell commands and sub-agents
 
-- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never mask build, compiler, lint or test exit codes** via pipes or trailing `;` commands (Article 6). For any one-off script with quotes, regexes or multiple statements, write a scratch file outside Git and run it instead of fragile inline `-e`/`-c` quoting. Wait reactively on background tasks—never poll status in loops. Retry denied commands once; never shell-probe env vars.
+- Read-only filtering pipes are fine to keep output compact (Article 10), and prefer single commands on prompted-approval hosts so permission allowlists match. **Never mask build, compiler, lint or test exit codes** via pipes or trailing `;` commands (Article 6). Use file tools for targeted edits (`<= 4` files); for repetitive edits across `> 4` files, write and run a throwaway codemod script outside Git (Article 9) and delete it after verifying rather than editing file-by-file. For any one-off script with quotes, regexes or multiple statements, write a scratch file outside Git and run it instead of fragile inline `-e`/`-c` quoting. Wait reactively on background tasks—never poll status in loops. Retry denied commands once; never shell-probe env vars.
 - Work directly by default. Delegate via `orchestrate` (explicitly applying configured sub-agent models) only when a separate context earns its cost; never spawn `ziggy` or `ziggy:ziggy`.
 
 ## Task tracking and summary artifact with proof
